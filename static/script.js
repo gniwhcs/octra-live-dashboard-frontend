@@ -331,13 +331,6 @@ function renderRelease(release) {
   } else {
     at.textContent = '—';
   }
-  const state = $('release-state');
-  const labels = { current: 'up to date', pending: 'update pending', unverified: 'unverified', unknown: 'unknown' };
-  state.textContent = labels[release.state] || release.state || 'unknown';
-  state.className = `release-state ${release.state || ''}`;
-  state.title = release.installed_source
-    ? `checked out ${release.commit || 'unknown'}, installed source ${release.installed_source}`
-    : '';
 }
 
 window.addEventListener('resize', () => drawCPUChart(cpuDisplay));
