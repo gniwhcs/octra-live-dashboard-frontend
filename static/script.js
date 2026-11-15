@@ -257,6 +257,7 @@ function update(data) {
   $('price-change').className = Number.isFinite(change) ? (change >= 0 ? 'positive' : 'negative') : '';
   if (price.updated_at) $('oct-price').title = `Updated ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`;
 
+  renderRelease(data.release);
   $('connection').textContent = data.online ? 'LIVE' : 'DEGRADED';
   $('live-dot').className = `live-dot ${data.online ? 'online' : 'offline'}`;
 }
@@ -283,16 +284,32 @@ function tick() {
   $('clock').textContent = `${new Date().toISOString().slice(11, 19)} UTC`;
 }
 
-function formatSourceUpdated() {
-  const element = $('source-updated');
-  if (!element || !element.dateTime) return;
-  const updated = new Date(element.dateTime);
-  if (Number.isNaN(updated.getTime())) return;
-  element.textContent = `${updated.toISOString().slice(0, 19).replace('T', ' ')} UTC`;
+function renderRelease(release) {
+  if (!release) return;
+  if (release.repo) $('release-repo').textContent = release.repo;
+  if (release.repo_url) $('release-repo').href = release.repo_url;
+  if (release.branch) $('release-branch').textContent = release.branch;
+  $('release-commit').textContent = release.commit ? release.commit.slice(0, 12) : '—';
+  const at = $('release-commit-at');
+  if (release.commit_at) {
+    const when = new Date(release.commit_at);
+    if (!Number.isNaN(when.getTime())) {
+      at.dateTime = release.commit_at;
+      at.textContent = `${when.toISOString().slice(0, 16).replace('T', ' ')} utc`;
+    }
+  } else {
+    at.textContent = '—';
+  }
+  const state = $('release-state');
+  const labels = { current: 'up to date', pending: 'update pending', unverified: 'unverified', unknown: 'unknown' };
+  state.textContent = labels[release.state] || release.state || 'unknown';
+  state.className = `release-state ${release.state || ''}`;
+  state.title = release.installed_source
+    ? `checked out ${release.commit || 'unknown'}, installed source ${release.installed_source}`
+    : '';
 }
 
 window.addEventListener('resize', () => drawCPUChart(cpuDisplay));
-formatSourceUpdated();
 tick();
 setInterval(tick, 1000);
 refresh();
