@@ -1,4 +1,12 @@
-const $ = id => document.getElementById(id);
+const elements = new Map();
+const $ = id => {
+  let element = elements.get(id);
+  if (!element) {
+    element = document.getElementById(id);
+    if (element) elements.set(id, element);
+  }
+  return element;
+};
 const cpuHistory = [];
 let cpuDisplay = [];
 let cpuFrame = null;
@@ -112,17 +120,32 @@ function setHealth(id, value, warning = 75, critical = 90) {
   element.classList.toggle('bad', value >= critical);
 }
 
+let canvasSize = { width: 0, height: 0, ratio: 0 };
+
+// Reallocate the backing store only when the element's box or pixel ratio
+// changes; the animation redraws every frame, and resizing each time threw away
+// the buffer and forced a fresh layout read per frame.
+function canvasContext(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.round(rect.width);
+  const height = Math.round(rect.height);
+  if (!width || !height) return null;
+  if (canvasSize.width !== width || canvasSize.height !== height || canvasSize.ratio !== ratio) {
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    canvasSize = { width, height, ratio };
+  }
+  const context = canvas.getContext('2d');
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return { context, width, height };
+}
+
 function drawCPUChart(series) {
   const canvas = $('cpu-chart');
-  const rect = canvas.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const ratio = window.devicePixelRatio || 1;
-  canvas.width = Math.round(rect.width * ratio);
-  canvas.height = Math.round(rect.height * ratio);
-  const context = canvas.getContext('2d');
-  context.scale(ratio, ratio);
-  const width = rect.width;
-  const height = rect.height;
+  const chart = canvasContext(canvas);
+  if (!chart) return;
+  const { context, width, height } = chart;
   const padX = 0;
   const padY = 16;
 
@@ -262,14 +285,22 @@ function update(data) {
   $('live-dot').className = `live-dot ${data.online ? 'online' : 'offline'}`;
 }
 
+let inflight = null;
+
 async function refresh() {
+  if (inflight) inflight.abort();
+  const controller = new AbortController();
+  inflight = controller;
   try {
-    const response = await fetch('/api/snapshot', { cache: 'no-store' });
+    const response = await fetch('/api/snapshot', { cache: 'no-store', signal: controller.signal });
     if (!response.ok) throw new Error(response.status);
     update(await response.json());
   } catch (error) {
+    if (error.name === 'AbortError') return;
     $('connection').textContent = 'OFFLINE';
     $('live-dot').className = 'live-dot offline';
+  } finally {
+    if (inflight === controller) inflight = null;
   }
 }
 
