@@ -1,5 +1,38 @@
 const $ = id => document.getElementById(id);
 const cpuHistory = [];
+let cpuDisplay = [];
+let cpuFrame = null;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+// Tween an element's number from its current value to a new one.
+function countTo(id, target, format) {
+  const element = $(id);
+  const next = Number(target);
+  if (!Number.isFinite(next)) {
+    element.textContent = '—';
+    element.dataset.value = '';
+    return;
+  }
+  const previous = element.dataset.value === undefined || element.dataset.value === ''
+    ? null
+    : Number(element.dataset.value);
+  element.dataset.value = String(next);
+  if (element.frame) cancelAnimationFrame(element.frame);
+  if (previous === null || reducedMotion.matches || previous === next) {
+    element.textContent = format(next);
+    return;
+  }
+  const start = performance.now();
+  const duration = 640;
+  const step = now => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = format(previous + (next - previous) * eased);
+    if (progress < 1) element.frame = requestAnimationFrame(step);
+    else element.frame = null;
+  };
+  element.frame = requestAnimationFrame(step);
+}
 let address = '';
 
 function num(value, digits = 0) {
@@ -79,7 +112,7 @@ function setHealth(id, value, warning = 75, critical = 90) {
   element.classList.toggle('bad', value >= critical);
 }
 
-function drawCPUChart() {
+function drawCPUChart(series) {
   const canvas = $('cpu-chart');
   const rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
@@ -108,16 +141,16 @@ function drawCPUChart() {
     context.fillText(`${threshold}%`, padX + 2, y - 4);
   }
   context.setLineDash([]);
-  if (cpuHistory.length < 2) return;
+  if (series.length < 2) return;
 
   const span = 30;
   context.beginPath();
-  cpuHistory.forEach((value, index) => {
-    const x = padX + (width - padX * 2) * (index + span - cpuHistory.length + 1) / span;
+  series.forEach((value, index) => {
+    const x = padX + (width - padX * 2) * (index + span - series.length + 1) / span;
     const y = height - padY - (height - padY * 2) * Math.max(0, Math.min(100, value)) / 100;
     if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
   });
-  const latest = cpuHistory[cpuHistory.length - 1] || 0;
+  const latest = series[series.length - 1] || 0;
   const lineColor = latest >= 90 ? '#bc0019' : latest >= 75 ? '#c56700' : '#0000db';
   context.strokeStyle = lineColor;
   context.lineWidth = 2;
@@ -164,14 +197,14 @@ function update(data) {
   $('role-label').textContent = `${validatorState === 'observer' ? 'observer' : `${validatorState} validator`} / devnet`;
   $('validator-status').textContent = activeMember ? 'active consensus validator' : scheduledMember ? `scheduled for epoch ${num((validator.scheduled || {}).activate_epoch)}` : 'observer node';
   $('validator-strip').className = `validator-strip ${validatorState}`;
-  $('validator-bond').textContent = enrollment.bond ? `${fixed(Number(enrollment.bond) / 1e6)} OCT` : '—';
+  countTo('validator-bond', enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN, v => `${fixed(v)} OCT`);
   const setWeight = activeSet.reduce((total, item) => total + Number(item.weight || 0), 0);
   $('validator-weight').textContent = weightRank ? `#${weightRank} of ${activeSet.length}` : '—';
   $('validator-weight').title = weightRank
     ? `rank ${weightRank} of ${activeSet.length} by voting power · ${fixed(Number(weight) / 1e6)} OCT of ${fixed(setWeight / 1e6)} OCT`
     : 'not in the active validator set';
-  $('validator-set-size').textContent = num(validator.n || (validator.validators || []).length);
-  $('validator-quorum').textContent = num(validator.quorum);
+  countTo('validator-set-size', validator.n || (validator.validators || []).length, v => num(Math.round(v)));
+  countTo('validator-quorum', validator.quorum, v => num(Math.round(v)));
 
   const roundState = consensus.round_state || {};
   const roundPeers = (consensus.round_peers || []).length;
@@ -179,18 +212,18 @@ function update(data) {
   const stage = String(roundState.step || 'waiting').toLowerCase();
   $('voting-status').textContent = consensus.voting ? 'voting enabled · live consensus' : 'voting unavailable';
 
-  $('total-rewards').textContent = rewards.total !== undefined ? fixed(rewards.total) : '—';
+  countTo('total-rewards', rewards.total, v => fixed(v));
   const rewardUpdated = rewards.updated_at ? new Date(rewards.updated_at) : null;
   const rewardAge = rewardUpdated ? Date.now() - rewardUpdated.getTime() : Infinity;
   $('reward-freshness').textContent = rewards.complete && rewardAge < 15000 ? 'live' : rewards.updated_at ? 'cached' : 'waiting';
   if (rewardUpdated) $('total-rewards').title = `Updated ${rewardUpdated.toLocaleString()}`;
-  $('epoch').textContent = num(status.current_epoch || root.epoch);
+  countTo('epoch', status.current_epoch || root.epoch, v => num(Math.round(v)));
   const cadence = Number(network.recent_cadence_seconds);
   $('recent-cadence').textContent = Number.isFinite(cadence) && cadence > 0 ? `${cadence.toFixed(1)} s` : '—';
   renderParticipation(network);
 
   const lag = Math.max(0, Number(status.current_epoch || 0) - Number(status.head_epoch || 0));
-  $('peer-count').textContent = num(peerCount);
+  countTo('peer-count', peerCount, v => num(Math.round(v)));
   const syncLabel = $('sync-label');
   syncLabel.textContent = activeMember ? '' : 'network sync';
   syncLabel.hidden = Boolean(activeMember);
@@ -199,24 +232,24 @@ function update(data) {
   const quorumCoverage = Number(validator.quorum || 0) ? peerCount / Number(validator.quorum) * 100 : peerCount ? 100 : 12;
   $('sync-ring').style.setProperty('--pct', Math.min(100, quorumCoverage));
 
-  $('memory-pct').textContent = `${num(host.memory_used_pct)}%`;
+  countTo('memory-pct', host.memory_used_pct, v => `${num(Math.round(v))}%`);
   $('memory-detail').textContent = `${bytes(host.memory_used_bytes)} / ${bytes(host.memory_total_bytes)}`;
   setGauge('memory-gauge', host.memory_used_pct);
   setHealth('memory-gauge', Number(host.memory_used_pct || 0));
-  $('disk-pct').textContent = `${num(host.disk_used_pct)}%`;
+  countTo('disk-pct', host.disk_used_pct, v => `${num(Math.round(v))}%`);
   $('disk-detail').textContent = `${bytes(host.disk_used_bytes)} / ${bytes(host.disk_total_bytes)}`;
   setGauge('disk-gauge', host.disk_used_pct);
   setHealth('disk-gauge', Number(host.disk_used_pct || 0), 70, 85);
   const cpu = Number(host.cpu_used_pct || 0);
-  $('cpu-pct').textContent = `${fixed(cpu)}%`;
+  countTo('cpu-pct', cpu, v => `${fixed(v)}%`);
   setHealth('cpu-pct', cpu);
   cpuHistory.push(cpu);
   if (cpuHistory.length > 31) cpuHistory.shift();
-  drawCPUChart();
+  animateCPU();
   $('load').textContent = Number(host.load_1m || 0).toFixed(2);
   $('uptime').textContent = duration(performance.node_uptime_seconds ?? host.uptime_seconds);
-  $('epochs-validated').textContent = performance.epochs_validated !== undefined ? num(performance.epochs_validated) : '—';
-  $('epochs-proposed').textContent = performance.epochs_proposed !== undefined ? num(performance.epochs_proposed) : '—';
+  countTo('epochs-validated', performance.epochs_validated, v => num(Math.round(v)));
+  countTo('epochs-proposed', performance.epochs_proposed, v => num(Math.round(v)));
 
   const change = Number(price.change_24h);
   $('oct-price').textContent = usdPrice(price.usd);
@@ -258,9 +291,33 @@ function formatSourceUpdated() {
   element.textContent = `${updated.toISOString().slice(0, 19).replace('T', ' ')} UTC`;
 }
 
-window.addEventListener('resize', drawCPUChart);
+window.addEventListener('resize', () => drawCPUChart(cpuDisplay));
 formatSourceUpdated();
 tick();
 setInterval(tick, 1000);
 refresh();
 setInterval(refresh, 2000);
+
+// Ease the CPU line from its last drawn shape to the new shape.
+function animateCPU() {
+  if (cpuFrame) cancelAnimationFrame(cpuFrame);
+  const to = cpuHistory.slice();
+  const from = cpuDisplay.slice();
+  while (from.length < to.length) from.unshift(from.length ? from[0] : (to[0] || 0));
+  while (from.length > to.length) from.shift();
+  if (reducedMotion.matches) {
+    cpuDisplay = to.slice();
+    drawCPUChart(cpuDisplay);
+    return;
+  }
+  const start = performance.now();
+  const duration = 700;
+  const step = now => {
+    const progress = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    cpuDisplay = to.map((value, index) => from[index] + (value - from[index]) * eased);
+    drawCPUChart(cpuDisplay);
+    cpuFrame = progress < 1 ? requestAnimationFrame(step) : null;
+  };
+  cpuFrame = requestAnimationFrame(step);
+}

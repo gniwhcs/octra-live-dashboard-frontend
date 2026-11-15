@@ -33,3 +33,10 @@
 .cpu-graph-head strong.bad{color:var(--bad)}
 .host-participation{flex:0 0 50%;width:50%;margin:0 0 0 auto;font:10px DM Mono,monospace}.host-participation>div:first-child{margin-bottom:0}.host-participation span,.host-participation strong{font:10px DM Mono,monospace}.host-participation .participation-marks{margin-top:9px}
 @media(max-width:680px){.host-panel .panel-title{align-items:stretch;flex-direction:column;gap:18px}.host-participation{width:100%;margin:0;flex:auto}}
+
+/* Animate the conic gauges when --pct changes (graceful no-op without @property). */
+@property --pct{syntax:'<number>';inherits:false;initial-value:0}
+.gauge-ring,.sync-ring{transition:--pct .9s cubic-bezier(.22,.7,.24,1)}
+@media (prefers-reduced-motion: reduce){
+  .gauge-ring,.sync-ring{transition:none}
+}
