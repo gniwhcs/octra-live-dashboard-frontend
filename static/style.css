@@ -72,7 +72,7 @@ footer .release b{color:var(--ink);font-weight:500}
   .topbar{height:clamp(44px,6.4vh,66px)}
   .brand-logo{width:clamp(34px,4.6vh,48px);height:clamp(34px,4.6vh,48px)}
   .hero{padding:clamp(6px,2.2vh,38px) 0 clamp(4px,0.9vh,20px);gap:clamp(24px,3vw,48px)}
-  .hero h2{font-size:clamp(40px,min(5.8vw,7.4vh),80px);margin-bottom:clamp(10px,1.8vh,24px)}
+  .hero h2{margin-bottom:clamp(6px,1.1vh,18px)}
   .sync-card{min-height:clamp(190px,27vh,300px)}
   .epoch-row strong{font-size:clamp(40px,6.4vh,70px)}
   .validator-identity{min-height:clamp(52px,7.4vh,88px);padding:clamp(9px,1.4vh,17px) 20px}
@@ -114,8 +114,8 @@ footer .release b{color:var(--ink);font-weight:500}
 
 /* --- taller screens: let the board breathe into the extra space --- */
 @media(min-width:681px) and (min-height:820px){
-  .shell{padding-top:clamp(14px,2.8vh,36px);padding-bottom:clamp(10px,1.6vh,24px)}
-  .hero{padding-top:clamp(10px,4.3vh,56px);padding-bottom:clamp(6px,1.8vh,26px)}
+  .shell{padding-top:clamp(14px,2.8vh,36px);padding-bottom:clamp(8px,0.8vh,22px)}
+  .hero{padding-top:clamp(8px,2.8vh,48px);padding-bottom:clamp(6px,1vh,22px)}
   .sync-card{min-height:clamp(200px,28vh,312px)}
   .validator-strip{margin-bottom:clamp(10px,1.5vh,18px)}
   .dashboard-grid{margin-bottom:clamp(10px,1.5vh,18px)}
@@ -171,3 +171,16 @@ footer .release b{color:var(--ink);font-weight:500}
    the grid holds a single panel, so the old three-column template was vestigial */
 .dashboard-grid{display:flex;flex:1 1 auto;min-height:0;gap:0}
 .dashboard-grid>.host-panel{flex:1 1 auto;min-width:0;height:auto}
+
+/* --- hero type follows its own column, not the viewport ---
+   vw/vh sizing let the epoch number outgrow the copy column (running under
+   the sync card) while capping the title small on wide screens. Sizing off
+   the column's inline size fixes both ends at once. */
+.hero-copy{container-type:inline-size;min-width:0}
+.hero h2{font-size:clamp(34px,16cqi,104px);white-space:nowrap;line-height:.9}
+.epoch-row{min-width:0;max-width:100%}
+.epoch-row strong{font-size:clamp(26px,10.6cqi,76px)}
+@media(min-width:681px){
+  .hero h2{font-size:clamp(38px,min(11.6cqi,10.2vh),104px)}
+  .epoch-row strong{font-size:clamp(28px,min(8.4cqi,6.9vh),76px)}
+}
