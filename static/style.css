@@ -121,3 +121,12 @@ footer .release b{color:var(--ink);font-weight:500}
   .dashboard-grid{margin-bottom:clamp(10px,1.5vh,18px)}
   footer{padding-top:clamp(8px,1.3vh,20px);padding-bottom:clamp(8px,1.3vh,20px)}
 }
+
+/* --- host health: dividers must run edge to edge ---
+   the inner bottom padding lived on the panel, so the cell borders stopped
+   short of the panel's bottom border; the padding belongs to the cells, so
+   their borders span it and the vertical rules meet both edges */
+.host-panel{padding-bottom:0}
+@media(min-width:1024px) and (min-height:700px){
+  .host-panel>.health-gauges,.host-panel>.gauge-stats,.host-panel>.cpu-graph{padding-bottom:clamp(8px,1.1vh,18px)}
+}
