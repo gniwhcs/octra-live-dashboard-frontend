@@ -232,3 +232,21 @@ footer .release b{color:var(--ink);font-weight:500}
   .host-panel .cpu-graph{grid-column:1/-1;border-top:1px dotted var(--blue);padding:16px 20px 14px}
   .host-panel .cpu-graph #cpu-chart{flex:1 1 auto;min-height:56px;max-height:110px}
 }
+
+/* tall windows used to inflate the host health panel to fill the leftover
+   height, which showed up as a huge empty band above the gauges and a
+   ballooned title row. The panel keeps its natural height; the spare space
+   is shared between sections instead. */
+.shell{justify-content:space-between}
+
+.dashboard-grid{flex:1 1 auto}
+
+.dashboard-grid>.host-panel{flex:1 1 auto;height:auto}
+
+.host-panel{grid-template-rows:auto minmax(0,1fr);align-content:start}
+
+/* only the wide three-column panel has room to grow; the tablet layout has
+   two rows and a cap there would cut it off */
+@media(min-width:1000px){
+  .dashboard-grid{max-height:clamp(290px,30vh,360px)}
+}
