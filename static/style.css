@@ -92,3 +92,32 @@ footer .release b{color:var(--ink);font-weight:500}
   .host-panel{padding-bottom:clamp(8px,1.1vh,18px)}
   footer{padding:clamp(6px,1vh,14px) 0}
 }
+
+/* --- rings: one construction, one size scale (sync card + host health) --- */
+:root{--ring-size:98px;--ring-value:20px;--ring-band:9%}
+.sync-ring,.gauge-ring,.hero .sync-ring,.host-panel .gauge-ring{
+  --ring-track:#e5e5ff;--ring-fill:var(--blue);--ring-hole:var(--surface);
+  width:var(--ring-size);height:var(--ring-size);border-radius:50%;position:relative;
+  display:grid;place-content:center;
+  background:conic-gradient(var(--ring-fill) calc(var(--pct)*1%),var(--ring-track) 0);
+}
+.hero .sync-ring{--ring-track:rgba(255,255,255,.26);--ring-fill:#fff;--ring-hole:var(--blue)}
+.hero .sync-ring:after,.host-panel .gauge-ring:after{content:"";position:absolute;inset:var(--ring-band);border-radius:50%;background:var(--ring-hole)}
+.hero .sync-ring strong,.host-panel .gauge-ring strong{position:relative;z-index:1;font:500 var(--ring-value) DM Mono,monospace;letter-spacing:-.03em}
+.hero .sync-ring small{display:block;font:10px DM Mono,monospace;text-transform:lowercase;line-height:1.2;margin-top:2px;opacity:.92}
+.host-panel .gauge-ring.warn{--ring-fill:var(--warn);--ring-track:#fff1dc}
+.host-panel .gauge-ring.bad{--ring-fill:var(--bad);--ring-track:#ffe1e5}
+@media(max-width:680px){:root{--ring-size:clamp(76px,21.5vw,96px);--ring-value:clamp(16px,4.6vw,20px)}}
+@media(min-width:1024px) and (min-height:700px){
+  :root{--ring-size:clamp(56px,7.6vh,88px);--ring-value:clamp(15px,2vh,20px)}
+}
+
+/* --- taller screens: let the board breathe into the extra space --- */
+@media(min-width:1024px) and (min-height:820px){
+  .shell{padding-top:clamp(14px,2.4vh,34px);padding-bottom:clamp(10px,1.6vh,24px)}
+  .hero{padding-top:clamp(10px,3.5vh,52px);padding-bottom:clamp(6px,1.7vh,26px)}
+  .sync-card{min-height:clamp(200px,28.6vh,312px)}
+  .validator-strip{margin-bottom:clamp(10px,1.5vh,18px)}
+  .dashboard-grid{margin-bottom:clamp(10px,1.5vh,18px)}
+  footer{padding-top:clamp(8px,1.3vh,20px);padding-bottom:clamp(8px,1.3vh,20px)}
+}
