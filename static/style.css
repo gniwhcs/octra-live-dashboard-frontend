@@ -184,3 +184,51 @@ footer .release b{color:var(--ink);font-weight:500}
   .hero h2{font-size:clamp(38px,min(11.6cqi,10.2vh),104px)}
   .epoch-row strong{font-size:clamp(28px,min(8.4cqi,6.9vh),76px)}
 }
+
+/* --- responsive consolidation ---
+   the hero used to change personality at 680px: stacked with a 96px title
+   below it, side-by-side with a 38px title above it, so narrow windows got a
+   headline smaller than a phone's. It now stacks until the copy column can
+   carry the two-column layout at full size. */
+@media(max-width:999px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:clamp(14px,2.4vh,26px)}
+  .hero h2{font-size:clamp(32px,15cqi,88px)}
+  .epoch-row strong{font-size:clamp(24px,10cqi,64px)}
+  .sync-card{width:100%;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);
+    align-items:center;justify-content:normal;gap:calc(var(--sync-gap)*1.1)}
+  .sync-card .sync-ring{--ring-size:clamp(84px,11vh,120px)}
+  .sync-copy{margin-top:0}
+}
+@media(min-width:1000px){
+  .hero{grid-template-columns:minmax(0,1fr) clamp(280px,30vw,410px);gap:clamp(24px,2.6vw,64px)}
+  .sync-card{width:100%}
+}
+
+/* tablet band: four strip stats only fit on one row once the shell is wide,
+   so they go two-up, and the validator address takes its own line */
+@media(min-width:681px) and (max-width:999px){
+  .validator-strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .validator-strip dl>div{border-left:0;border-top:1px dotted currentColor}
+  .validator-strip dl>div:nth-child(even){border-left:1px dotted currentColor}
+  .validator-strip dl>div:nth-child(-n+2){border-top:0}
+  .validator-identity{flex-wrap:wrap;row-gap:8px}
+  .validator-address{flex:0 0 100%;max-width:none;margin-left:0;justify-content:space-between}
+  .validator-address span{white-space:normal;word-break:break-all;text-overflow:clip}
+}
+
+/* hint lines under the strip values were nowrap+ellipsis, so they cut off
+   mid-word ("full validator his…") as soon as the four cells got narrow.
+   Wrapping keeps the words intact inside the strip's existing row height. */
+@media(min-width:681px){
+  .validator-strip dl small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+}
+
+/* tablet band: three host columns squeeze the cpu panel into a sliver, so the
+   graph drops to its own full-width row under the gauges */
+@media(min-width:681px) and (max-width:999px){
+  .host-panel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .host-panel .panel-title{grid-column:1/-1}
+  .host-panel .gauge-stats{border-right:0}
+  .host-panel .cpu-graph{grid-column:1/-1;border-top:1px dotted var(--blue);padding:16px 20px 14px}
+  .host-panel .cpu-graph #cpu-chart{flex:1 1 auto;min-height:56px;max-height:110px}
+}
