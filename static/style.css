@@ -47,3 +47,48 @@ footer .release a{color:var(--blue);text-decoration:none;border-bottom:1px dotte
 footer .release a:hover{opacity:.65}
 footer .release b{color:var(--ink);font-weight:500}
 @media (prefers-reduced-motion: no-preference){footer .release a{transition:opacity .2s ease}}
+
+/* --- polish pass: compact hero, legible micro-copy, mobile strip --- */
+.hero{padding:clamp(26px,5.4vh,74px) 0 clamp(18px,3.2vh,42px);gap:clamp(30px,3.6vw,54px)}
+.hero h2{margin-bottom:clamp(16px,2.8vh,32px)}
+.sync-card{min-height:clamp(268px,34vh,340px)}
+@media(min-width:1051px){.hero h2{white-space:nowrap;font-size:clamp(56px,6.4vw,96px)}}
+.price-ticker span,.price-ticker small,.cadence-row small,.sync-quorum>div>small,.validator-identity small{font-size:10px}
+.sync-quorum>div>small,.validator-identity small{opacity:.8}
+.sync-ring small{letter-spacing:-.01em}
+@media(max-width:680px){
+  .validator-identity{flex-wrap:wrap;row-gap:7px;padding:16px}
+  .validator-status-copy{flex:1 1 auto}
+  .validator-identity small{white-space:normal}
+  .validator-address{max-width:none;flex:0 0 100%;margin-left:0;justify-content:space-between;gap:8px}
+  .validator-address span{font-size:10.5px;white-space:normal;word-break:break-all;text-overflow:clip}
+  .validator-address{align-items:flex-start}
+  .validator-strip dl small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.45}
+}
+
+/* --- viewport fit: on laptop-height screens the whole board lands above the fold --- */
+@media(min-width:1024px) and (min-height:700px){
+  .shell{padding:clamp(10px,1.8vh,26px) 0 clamp(6px,1.1vh,18px)}
+  .topbar{height:clamp(44px,6.4vh,66px)}
+  .brand-logo{width:clamp(34px,4.6vh,48px);height:clamp(34px,4.6vh,48px)}
+  .hero{padding:clamp(6px,2.2vh,38px) 0 clamp(4px,0.9vh,20px);gap:clamp(24px,3vw,48px)}
+  .hero h2{font-size:clamp(40px,min(5.8vw,7.4vh),80px);margin-bottom:clamp(10px,1.8vh,24px)}
+  .sync-card{min-height:clamp(190px,27vh,300px)}
+  .epoch-row strong{font-size:clamp(40px,6.4vh,70px)}
+  .validator-identity{min-height:clamp(52px,7.4vh,88px);padding:clamp(9px,1.4vh,17px) 20px}
+  .validator-strip dd{font-size:clamp(16px,2.25vh,22px)}
+  .validator-strip{margin-bottom:clamp(8px,1.1vh,16px)}
+  .dashboard-grid{gap:clamp(8px,1.1vh,16px);margin-bottom:clamp(6px,0.8vh,14px)}
+  .gauge-ring{width:clamp(54px,6.4vh,84px);height:clamp(54px,6.4vh,84px)}
+  .panel-title{min-height:clamp(48px,6.8vh,86px);padding:clamp(8px,1.2vh,18px) 24px}
+  #cpu-chart{height:auto;flex:1 1 auto;min-height:54px;max-height:clamp(54px,7.6vh,92px)}
+  .sync-ring strong{font-size:clamp(22px,3.1vh,30px)}
+  .sync-ring:after{inset:12px}
+  .sync-ring small{font-size:9.5px;line-height:1.15}
+  .sync-card{padding:clamp(16px,2.2vh,30px)}
+  .sync-ring{width:clamp(80px,9.6vh,116px);height:clamp(80px,9.6vh,116px)}
+  .sync-copy{margin-top:clamp(10px,1.5vh,22px)}
+  .validator-strip dl div{padding:clamp(8px,1.1vh,15px) 20px}
+  .host-panel{padding-bottom:clamp(8px,1.1vh,18px)}
+  footer{padding:clamp(6px,1vh,14px) 0}
+}

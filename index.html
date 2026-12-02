@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>schwing's node</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="static/style.css?v=41">
+  <link rel="stylesheet" href="static/style.css?v=53">
 </head>
 <body>
   <div class="noise"></div>
@@ -26,14 +26,14 @@
     <section class="hero" id="network">
       <div class="hero-copy">
         <div class="eyebrow" id="role-label">validator / devnet</div>
-        <h2>schwing's<br>node</h2>
+        <h2>schwing's node</h2>
         <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
         <div class="epoch-telemetry">
           <div class="cadence-row"><span>recent cadence</span><strong id="recent-cadence">—</strong><small>median / recent epochs</small></div>
         </div>
       </div>
       <div class="sync-card">
-        <div class="sync-ring" id="sync-ring"><div><strong id="peer-count">—</strong><small>peers</small></div></div>
+        <div class="sync-ring" id="sync-ring"><div><strong id="peer-count">—</strong><small id="peer-caption">peers</small></div></div>
         <div class="sync-copy"><p id="sync-label">validator status</p><strong id="sync-state">checking</strong><small id="head-lag">reading validator set</small><div class="sync-quorum"><div><span>quorum / set</span><small>finalization threshold</small></div><strong><span id="validator-quorum">—</span> / <span id="validator-set-size">—</span></strong></div></div>
       </div>
     </section>
@@ -46,7 +46,7 @@
       </div>
       <dl>
         <div class="reward-stat"><dt>lifetime rewards</dt><dd><span id="total-rewards">—</span> OCT</dd><small>full validator history · <span id="reward-freshness">updating</span></small></div>
-        <div><dt>bonded stake</dt><dd id="validator-bond">—</dd><small>voting power rank <span id="validator-weight">—</span></small></div>
+        <div><dt>bonded stake</dt><dd id="validator-bond">—</dd><small>voting power <span id="validator-weight">—</span></small></div>
         <div><dt>epochs validated</dt><dd id="epochs-validated">—</dd><small>finalized by this node</small></div>
         <div><dt>as proposer</dt><dd id="epochs-proposed">—</dd><small>epochs proposed</small></div>
       </dl>
@@ -79,6 +79,6 @@
 
     <footer><span class="release"><a id="release-repo" href="https://github.com/octra-labs/lite_node" target="_blank" rel="noopener">octra-labs/lite_node</a> · <span id="release-branch">main</span> @ <b id="release-commit">8f785a93a4e7</b> · <time id="release-commit-at" datetime="2026-11-14T21:21:40Z">2026-11-14 21:21 utc</time></span><span>REFRESH <b>2S</b></span></footer>
   </main>
-  <script src="static/script.js?v=29"></script>
+  <script src="static/script.js?v=31"></script>
 </body>
 </html>

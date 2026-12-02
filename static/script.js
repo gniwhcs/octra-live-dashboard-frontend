@@ -55,6 +55,14 @@ function fixed(value, digits = 2) {
   return new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number);
 }
 
+// Whole numbers lose the noisy trailing decimals (15,005 rather than 15,005.00),
+// anything with a real fraction keeps two places.
+function fixedAuto(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  return Math.abs(number - Math.round(number)) < 0.005 ? num(Math.round(number)) : fixed(number);
+}
+
 function usdPrice(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return '$—';
@@ -91,7 +99,10 @@ function renderParticipation(network) {
   const marks = new Set((network.participation_marks || []).map(Number));
   const total = Number(network.participation_total || 32);
   const count = Number(network.participation_count);
-  $('participation-count').textContent = Number.isFinite(count) ? `${num(count)} / ${num(total)}` : `— / ${num(total)}`;
+  const countText = Number.isFinite(count) ? `${num(count)} / ${num(total)}` : `— / ${num(total)}`;
+  $('participation-count').textContent = countText;
+  $('participation-count').title = `signed ${countText} most recent epochs`;
+  $('participation-marks').title = `participation marks for the last ${num(total)} epochs · signed ${countText}`;
   container.replaceChildren();
   if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) {
     for (let index = 0; index < total; index++) {
@@ -220,9 +231,12 @@ function update(data) {
   $('role-label').textContent = `${validatorState === 'observer' ? 'observer' : `${validatorState} validator`} / devnet`;
   $('validator-status').textContent = activeMember ? 'active consensus validator' : scheduledMember ? `scheduled for epoch ${num((validator.scheduled || {}).activate_epoch)}` : 'observer node';
   $('validator-strip').className = `validator-strip ${validatorState}`;
-  countTo('validator-bond', enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN, v => `${fixed(v)} OCT`);
+  countTo('validator-bond', enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN, v => `${fixedAuto(v)} OCT`);
   const setWeight = activeSet.reduce((total, item) => total + Number(item.weight || 0), 0);
-  $('validator-weight').textContent = weightRank ? `#${weightRank} of ${activeSet.length}` : '—';
+  const stakeShare = weightRank && setWeight ? (Number(weight) / setWeight) * 100 : NaN;
+  $('validator-weight').textContent = weightRank
+    ? `rank #${num(weightRank)}${Number.isFinite(stakeShare) ? ` · ${stakeShare.toFixed(2)}% of stake` : ''}`
+    : '—';
   $('validator-weight').title = weightRank
     ? `rank ${weightRank} of ${activeSet.length} by voting power · ${fixed(Number(weight) / 1e6)} OCT of ${fixed(setWeight / 1e6)} OCT`
     : 'not in the active validator set';
@@ -235,7 +249,7 @@ function update(data) {
   const stage = String(roundState.step || 'waiting').toLowerCase();
   $('voting-status').textContent = consensus.voting ? 'voting enabled · live consensus' : 'voting unavailable';
 
-  countTo('total-rewards', rewards.total, v => fixed(v));
+  countTo('total-rewards', rewards.total, v => fixedAuto(v));
   const rewardUpdated = rewards.updated_at ? new Date(rewards.updated_at) : null;
   const rewardAge = rewardUpdated ? Date.now() - rewardUpdated.getTime() : Infinity;
   $('reward-freshness').textContent = rewards.complete && rewardAge < 15000 ? 'live' : rewards.updated_at ? 'cached' : 'waiting';
@@ -254,6 +268,11 @@ function update(data) {
   $('head-lag').textContent = activeMember ? `${stage} · ${roundPeers} participants` : lag ? `${lag} epoch behind head` : 'at network head';
   const quorumCoverage = Number(validator.quorum || 0) ? peerCount / Number(validator.quorum) * 100 : peerCount ? 100 : 12;
   $('sync-ring').style.setProperty('--pct', Math.min(100, quorumCoverage));
+  const quorumTarget = Number(validator.quorum || 0);
+  $('peer-caption').textContent = quorumTarget ? `of ${num(quorumTarget)}` : 'peers';
+  $('sync-ring').title = quorumTarget
+    ? `${num(peerCount)} connected peers · quorum needs ${num(quorumTarget)}`
+    : `${num(peerCount)} connected peers`;
 
   countTo('memory-pct', host.memory_used_pct, v => `${num(Math.round(v))}%`);
   $('memory-detail').textContent = `${bytes(host.memory_used_bytes)} / ${bytes(host.memory_total_bytes)}`;
