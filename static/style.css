@@ -14,17 +14,30 @@
 .dashboard-grid{display:block;margin-bottom:20px}
 .host-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
 .host-panel .panel-title{grid-column:1/-1}
-.host-panel .health-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:1px dotted var(--blue);align-items:stretch}.host-panel .gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;width:100%;padding:32px 14px}.host-panel .gauge>small{max-width:160px;line-height:1.45;text-align:center;white-space:pre-line}
+.host-panel .health-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:1px dotted var(--blue);align-items:stretch}.host-panel .gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;width:100%;padding:clamp(10px,1.6vh,22px) 8px}.host-panel .gauge>small{max-width:100%;line-height:1.35;text-align:center;white-space:pre-line}
 .host-panel .gauge-stats{display:grid;grid-template-rows:1fr 1fr;border-right:1px dotted var(--blue);min-width:0}.host-panel .gauge-stats span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:18px 10px;font:11px DM Mono,monospace;color:var(--ink);text-transform:lowercase;text-align:center}.host-panel .gauge-stats span+span{border-top:1px dotted var(--blue)}.host-panel .gauge-stats b{font:500 27px DM Mono,monospace;color:var(--blue)}
-.host-panel .gauge-ring{width:102px;height:102px}
+/* The ring is pulled tight to whichever of the cell's width and height is
+   shorter, so it fills the box instead of floating inside it. The cell is a
+   size container on wide layouts (its height comes from the grid row, and size
+   containment guarantees the ring can never grow the row it sits in). */
+.host-panel .gauge-ring{--ring-size:min(100cqw,clamp(72px,15vh,164px));
+  --ring-value:clamp(16px,calc(var(--ring-size)*.19),34px)}
+.host-panel .gauge{container-type:inline-size}
+@media(min-width:681px){
+  .host-panel .gauge{container-type:size}
+  .host-panel .gauge-ring{--ring-size:min(100cqw,calc(100cqh - 44px))}
+}
+@media(max-width:680px){
+  .host-panel .gauge-ring{--ring-size:min(100cqw,42vw)}
+}
 .cpu-graph{min-width:0;padding:27px 20px 13px;display:flex;flex-direction:column}
 .cpu-graph-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:4px}
 .cpu-graph-head span{display:block;font-size:15px;font-weight:750;color:var(--blue);text-transform:lowercase}
 .cpu-graph-head small{display:block;color:var(--muted);font:10px DM Mono,monospace;margin-top:5px}
 .cpu-graph-head strong{font:500 24px DM Mono,monospace;color:var(--blue);white-space:nowrap}
-#cpu-chart{display:block;width:100%;height:125px;margin-top:auto}
+#cpu-chart{display:block;width:100%;height:0;min-height:110px;flex:1 1 auto;margin-top:8px}
 .cpu-axis{display:flex;justify-content:space-between;color:var(--muted);font:9px DM Mono,monospace;padding:2px 0 0}
-@media(max-width:1050px) and (min-width:681px){.host-panel .gauge{padding:28px 8px}.host-panel .gauge-ring{width:82px;height:82px}.host-panel .gauge-stats b{font-size:22px}.cpu-graph{padding:24px 12px 12px}.cpu-graph-head{align-items:flex-end}.cpu-graph-head strong{font-size:21px}#cpu-chart{height:110px}}
+@media(max-width:1050px) and (min-width:681px){.host-panel .gauge{padding:14px 8px}.host-panel .gauge-ring{width:82px;height:82px}.host-panel .gauge-stats b{font-size:22px}.cpu-graph{padding:24px 12px 12px}.cpu-graph-head{align-items:flex-end}.cpu-graph-head strong{font-size:21px}}
 @media(max-width:680px){.host-panel{grid-template-columns:1fr}.host-panel .panel-title{grid-column:auto}.host-panel .health-gauges{border-right:0;border-bottom:1px dotted var(--blue)}.host-panel .gauge{padding:32px 8px}.host-panel .gauge-stats{grid-template-columns:1fr 1fr;grid-template-rows:1fr;border-right:0;border-bottom:1px dotted var(--blue)}.host-panel .gauge-stats span+span{border-top:0;border-left:1px dotted var(--blue)}.host-panel .gauge-ring{width:96px;height:96px}.cpu-graph{padding:20px 16px 12px}.cpu-graph-head strong{font-size:23px}#cpu-chart{height:125px}}
 
 .gauge-ring.warn{background:conic-gradient(var(--warn) calc(var(--pct)*1%),#fff1dc 0)}
@@ -86,7 +99,7 @@ footer .release b{color:var(--ink);font-weight:500}
   /* the base rule pins the canvas with margin-top:auto and a fixed height,
      which left the spare height of the cell as a white gap between the
      heading and the plot; let the plot take that height instead */
-  .cpu-graph #cpu-chart{height:0;flex:1 1 auto;min-height:56px;max-height:none;margin-top:clamp(6px,1.2vh,14px)}
+  .cpu-graph #cpu-chart{height:0;flex:1 1 auto;min-height:clamp(72px,11vh,140px);max-height:none;margin-top:clamp(6px,1.2vh,14px)}
 
   .cpu-graph{padding-top:clamp(12px,2vh,22px)}
   .sync-ring strong{font-size:clamp(22px,3.1vh,30px)}
@@ -237,7 +250,7 @@ footer .release b{color:var(--ink);font-weight:500}
   .host-panel .panel-title{grid-column:1/-1}
   .host-panel .gauge-stats{border-right:0}
   .host-panel .cpu-graph{grid-column:1/-1;border-top:1px dotted var(--blue);padding:16px 20px 14px}
-  .host-panel .cpu-graph #cpu-chart{flex:1 1 auto;min-height:56px;max-height:110px}
+  .host-panel .cpu-graph #cpu-chart{flex:1 1 auto;min-height:clamp(96px,13vh,150px);max-height:none}
 }
 
 /* tall windows used to inflate the host health panel to fill the leftover
