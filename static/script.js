@@ -234,9 +234,9 @@ function update(data) {
   countTo('validator-bond', enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN, v => `${fixedAuto(v)} OCT`);
   const setWeight = activeSet.reduce((total, item) => total + Number(item.weight || 0), 0);
   const stakeShare = weightRank && setWeight ? (Number(weight) / setWeight) * 100 : NaN;
-  $('validator-weight').textContent = weightRank
-    ? `#${num(weightRank)}${Number.isFinite(stakeShare) ? ` · ${stakeShare.toFixed(2)}% of stake` : ''}`
-    : '—';
+  $('validator-weight').textContent = Number.isFinite(stakeShare)
+    ? `${stakeShare.toFixed(2)}% of stake`
+    : weightRank ? `rank ${num(weightRank)}` : '—';
   $('validator-weight').title = weightRank
     ? `rank ${weightRank} of ${activeSet.length} by voting power · ${fixed(Number(weight) / 1e6)} OCT of ${fixed(setWeight / 1e6)} OCT`
     : 'not in the active validator set';
