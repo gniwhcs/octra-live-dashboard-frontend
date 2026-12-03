@@ -152,9 +152,9 @@ function canvasContext(canvas) {
   return { context, width, height };
 }
 
-// Top of the cpu axis. Fixed, so the trace means the same thing on every
-// refresh; set it to 100 for a strict 0-100% scale with guides at 25/50/75/100.
-const CPU_AXIS_MAX = 40;
+// Top of the cpu axis: a constant, never recomputed from the window, so the
+// four guides (25/50/75/100% of it) stay where they are on every refresh.
+const CPU_AXIS_MAX = 100;
 
 function drawCPUChart(series) {
   const canvas = $('cpu-chart');
@@ -166,10 +166,7 @@ function drawCPUChart(series) {
   const gutter = Math.min(26, Math.round(width * 0.12));
   const padY = 7;
 
-  // Fixed axis: the top of the scale is a constant rather than something the
-  // window recomputes, so the line never re-scales under you, but it is set to
-  // this node's working range instead of 100% - on a 0-100 axis an idle host's
-  // trace is a flat pencil line along the floor and the box reads as empty.
+  // Fixed 0-100% axis.
   const plot = value => height - padY - (height - padY * 2) * Math.max(0, Math.min(CPU_AXIS_MAX, value)) / CPU_AXIS_MAX;
 
   context.clearRect(0, 0, width, height);
