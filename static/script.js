@@ -158,7 +158,14 @@ function drawCPUChart(series) {
   if (!chart) return;
   const { context, width, height } = chart;
   const padX = 0;
-  const padY = 16;
+  const padY = 7;
+
+  // Scale to the busiest sample in the window (rounded up, never below 20%)
+  // instead of a fixed 0-100 axis, which pinned an idle host's line to the
+  // bottom of the box and left the plot empty.
+  const peak = series.reduce((most, value) => Math.max(most, value), 0);
+  const ceiling = Math.min(100, Math.max(20, Math.ceil(peak * 1.25 / 10) * 10));
+  const plot = value => height - padY - (height - padY * 2) * Math.max(0, Math.min(ceiling, value)) / ceiling;
 
   context.clearRect(0, 0, width, height);
   context.strokeStyle = '#d9d9fa';
@@ -166,13 +173,14 @@ function drawCPUChart(series) {
   context.font = '9px "DM Mono", monospace';
   context.lineWidth = 1;
   context.setLineDash([2, 4]);
-  for (const threshold of [80, 50]) {
-    const y = height - padY - (height - padY * 2) * threshold / 100;
+  for (const threshold of [ceiling, ceiling / 2]) {
+    const y = plot(threshold);
     context.beginPath();
     context.moveTo(padX, y);
     context.lineTo(width - padX, y);
     context.stroke();
-    context.fillText(`${threshold}%`, padX + 2, y - 4);
+    // labels sit under their guide so the top one cannot clip on the canvas edge
+    context.fillText(`${Math.round(threshold)}%`, padX + 2, Math.min(height - 2, y + 9));
   }
   context.setLineDash([]);
   if (series.length < 2) return;
@@ -181,7 +189,7 @@ function drawCPUChart(series) {
   context.beginPath();
   series.forEach((value, index) => {
     const x = padX + (width - padX * 2) * (index + span - series.length + 1) / span;
-    const y = height - padY - (height - padY * 2) * Math.max(0, Math.min(100, value)) / 100;
+    const y = plot(value);
     if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
   });
   const latest = series[series.length - 1] || 0;
@@ -284,8 +292,17 @@ function update(data) {
   const cpu = Number(host.cpu_used_pct || 0);
   countTo('cpu-pct', cpu, v => `${fixed(v)}%`);
   setHealth('cpu-pct', cpu);
-  cpuHistory.push(cpu);
-  if (cpuHistory.length > 31) cpuHistory.shift();
+  const serverHistory = Array.isArray(host.cpu_history)
+    ? host.cpu_history.map(Number).filter(Number.isFinite)
+    : null;
+  if (serverHistory && serverHistory.length > 1) {
+    // the node keeps its own rolling window, so the graph is full on first paint
+    cpuHistory.length = 0;
+    cpuHistory.push(...serverHistory.slice(-31));
+  } else {
+    cpuHistory.push(cpu);
+    if (cpuHistory.length > 31) cpuHistory.shift();
+  }
   animateCPU();
   $('load').textContent = Number(host.load_1m || 0).toFixed(2);
   $('uptime').textContent = duration(performance.node_uptime_seconds ?? host.uptime_seconds);

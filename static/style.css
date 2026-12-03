@@ -83,7 +83,9 @@ footer .release b{color:var(--ink);font-weight:500}
   .dashboard-grid{gap:clamp(8px,1.1vh,16px);margin-bottom:clamp(6px,0.8vh,14px)}
   .gauge-ring{width:clamp(54px,6.4vh,84px);height:clamp(54px,6.4vh,84px)}
   .panel-title{min-height:clamp(48px,6.8vh,86px);padding:clamp(8px,1.2vh,18px) 24px}
-  #cpu-chart{height:auto;flex:1 1 auto;min-height:54px;max-height:clamp(54px,7.6vh,92px)}
+  #cpu-chart{height:auto;flex:1 1 auto;min-height:56px;max-height:clamp(60px,10.4vh,116px)}
+
+  .cpu-graph{padding-top:clamp(12px,2vh,22px)}
   .sync-ring strong{font-size:clamp(22px,3.1vh,30px)}
   .sync-ring:after{inset:12px}
   .sync-ring small{font-size:9.5px;line-height:1.15}
