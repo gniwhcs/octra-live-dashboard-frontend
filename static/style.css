@@ -25,10 +25,10 @@
 .host-panel .gauge{container-type:inline-size}
 @media(min-width:681px){
   .host-panel .gauge{container-type:size}
-  .host-panel .gauge-ring{--ring-size:min(100cqw,calc(100cqh - 44px))}
+  .host-panel .gauge-ring{--ring-size:min(calc(100cqw - 12px),calc(100cqh - 56px))}
 }
 @media(max-width:680px){
-  .host-panel .gauge-ring{--ring-size:min(100cqw,42vw)}
+  .host-panel .gauge-ring{--ring-size:min(calc(100cqw - 10px),40vw)}
 }
 .cpu-graph{min-width:0;padding:27px 20px 13px;display:flex;flex-direction:column}
 .cpu-graph-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:4px}
