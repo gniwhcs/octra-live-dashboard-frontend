@@ -235,7 +235,7 @@ function update(data) {
   const setWeight = activeSet.reduce((total, item) => total + Number(item.weight || 0), 0);
   const stakeShare = weightRank && setWeight ? (Number(weight) / setWeight) * 100 : NaN;
   $('validator-weight').textContent = weightRank
-    ? `rank #${num(weightRank)}${Number.isFinite(stakeShare) ? ` · ${stakeShare.toFixed(2)}% of stake` : ''}`
+    ? `#${num(weightRank)}${Number.isFinite(stakeShare) ? ` · ${stakeShare.toFixed(2)}% of stake` : ''}`
     : '—';
   $('validator-weight').title = weightRank
     ? `rank ${weightRank} of ${activeSet.length} by voting power · ${fixed(Number(weight) / 1e6)} OCT of ${fixed(setWeight / 1e6)} OCT`
@@ -252,8 +252,7 @@ function update(data) {
   countTo('total-rewards', rewards.total, v => fixedAuto(v));
   const rewardUpdated = rewards.updated_at ? new Date(rewards.updated_at) : null;
   const rewardAge = rewardUpdated ? Date.now() - rewardUpdated.getTime() : Infinity;
-  $('reward-freshness').textContent = rewards.complete && rewardAge < 15000 ? 'live' : rewards.updated_at ? 'cached' : 'waiting';
-  if (rewardUpdated) $('total-rewards').title = `Updated ${rewardUpdated.toLocaleString()}`;
+  if (rewardUpdated) $('total-rewards').title = `Updated ${rewardUpdated.toLocaleString()}${rewardAge < 15000 ? ' (live)' : ' (cached)'}`;
   countTo('epoch', status.current_epoch || root.epoch, v => num(Math.round(v)));
   const cadence = Number(network.recent_cadence_seconds);
   $('recent-cadence').textContent = Number.isFinite(cadence) && cadence > 0 ? `${cadence.toFixed(1)} s` : '—';
