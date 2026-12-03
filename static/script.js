@@ -152,6 +152,10 @@ function canvasContext(canvas) {
   return { context, width, height };
 }
 
+// Top of the cpu axis. Fixed, so the trace means the same thing on every
+// refresh; set it to 100 for a strict 0-100% scale with guides at 25/50/75/100.
+const CPU_AXIS_MAX = 40;
+
 function drawCPUChart(series) {
   const canvas = $('cpu-chart');
   const chart = canvasContext(canvas);
@@ -162,9 +166,11 @@ function drawCPUChart(series) {
   const gutter = Math.min(26, Math.round(width * 0.12));
   const padY = 7;
 
-  // Fixed 0-100 axis, so the line means the same thing on every refresh and
-  // the four reference lines stay put.
-  const plot = value => height - padY - (height - padY * 2) * Math.max(0, Math.min(100, value)) / 100;
+  // Fixed axis: the top of the scale is a constant rather than something the
+  // window recomputes, so the line never re-scales under you, but it is set to
+  // this node's working range instead of 100% - on a 0-100 axis an idle host's
+  // trace is a flat pencil line along the floor and the box reads as empty.
+  const plot = value => height - padY - (height - padY * 2) * Math.max(0, Math.min(CPU_AXIS_MAX, value)) / CPU_AXIS_MAX;
 
   context.clearRect(0, 0, width, height);
   context.strokeStyle = '#d9d9fa';
@@ -173,13 +179,14 @@ function drawCPUChart(series) {
   context.lineWidth = 1;
   context.textBaseline = 'middle';
   context.setLineDash([2, 4]);
-  for (const threshold of [25, 50, 75, 100]) {
-    const y = plot(threshold);
+  for (const fraction of [0.25, 0.5, 0.75, 1]) {
+    const value = CPU_AXIS_MAX * fraction;
+    const y = plot(value);
     context.beginPath();
     context.moveTo(gutter, y);
     context.lineTo(width, y);
     context.stroke();
-    context.fillText(`${threshold}%`, 0, y);
+    context.fillText(`${Math.round(value)}%`, 0, y);
   }
   context.setLineDash([]);
   context.textBaseline = 'alphabetic';

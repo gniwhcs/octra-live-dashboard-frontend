@@ -83,7 +83,10 @@ footer .release b{color:var(--ink);font-weight:500}
   .dashboard-grid{gap:clamp(8px,1.1vh,16px);margin-bottom:clamp(6px,0.8vh,14px)}
   .gauge-ring{width:clamp(54px,6.4vh,84px);height:clamp(54px,6.4vh,84px)}
   .panel-title{min-height:clamp(48px,6.8vh,86px);padding:clamp(8px,1.2vh,18px) 24px}
-  #cpu-chart{height:auto;flex:1 1 auto;min-height:56px;max-height:clamp(60px,10.4vh,116px)}
+  /* the base rule pins the canvas with margin-top:auto and a fixed height,
+     which left the spare height of the cell as a white gap between the
+     heading and the plot; let the plot take that height instead */
+  .cpu-graph #cpu-chart{height:0;flex:1 1 auto;min-height:56px;max-height:none;margin-top:clamp(6px,1.2vh,14px)}
 
   .cpu-graph{padding-top:clamp(12px,2vh,22px)}
   .sync-ring strong{font-size:clamp(22px,3.1vh,30px)}
