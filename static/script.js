@@ -157,38 +157,39 @@ function drawCPUChart(series) {
   const chart = canvasContext(canvas);
   if (!chart) return;
   const { context, width, height } = chart;
-  const padX = 0;
+  // left gutter holds the axis labels, so the four guides never sit on top of
+  // the curve the way they did when the labels were painted inside the plot
+  const gutter = Math.min(26, Math.round(width * 0.12));
   const padY = 7;
 
-  // Scale to the busiest sample in the window (rounded up, never below 20%)
-  // instead of a fixed 0-100 axis, which pinned an idle host's line to the
-  // bottom of the box and left the plot empty.
-  const peak = series.reduce((most, value) => Math.max(most, value), 0);
-  const ceiling = Math.min(100, Math.max(20, Math.ceil(peak * 1.25 / 10) * 10));
-  const plot = value => height - padY - (height - padY * 2) * Math.max(0, Math.min(ceiling, value)) / ceiling;
+  // Fixed 0-100 axis, so the line means the same thing on every refresh and
+  // the four reference lines stay put.
+  const plot = value => height - padY - (height - padY * 2) * Math.max(0, Math.min(100, value)) / 100;
 
   context.clearRect(0, 0, width, height);
   context.strokeStyle = '#d9d9fa';
   context.fillStyle = '#696969';
-  context.font = '9px "DM Mono", monospace';
+  context.font = '8px "DM Mono", monospace';
   context.lineWidth = 1;
+  context.textBaseline = 'middle';
   context.setLineDash([2, 4]);
-  for (const threshold of [ceiling, ceiling / 2]) {
+  for (const threshold of [25, 50, 75, 100]) {
     const y = plot(threshold);
     context.beginPath();
-    context.moveTo(padX, y);
-    context.lineTo(width - padX, y);
+    context.moveTo(gutter, y);
+    context.lineTo(width, y);
     context.stroke();
-    // labels sit under their guide so the top one cannot clip on the canvas edge
-    context.fillText(`${Math.round(threshold)}%`, padX + 2, Math.min(height - 2, y + 9));
+    context.fillText(`${threshold}%`, 0, y);
   }
   context.setLineDash([]);
+  context.textBaseline = 'alphabetic';
   if (series.length < 2) return;
 
   const span = 30;
+  const plotWidth = width - gutter;
   context.beginPath();
   series.forEach((value, index) => {
-    const x = padX + (width - padX * 2) * (index + span - series.length + 1) / span;
+    const x = gutter + plotWidth * (index + span - series.length + 1) / span;
     const y = plot(value);
     if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
   });
@@ -198,9 +199,8 @@ function drawCPUChart(series) {
   context.lineWidth = 2;
   context.stroke();
 
-  const lastX = width - padX;
-  context.lineTo(lastX, height - padY);
-  context.lineTo(padX, height - padY);
+  context.lineTo(width, height - padY);
+  context.lineTo(gutter, height - padY);
   context.closePath();
   const gradient = context.createLinearGradient(0, padY, 0, height - padY);
   gradient.addColorStop(0, 'rgba(0,0,219,.18)');
