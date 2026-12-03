@@ -247,6 +247,22 @@ footer .release b{color:var(--ink);font-weight:500}
 
 /* only the wide three-column panel has room to grow; the tablet layout has
    two rows and a cap there would cut it off */
-@media(min-width:1000px){
+@media(min-width:1000px) and (min-height:700px){
   .dashboard-grid{max-height:clamp(290px,30vh,360px)}
 }
+
+/* --- one section rhythm ---
+   the space between blocks came from three different places (the hero's own
+   bottom padding, the strip margin, the grid margin), so gaps alternated
+   between two values - 2px then 14px at 1440x900, 70px then 90px at
+   2560x1440. They all come from one token now, and whatever height is left
+   over is shared equally instead of stacking onto one gap. */
+.shell{gap:var(--gap-section)}
+
+.hero{padding-bottom:0}
+
+.validator-strip{margin-bottom:0}
+
+.dashboard-grid{margin-bottom:0}
+
+footer{padding-top:0}
