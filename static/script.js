@@ -327,6 +327,9 @@ function update(data) {
 let inflight = null;
 
 async function refresh() {
+  // A hidden tab still fires its timer; skip the round trip and pick it up
+  // again the moment the tab is back in front.
+  if (document.hidden) return;
   if (inflight) inflight.abort();
   const controller = new AbortController();
   inflight = controller;
@@ -351,6 +354,7 @@ $('copy').addEventListener('click', async () => {
 });
 
 function tick() {
+  if (document.hidden) return;
   $('clock').textContent = `${new Date().toISOString().slice(11, 19)} UTC`;
 }
 
@@ -377,6 +381,9 @@ tick();
 setInterval(tick, 1000);
 refresh();
 setInterval(refresh, 2000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh();
+});
 
 // Ease the CPU line from its last drawn shape to the new shape.
 function animateCPU() {
