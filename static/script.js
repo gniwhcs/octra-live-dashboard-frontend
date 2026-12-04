@@ -226,7 +226,10 @@ function update(data) {
   const performance = data.performance || {};
   const consensus = data.peers || {};
   const diagnostics = consensus.p2p_diagnostics || {};
-  const peerCount = Number(diagnostics.connected ?? (consensus.peers || []).length);
+  // Both nodes used to ship the whole peer arrays; only the counts are ever
+  // shown, so the server may send the numbers instead (and this still reads
+  // the arrays from a node that sends them).
+  const peerCount = Number(diagnostics.connected ?? consensus.peer_count ?? (consensus.peers || []).length);
 
   address = status.validator || root.validator || address;
   $('address').textContent = address || 'unknown identity';
@@ -256,7 +259,7 @@ function update(data) {
   countTo('validator-quorum', validator.quorum, v => num(Math.round(v)));
 
   const roundState = consensus.round_state || {};
-  const roundPeers = (consensus.round_peers || []).length;
+  const roundPeers = Number(consensus.round_peer_count ?? (consensus.round_peers || []).length);
   const round = roundState.round;
   const stage = String(roundState.step || 'waiting').toLowerCase();
   $('voting-status').textContent = consensus.voting ? 'voting enabled · live consensus' : 'voting unavailable';
