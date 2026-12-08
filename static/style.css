@@ -292,3 +292,6 @@ footer{padding-top:0}
 .hero h2{letter-spacing:-.055em}
 
 .brand h1{letter-spacing:-.035em}
+
+footer .rpc-link{color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor}
+footer .rpc-link:hover{opacity:.65}
