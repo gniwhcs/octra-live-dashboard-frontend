@@ -295,3 +295,12 @@ footer{padding-top:0}
 
 footer .rpc-link{color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor}
 footer .rpc-link:hover{opacity:.65}
+
+/* operator wallet under the validator address */
+.validator-address{flex-direction:column;align-items:flex-end;gap:5px}
+.validator-address-row{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;max-width:100%;width:100%}
+.validator-address-row span{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.validator-address-row button{flex:none;border:0;background:none;padding:0;color:currentColor;font:11px DM Mono,monospace;text-decoration:underline;cursor:pointer}
+.validator-wallet{display:flex;align-items:baseline;gap:5px;font:10px DM Mono,monospace;opacity:.8;white-space:nowrap}
+.validator-wallet b{font-weight:500;font-variant-numeric:tabular-nums}
+@media(max-width:680px){.validator-address-row{gap:8px}.validator-wallet{font-size:10px}}

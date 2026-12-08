@@ -233,6 +233,12 @@ function update(data) {
 
   address = status.validator || root.validator || address;
   $('address').textContent = address || 'unknown identity';
+  // Operator wallet: the balance the node pays duty fees and bonds from.
+  const wallet = data.wallet || {};
+  countTo('wallet-balance', wallet.balance !== undefined ? Number(wallet.balance) : NaN, v => fixedAuto(v));
+  $('wallet-balance').title = wallet.balance !== undefined
+    ? `${fixedAuto(Number(wallet.balance))} OCT spendable · ${num(Number(wallet.nonce) || 0)} nonce`
+    : 'wallet balance unavailable';
 
   const activeSet = (validator.validators || [])
     .slice()

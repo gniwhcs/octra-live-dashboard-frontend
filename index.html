@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>octra node one</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="static/style.css?v=107">
+  <link rel="stylesheet" href="static/style.css?v=108">
 </head>
 <body>
   <div class="noise"></div>
@@ -42,7 +42,7 @@
       <div class="validator-identity">
         <span class="validator-pulse"></span>
         <div class="validator-status-copy"><strong id="validator-status">checking validator membership</strong><small id="voting-status">reading consensus state</small></div>
-        <div class="validator-address"><span id="address">loading node identity…</span><button id="copy" title="Copy address">copy</button></div>
+        <div class="validator-address"><div class="validator-address-row"><span id="address">loading node identity…</span><button id="copy" title="Copy address">copy</button></div><div class="validator-wallet"><span>wallet</span><b id="wallet-balance">—</b><span>OCT</span></div></div>
       </div>
       <dl>
         <div class="reward-stat"><dt>lifetime rewards</dt><dd><span id="total-rewards">—</span> OCT</dd><small>full validator history</small></div>
@@ -79,6 +79,6 @@
 
     <footer><span class="release"><a id="release-repo" href="https://github.com/octra-labs/lite_node" target="_blank" rel="noopener">octra-labs/lite_node</a> · <span id="release-branch">main</span> @ <b id="release-commit">8f785a93a4e7</b> · <time id="release-commit-at" datetime="2026-11-14T21:21:40Z">2026-11-14 21:21 utc</time></span><span><a class="rpc-link" href="/rpc" target="_blank" rel="noopener">public rpc</a> · REFRESH <b>2S</b></span></footer>
   </main>
-  <script src="static/script.js?v=41"></script>
+  <script src="static/script.js?v=42"></script>
 </body>
 </html>
