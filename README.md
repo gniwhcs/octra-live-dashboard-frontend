@@ -163,3 +163,13 @@ CoinGecko `simple/price?ids=octra&vs_currencies=usd&include_24hr_change=true`.
 For a mainnet validator, the node must expose its local RPC (default
 `http://127.0.0.1:32010/rpc`); the validator membership and enrollment views
 are not available on the public endpoint.
+
+## Repository metadata
+
+- Suggested description: `Live Octra mainnet validator dashboard UI — https://schnode.exe.xyz/`
+- Suggested homepage / About URL: `https://schnode.exe.xyz/`
+- Topics: `octra`, `mainnet`, `validator`, `dashboard`, `monitoring`
+
+The GitHub App integration used to push this repository cannot edit repository
+metadata (description / homepage), so those were applied by hand in the
+GitHub settings.
