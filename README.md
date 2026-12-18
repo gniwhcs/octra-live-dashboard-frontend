@@ -31,14 +31,26 @@ static/
 ## Deployment
 
 The site is pure static files; serve this directory with any web server and put
-a backend at `/api/snapshot` on the same origin. For the live deployment the
-static files and the snapshot API are served together on one HTTP port (8000)
-behind the exe.dev HTTPS proxy at `https://schnode.exe.xyz/`.
+a backend at `/api/snapshot` on the same origin.
 
 ```sh
 # static-only preview (API calls will 404 until a backend is running)
 python3 -m http.server 8000
 ```
+
+### Backend hardening
+
+The backend should expose **only** read-only, aggregated snapshot data:
+
+- Do not expose the node's JSON-RPC (or any write/passthrough endpoint) to the
+  public origin; the node's local RPC accepts transactions and validator
+  control calls.
+- Cache one snapshot per second in the background and serve it from memory —
+  never call upstream RPC synchronously per browser request.
+- Never return zeros or empty objects on transient upstream errors; keep the
+  last good value per field so the UI cannot show a wrong epoch.
+- Do not serve wallet files, key material, environment files or node data
+  directories.
 
 ## Data source
 
@@ -70,7 +82,7 @@ on that API.
     "network_version": "v3.0.0-irmin"
   },
 
-  "wallet": { "balance": 10009.997, "nonce": 1 },   // OCT, operator wallet
+  "wallet": { "balance": 0, "nonce": 0 },            // OCT, operator wallet
 
   "validator": {                        // octra_validatorSetProof
     "validators": [                     // sorted client-side by weight
@@ -140,9 +152,9 @@ on that API.
 
 ### Upstream RPC used by a compatible backend
 
-The live deployment (`schnode.exe.xyz`) reads an Octra mainnet node's JSON-RPC
-(`POST /rpc`, JSON-RPC 2.0) — local node first, public endpoint
-`https://octra.network/rpc` as fallback:
+A backend for the live deployment reads an Octra mainnet node's JSON-RPC
+(JSON-RPC 2.0, server-side only) — private local node RPC first, the public
+endpoint `https://octra.network/rpc` as fallback:
 
 | UI element | RPC method |
 |---|---|
@@ -160,16 +172,7 @@ which is enough to derive rewards, participation and cadence without indexing
 the chain. Host metrics come from `/proc` and `statvfs`; the price ticker from
 CoinGecko `simple/price?ids=octra&vs_currencies=usd&include_24hr_change=true`.
 
-For a mainnet validator, the node must expose its local RPC (default
-`http://127.0.0.1:32010/rpc`); the validator membership and enrollment views
-are not available on the public endpoint.
-
-## Repository metadata
-
-- Suggested description: `Live Octra mainnet validator dashboard UI — https://schnode.exe.xyz/`
-- Suggested homepage / About URL: `https://schnode.exe.xyz/`
-- Topics: `octra`, `mainnet`, `validator`, `dashboard`, `monitoring`
-
-The GitHub App integration used to push this repository cannot edit repository
-metadata (description / homepage), so those were applied by hand in the
-GitHub settings.
+For a validator node the membership and enrollment views (`octra_validatorEnrollment`,
+`octra_consensusPeerStates`) are only available from the node's **local** RPC,
+which must stay private to the backend process and must never be proxied to the
+public site.
