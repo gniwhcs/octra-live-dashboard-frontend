@@ -63,6 +63,15 @@ function fixedAuto(value) {
   return Math.abs(number - Math.round(number)) < 0.005 ? num(Math.round(number)) : fixed(number);
 }
 
+// Rewards accrue in tiny amounts at first: show sub-0.005 OCT totals to
+// six decimals instead of rounding them away to "0".
+function rewardAmount(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '—';
+  if (number > 0 && number < 0.005) return number.toFixed(6);
+  return fixedAuto(number);
+}
+
 function usdPrice(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return '$—';
@@ -270,7 +279,7 @@ function update(data) {
   const stage = String(roundState.step || 'waiting').toLowerCase();
   $('voting-status').textContent = consensus.voting ? 'voting enabled · live consensus' : 'voting unavailable';
 
-  countTo('total-rewards', rewards.total, v => fixedAuto(v));
+  countTo('total-rewards', rewards.total, v => rewardAmount(v));
   const rewardUpdated = rewards.updated_at ? new Date(rewards.updated_at) : null;
   const rewardAge = rewardUpdated ? Date.now() - rewardUpdated.getTime() : Infinity;
   if (rewardUpdated) $('total-rewards').title = `Updated ${rewardUpdated.toLocaleString()}${rewardAge < 15000 ? ' (live)' : ' (cached)'}`;
