@@ -249,7 +249,7 @@ function update(data) {
   const weightRank = activeMember ? activeSet.indexOf(activeMember) + 1 : 0;
   const weight = (activeMember || scheduledMember || {}).weight;
 
-  $('role-label').textContent = `${validatorState === 'observer' ? 'observer' : `${validatorState} validator`} / devnet`;
+  $('role-label').textContent = `${validatorState === 'observer' ? 'observer' : `${validatorState} validator`} / mainnet`;
   $('validator-status').textContent = activeMember ? 'active consensus validator' : scheduledMember ? `scheduled for epoch ${num((validator.scheduled || {}).activate_epoch)}` : 'observer node';
   $('validator-strip').className = `validator-strip ${validatorState}`;
   countTo('validator-bond', enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN, v => `${fixedAuto(v)} OCT`);
