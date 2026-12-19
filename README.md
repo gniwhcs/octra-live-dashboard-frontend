@@ -116,8 +116,8 @@ on that API.
   },
 
   "performance": {
-    "epochs_validated": 0,              // finalized_by == identity
-    "epochs_proposed": 0,               // reward recipient role "proposer"
+    "epochs_proposed": 0,              // epochs sealed by this identity (finalized_by == identity)
+    "epochs_since_bonded": 0,          // eligible epochs: bonded_epoch .. head
     "node_uptime_seconds": 0
   },
 
@@ -163,13 +163,16 @@ endpoint `https://octra.network/rpc` as fallback:
 | bond / enrollment state | `octra_validatorEnrollment` (local node only) |
 | operator wallet balance | `octra_balance` |
 | connected peers, voting, round state | `octra_consensusPeerStates` (local node only) |
-| lifetime rewards, epochs validated/proposed, cadence, participation marks | `epoch_summaries` |
+| lifetime rewards, epochs proposed, cadence, participation marks | `epoch_summaries` |
 | deployed commit | `octra_runtimeVersion` |
 
 `epoch_summaries` accepts a list of epoch ids (up to 100 per call) and returns
 `finalized_by`, `finalized_at`, and `reward_recipients[{address, role, amount}]`,
 which is enough to derive rewards, participation and cadence without indexing
-the chain. Host metrics come from `/proc` and `statvfs`; the price ticker from
+the chain. `finalized_by` is the epoch proposer: it equals the proposer reward
+recipient whenever a record exists, and empty (zero-transaction) epochs have no
+proposer record but still have a finalizer, so the UI counts `finalized_by`.
+Host metrics come from `/proc` and `statvfs`; the price ticker from
 CoinGecko `simple/price?ids=octra&vs_currencies=usd&include_24hr_change=true`.
 
 For a validator node the membership and enrollment views (`octra_validatorEnrollment`,

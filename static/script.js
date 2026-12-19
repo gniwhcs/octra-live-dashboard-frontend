@@ -101,6 +101,30 @@ function duration(seconds) {
   return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m`;
 }
 
+// "epochs proposed" is the number of epochs this node sealed. Its hint line
+// compares that count with the share of epochs it should have sealed at its
+// voting weight, which is the only thing that makes the raw count readable.
+function renderProposedShare(performance, stakeSharePct) {
+  const detail = $('epochs-proposed-detail');
+  const proposed = Number(performance.epochs_proposed);
+  const window = Number(performance.epochs_since_bonded);
+  if (!Number.isFinite(proposed) || !Number.isFinite(window) || window <= 0) {
+    detail.textContent = 'epochs this node sealed';
+    detail.title = '';
+    return;
+  }
+  const share = (proposed / window) * 100;
+  const expected = Number.isFinite(stakeSharePct) && stakeSharePct > 0 ? stakeSharePct : null;
+  const efficiency = expected ? share / expected : null;
+  // the middot rides on the preceding word so a wrap never strands it
+  // alone at the start of the next line
+  detail.textContent = efficiency
+    ? `${share.toFixed(2)}% of epochs since bonded\u00a0· ${efficiency.toFixed(2)}× stake share`
+    : `${share.toFixed(2)}% of epochs since bonded`;
+  detail.title = `sealed ${num(proposed)} of ${num(window)} epochs since bonded`
+    + (expected ? ` · stake share is ${expected.toFixed(2)}% (${num(Math.round(window * expected / 100))} epochs expected)` : '');
+}
+
 function renderParticipation(network) {
   const container = $('participation-marks');
   const low = Number(network.participation_low_epoch);
@@ -328,8 +352,8 @@ function update(data) {
   animateCPU();
   $('load').textContent = Number(host.load_1m || 0).toFixed(2);
   $('uptime').textContent = duration(performance.node_uptime_seconds ?? host.uptime_seconds);
-  countTo('epochs-validated', performance.epochs_validated, v => num(Math.round(v)));
   countTo('epochs-proposed', performance.epochs_proposed, v => num(Math.round(v)));
+  renderProposedShare(performance, stakeShare);
 
   const change = Number(price.change_24h);
   $('oct-price').textContent = usdPrice(price.usd);
