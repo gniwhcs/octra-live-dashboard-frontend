@@ -63,13 +63,13 @@ function fixedAuto(value) {
   return Math.abs(number - Math.round(number)) < 0.005 ? num(Math.round(number)) : fixed(number);
 }
 
-// Rewards accrue in tiny amounts at first: show sub-0.005 OCT totals to
-// six decimals instead of rounding them away to "0".
+// Rewards accrue in tiny amounts: six decimals everywhere, so a live total
+// keeps moving instead of being rounded away to "0" or to a static "0.02".
 function rewardAmount(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
-  if (number > 0 && number < 0.005) return number.toFixed(6);
-  return fixedAuto(number);
+  if (number === 0) return '0';
+  return number.toFixed(6);
 }
 
 function usdPrice(value) {
@@ -116,13 +116,14 @@ function renderProposedShare(performance, stakeSharePct) {
   const share = (proposed / window) * 100;
   const expected = Number.isFinite(stakeSharePct) && stakeSharePct > 0 ? stakeSharePct : null;
   const efficiency = expected ? share / expected : null;
-  // the middot rides on the preceding word so a wrap never strands it
-  // alone at the start of the next line
+  // one short line: the share of epochs, then the multiple of what the
+  // validator's voting weight predicts. The long form lives in the tooltip.
+  // The middot rides on the preceding word so a wrap never strands it alone.
   detail.textContent = efficiency
-    ? `${share.toFixed(2)}% of epochs since bonded\u00a0· ${efficiency.toFixed(2)}× stake share`
+    ? `${share.toFixed(2)}% of epochs\u00a0· ${efficiency.toFixed(2)}× expected`
     : `${share.toFixed(2)}% of epochs since bonded`;
   detail.title = `sealed ${num(proposed)} of ${num(window)} epochs since bonded`
-    + (expected ? ` · stake share is ${expected.toFixed(2)}% (${num(Math.round(window * expected / 100))} epochs expected)` : '');
+    + (expected ? ` · stake share is ${expected.toFixed(2)}%, so ${num(Math.round(window * expected / 100))} epochs expected (${efficiency.toFixed(2)}×)` : '');
 }
 
 function renderParticipation(network) {

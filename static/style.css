@@ -227,6 +227,9 @@ footer .release b{color:var(--ink);font-weight:500}
 /* tablet band: the strip has three stat cells, so they stay on one row here;
    only the validator identity needs the extra room */
 @media(min-width:681px) and (max-width:999px){
+  /* the proposals hint is the longest line in the strip, so it gets the
+     wider share of the row here and stays on one line */
+  .validator-strip dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr)}
   .validator-identity{flex-wrap:nowrap}
   .validator-address{flex:1 1 0;min-width:0;max-width:none;margin-left:auto;justify-content:flex-end}
   .validator-address span{white-space:nowrap;word-break:normal;overflow:hidden;text-overflow:ellipsis}
