@@ -88,7 +88,7 @@ on that API.
     "validators": [                     // sorted client-side by weight
       { "address": "oct…", "pubkey": "base64", "weight": "250000000000" }
     ],
-    "n": 21, "f": 6, "quorum": 15,      // quorum / set shown in the sync ring
+    "n": 21, "f": 6, "quorum": 15,      // quorum / set shown in the consensus card
     "validator_set_hash": "…",
     "scheduled": { "activate_epoch": "…", "validators": [ … ] }   // optional
   },
@@ -127,6 +127,15 @@ on that API.
     "round_state": { "epoch_id": "…", "round": 0, "step": "propose|prevote|precommit" },
     "round_peers": [ … ],
     "round_peer_count": 0,
+    "round_agreed": false,
+    "round_votes": {
+      "quorum": 16,                    // seats needed to finalize
+      "quorum_weight": "3014488666667", // raw voting weight needed (2/3 of bonded stake)
+      "prevotes": { "voters": 16, "weight": "3037000000000" },  // largest tally, or null
+      "precommits": null
+    },
+    "reachable_validators": 0,          // set members heard from in the last 2 min
+    "peer_states_known": 0,             // rows in the node's peer-state table
     "p2p_diagnostics": { "connected": 12, "known": 40 }
   },
 
@@ -162,7 +171,7 @@ endpoint `https://octra.network/rpc` as fallback:
 | validator set, quorum, stake share | `octra_validatorSetProof` |
 | bond / enrollment state | `octra_validatorEnrollment` (local node only) |
 | operator wallet balance | `octra_balance` |
-| connected peers, voting, round state | `octra_consensusPeerStates` (local node only) |
+| voting, round state and vote tallies, reachable validators | `octra_consensusPeerStates` (local node only) |
 | lifetime rewards, epochs proposed, cadence, participation marks | `epoch_summaries` |
 | deployed commit | `octra_runtimeVersion` |
 

@@ -126,6 +126,84 @@ function renderProposedShare(performance, stakeSharePct) {
     + (expected ? ` · stake share is ${expected.toFixed(2)}%, so ${num(Math.round(window * expected / 100))} epochs expected (${efficiency.toFixed(2)}×)` : '');
 }
 
+// The consensus card answers one question: are we finalizing, and is this node
+// seeing it? The ring is reachable validators out of the active set (a fraction
+// that can never exceed 100%); the step and the vote tally are the live part.
+// `connected` peers is deliberately not used here - it counts P2P sockets, a
+// different population from the validator set, and is usually above quorum.
+function renderConsensusCard({ validator, consensus, round, stage, lag, activeMember, scheduledMember }) {
+  const setSize = Number(validator.n || (validator.validators || []).length);
+  const quorum = Number(validator.quorum);
+  const reachable = Number(consensus.reachable_validators);
+  const votes = consensus.round_votes || {};
+  const quorumWeight = Number(votes.quorum_weight || 0);
+  // the tally for the step we are in, falling back to prevotes before precommits
+  // start to land; each entry is {voters, weight} with weight in raw units
+  const tally = stage === 'precommit'
+    ? (votes.precommits || votes.prevotes)
+    : stage === 'prevote' ? votes.prevotes : null;
+  const voters = tally ? Number(tally.voters || 0) : 0;
+  const weight = tally ? Number(tally.weight || 0) : 0;
+
+  const syncLabel = $('sync-label');
+  syncLabel.textContent = activeMember ? '' : 'network sync';
+  syncLabel.hidden = Boolean(activeMember);
+
+  // headline: the step the round is in. Round is 0 unless something went wrong,
+  // so it is only mentioned when it is not 0.
+  const stepWord = { propose: 'proposing', prevote: 'prevoting', precommit: 'precommitting' }[stage];
+  $('sync-state').textContent = activeMember && stepWord
+    ? `${stepWord}${round ? ` · round ${num(round)}` : ''}`
+    : scheduledMember ? 'scheduled' : lag <= 2 ? 'synchronized' : 'catching up';
+
+  const ring = $('sync-ring');
+  if (Number.isFinite(reachable) && reachable >= 0 && setSize > 0) {
+    countTo('peer-count', reachable, v => num(Math.round(v)));
+    $('peer-caption').textContent = `of ${num(setSize)}`;
+    ring.style.setProperty('--pct', Math.min(100, (reachable / setSize) * 100));
+    ring.title = `${num(reachable)} of ${num(setSize)} validators reachable from this node`
+      + ` (heard from in the last 2 minutes)`
+      + (quorum ? ` · quorum is ${num(quorum)} of ${num(setSize)}` : '');
+  } else {
+    // no peer-state data: fall back to the connected-peer count, labelled as such
+    const connected = Number((consensus.p2p_diagnostics || {}).connected || 0);
+    countTo('peer-count', connected, v => num(Math.round(v)));
+    $('peer-caption').textContent = 'peers';
+    ring.style.setProperty('--pct', 0);
+    ring.title = `${num(connected)} connected peers`;
+  }
+
+  if (activeMember && round !== undefined) {
+    // the epoch id is already the headline figure in the hero, so it is not
+    // repeated here; this line carries only the vote tally for the current step.
+    // Every sample is a snapshot of votes seen so far, so it only grows within
+    // a step, and the percentage is of quorum weight (not a headcount).
+    const pctText = quorumWeight > 0 && weight > 0
+      ? ` · ${num(Math.round((weight / quorumWeight) * 100))}% of quorum weight` : '';
+    $('head-lag').textContent = voters > 0
+      ? `${num(voters)} of ${num(setSize)} voted${pctText}`
+      : 'no votes yet';
+  } else {
+    $('head-lag').textContent = lag ? `${num(lag)} epochs behind head` : 'at network head';
+  }
+
+  countTo('validator-quorum', quorum, v => num(Math.round(v)));
+  countTo('validator-set-size', setSize, v => num(Math.round(v)));
+  const detail = $('quorum-detail');
+  if (detail) {
+    detail.textContent = quorumWeight > 0
+      ? `2/3 of bonded stake · ${fixed(quorumWeight / 1e6)} OCT`
+      : 'finalization threshold';
+  }
+  const quorumBox = document.querySelector('.sync-quorum');
+  if (quorumBox) {
+    quorumBox.title = quorum
+      ? `${num(quorum)} of ${num(setSize)} validators must vote to finalize an epoch`
+        + (quorumWeight > 0 ? ` · ${fixed(quorumWeight / 1e6)} OCT of voting weight` : '')
+      : '';
+  }
+}
+
 function renderParticipation(network) {
   const container = $('participation-marks');
   const low = Number(network.participation_low_epoch);
@@ -259,11 +337,6 @@ function update(data) {
   const network = data.network || {};
   const performance = data.performance || {};
   const consensus = data.peers || {};
-  const diagnostics = consensus.p2p_diagnostics || {};
-  // Both nodes used to ship the whole peer arrays; only the counts are ever
-  // shown, so the server may send the numbers instead (and this still reads
-  // the arrays from a node that sends them).
-  const peerCount = Number(diagnostics.connected ?? consensus.peer_count ?? (consensus.peers || []).length);
 
   address = status.validator || root.validator || address;
   $('address').textContent = address || 'unknown identity';
@@ -295,11 +368,7 @@ function update(data) {
   $('validator-weight').title = weightRank
     ? `rank ${weightRank} of ${activeSet.length} by voting power · ${fixed(Number(weight) / 1e6)} OCT of ${fixed(setWeight / 1e6)} OCT`
     : 'not in the active validator set';
-  countTo('validator-set-size', validator.n || (validator.validators || []).length, v => num(Math.round(v)));
-  countTo('validator-quorum', validator.quorum, v => num(Math.round(v)));
-
   const roundState = consensus.round_state || {};
-  const roundPeers = Number(consensus.round_peer_count ?? (consensus.round_peers || []).length);
   const round = roundState.round;
   const stage = String(roundState.step || 'waiting').toLowerCase();
   $('voting-status').textContent = consensus.voting ? 'voting enabled · live consensus' : 'voting unavailable';
@@ -314,19 +383,7 @@ function update(data) {
   renderParticipation(network);
 
   const lag = Math.max(0, Number(status.current_epoch || 0) - Number(status.head_epoch || 0));
-  countTo('peer-count', peerCount, v => num(Math.round(v)));
-  const syncLabel = $('sync-label');
-  syncLabel.textContent = activeMember ? '' : 'network sync';
-  syncLabel.hidden = Boolean(activeMember);
-  $('sync-state').textContent = activeMember && round !== undefined ? `ROUND ${num(round)}` : scheduledMember ? 'SCHEDULED' : lag <= 2 ? 'SYNCHRONIZED' : 'CATCHING UP';
-  $('head-lag').textContent = activeMember ? `${stage} · ${roundPeers} participants` : lag ? `${lag} epoch behind head` : 'at network head';
-  const quorumCoverage = Number(validator.quorum || 0) ? peerCount / Number(validator.quorum) * 100 : peerCount ? 100 : 12;
-  $('sync-ring').style.setProperty('--pct', Math.min(100, quorumCoverage));
-  const quorumTarget = Number(validator.quorum || 0);
-  $('peer-caption').textContent = quorumTarget ? `of ${num(quorumTarget)}` : 'peers';
-  $('sync-ring').title = quorumTarget
-    ? `${num(peerCount)} connected peers · quorum needs ${num(quorumTarget)}`
-    : `${num(peerCount)} connected peers`;
+  renderConsensusCard({ validator, consensus, round, stage, roundState, lag, activeMember, scheduledMember });
 
   countTo('memory-pct', host.memory_used_pct, v => `${num(Math.round(v))}%`);
   $('memory-detail').textContent = `${bytes(host.memory_used_bytes)} / ${bytes(host.memory_total_bytes)}`;
