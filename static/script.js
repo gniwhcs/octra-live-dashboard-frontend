@@ -92,6 +92,18 @@ function bytes(value) {
   return `${scaled.toFixed(index ? 1 : 0)} ${units[index]}`;
 }
 
+// Large OCT amounts are unreadable at full precision in a one-line hint
+// (2,902,446.67 OCT); scale to M/B and keep two decimals there. Exact values
+// still belong in tooltips.
+function octCompact(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) return '—';
+  if (number >= 1e9) return `${(number / 1e9).toFixed(2)}B OCT`;
+  if (number >= 1e6) return `${(number / 1e6).toFixed(2)}M OCT`;
+  if (number >= 1e3) return `${(number / 1e3).toFixed(1)}K OCT`;
+  return `${fixedAuto(number)} OCT`;
+}
+
 function duration(seconds) {
   const value = Number(seconds);
   if (!Number.isFinite(value)) return '—';
@@ -192,7 +204,7 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
   const detail = $('quorum-detail');
   if (detail) {
     detail.textContent = quorumWeight > 0
-      ? `2/3 of bonded stake · ${fixed(quorumWeight / 1e6)} OCT`
+      ? `2/3 of bonded stake · ${octCompact(quorumWeight / 1e6)}`
       : 'finalization threshold';
   }
   const quorumBox = document.querySelector('.sync-quorum');
