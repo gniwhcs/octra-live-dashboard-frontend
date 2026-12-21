@@ -277,20 +277,24 @@ footer .release b{color:var(--ink);font-weight:500}
    0.54x expected" wraps; around 900px it sits right on the wrap point and the
    line count flips between one and two as the numbers change, which shifts
    the whole page on iOS. The bonded-stake hint ("4.05% of stake · 4.93M OCT")
-   does the same in the tablet band and in the phone's half-width cell. Reserve
-   the taller case for those two cells only. */
+   does the same in the tablet band and in the phone's half-width cell.
+
+   The reservation is applied to every hint in the row, not just the two that
+   wrap: the cells are centred with justify-content, so reserving two lines in
+   one cell while its neighbours hold a single line lifts that cell's label and
+   value out of line with theirs. */
 @media(max-width:680px){
   /* two lines at the phone's 1.45 line-height */
-  .validator-strip dl>div:nth-child(2) small{min-height:2.9em}
+  .validator-strip dl small{min-height:2.9em}
 }
 /* on the smallest phones the cell is ~104px wide, where the longest case
    ("14.19% of stake · 124.77M OCT") takes a third line */
 @media(max-width:340px){
-  .validator-strip dl>div:nth-child(2) small{min-height:4.35em}
+  .validator-strip dl small{min-height:4.35em}
 }
 @media(min-width:681px) and (max-width:999px){
   /* two lines at this band's 1.35 line-height */
-  .validator-strip dl>div:nth-child(2) small,#epochs-proposed-detail{min-height:2.7em}
+  .validator-strip dl small{min-height:2.7em}
 }
 
 /* tablet band: three host columns squeeze the cpu panel into a sliver, so the
