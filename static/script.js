@@ -377,8 +377,11 @@ function update(data) {
   countTo('validator-bond', enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN, v => `${fixedAuto(v)} OCT`);
   const setWeight = activeSet.reduce((total, item) => total + Number(item.weight || 0), 0);
   const stakeShare = weightRank && setWeight ? (Number(weight) / setWeight) * 100 : NaN;
+  const totalStaked = setWeight ? setWeight / 1e6 : NaN;
+  const totalStakedText = Number.isFinite(totalStaked) ? octCompact(totalStaked) : '';
   $('validator-weight').textContent = Number.isFinite(stakeShare)
-    ? `${stakeShare.toFixed(2)}% of stake`
+    // the middot rides on the preceding word so a wrap never strands it alone
+    ? `${stakeShare.toFixed(2)}% of stake${totalStakedText ? `\u00a0\u00b7 ${totalStakedText}` : ''}`
     : weightRank ? `rank ${num(weightRank)}` : '—';
   $('validator-weight').title = weightRank
     ? `rank ${weightRank} of ${activeSet.length} by voting power · ${fixed(Number(weight) / 1e6)} OCT of ${fixed(setWeight / 1e6)} OCT`
