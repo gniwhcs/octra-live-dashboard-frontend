@@ -162,10 +162,12 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
   syncLabel.hidden = Boolean(activeMember);
 
   // headline: the step the round is in. Round is 0 unless something went wrong,
-  // so it is only mentioned when it is not 0.
+  // so it is not mentioned here at all - it is carried by the tally line below,
+  // which reserves two lines and so cannot change the card's height when a
+  // failed round makes it appear.
   const stepWord = { propose: 'proposing', prevote: 'prevoting', precommit: 'precommitting' }[stage];
   $('sync-state').textContent = activeMember && stepWord
-    ? `${stepWord}${round ? ` · round ${num(round)}` : ''}`
+    ? stepWord
     : scheduledMember ? 'scheduled' : lag <= 2 ? 'synchronized' : 'catching up';
 
   const ring = $('sync-ring');
@@ -192,9 +194,10 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
     // a step, and the percentage is of quorum weight (not a headcount).
     const pctText = quorumWeight > 0 && weight > 0
       ? ` · ${num(Math.round((weight / quorumWeight) * 100))}% of quorum weight` : '';
+    const roundText = round ? `round ${num(round)} · ` : '';
     $('head-lag').textContent = voters > 0
-      ? `${num(voters)} of ${num(setSize)} voted${pctText}`
-      : 'no votes yet';
+      ? `${roundText}${num(voters)} of ${num(setSize)} voted${pctText}`
+      : `${roundText}no votes yet`;
   } else {
     $('head-lag').textContent = lag ? `${num(lag)} epochs behind head` : 'at network head';
   }

@@ -177,9 +177,6 @@ footer .release b{color:var(--ink);font-weight:500}
     gap:calc(var(--sync-gap)*1.15);min-height:0;justify-content:normal;
   }
 }
-@media(max-width:400px){
-  .sync-card{grid-template-columns:minmax(0,1fr);justify-items:start;gap:var(--sync-gap)}
-}
 @media(min-width:681px) and (min-height:700px){
   .sync-card{min-height:clamp(190px,26.6vh,300px)}
 }
@@ -218,6 +215,40 @@ footer .release b{color:var(--ink);font-weight:500}
     align-items:center;justify-content:normal;gap:calc(var(--sync-gap)*1.1)}
   .sync-card .sync-ring{--ring-size:clamp(84px,11vh,120px)}
   .sync-copy{margin-top:0}
+}
+
+/* Very narrow phones (<=400px): the card stays two-column, but the ring
+   shrinks so the copy column keeps enough room. Stacking the ring above the
+   copy instead made the card 266px tall on a 375px iPhone, which is the most
+   common phone width. */
+@media(max-width:400px){
+  .sync-card{gap:calc(var(--sync-gap)*0.8)}
+  .sync-card .sync-ring{--ring-size:clamp(58px,17vw,84px)}
+}
+
+/* --- stable copy heights on mobile ---
+   The sync card and the validator strip are sized by their text, and iOS
+   Safari has no scroll anchoring: whenever a value arrives that wraps to a
+   different number of lines, the whole page moves under the reader. The vote
+   line alone toggled the card between 155 and 171px at every epoch change
+   ("no votes yet" is one line, "28 of 36 voted · 104% of quorum weight" is
+   two). These lines now reserve the tallest case they can hold, so a value
+   arriving never changes their height. */
+@media(max-width:999px){
+  .sync-copy>small,#head-lag,#voting-status,#quorum-detail{line-height:1.35;min-height:2.7em}
+  .sync-copy>strong,#sync-state{line-height:1.2;min-height:1.2em}
+  .validator-status-copy>strong{line-height:1.25;min-height:2.5em}
+  /* the host stats are big numbers in a half-width cell; without nowrap a
+     longer uptime ("124d 12h") or load average wrapped and pushed the whole
+     panel down */
+  .host-panel .gauge-stats b{white-space:nowrap;font-size:clamp(17px,6.2vw,27px)}
+}
+/* below 400px the copy column is ~126px wide, where "active consensus
+   validator" wraps to three lines and the quorum line to three, so those two
+   reserve the taller case */
+@media(max-width:400px){
+  .validator-status-copy>strong{min-height:3.75em}
+  #quorum-detail{min-height:4.05em}
 }
 @media(min-width:1000px){
   .hero{grid-template-columns:minmax(0,1fr) clamp(280px,30vw,410px);gap:clamp(24px,2.6vw,64px)}
