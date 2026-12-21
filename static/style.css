@@ -258,9 +258,10 @@ footer .release b{color:var(--ink);font-weight:500}
 /* tablet band: the strip has three stat cells, so they stay on one row here;
    only the validator identity needs the extra room */
 @media(min-width:681px) and (max-width:999px){
-  /* the proposals hint is the longest line in the strip, so it gets the
-     wider share of the row here and stays on one line */
-  .validator-strip dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.7fr)}
+  /* equal thirds: the wider third was there to keep the proposals hint on one
+     line, but the hint wraps (see the rule below), so uneven cells only made
+     the strip look unbalanced */
+  .validator-strip dl{grid-template-columns:repeat(3,minmax(0,1fr))}
   .validator-identity{flex-wrap:nowrap}
   .validator-address{flex:1 1 0;min-width:0;max-width:none;margin-left:auto;justify-content:flex-end}
   .validator-address span{white-space:nowrap;word-break:normal;overflow:hidden;text-overflow:ellipsis}
@@ -271,6 +272,13 @@ footer .release b{color:var(--ink);font-weight:500}
    Wrapping keeps the words intact inside the strip's existing row height. */
 @media(min-width:681px){
   .validator-strip dl small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
+}
+/* the equal thirds give the proposals hint ~205px, so "2.33% of epochs ·
+   0.54x expected" wraps; around 900px it sits right on the wrap point and the
+   line count flips between one and two as the numbers change, which shifts
+   the whole page on iOS. Reserve the taller case for that cell only. */
+@media(min-width:681px) and (max-width:999px){
+  #epochs-proposed-detail{min-height:2.7em}
 }
 
 /* tablet band: three host columns squeeze the cpu panel into a sliver, so the
