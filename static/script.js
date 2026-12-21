@@ -98,10 +98,13 @@ function bytes(value) {
 function octCompact(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number < 0) return '—';
-  if (number >= 1e9) return `${(number / 1e9).toFixed(2)}B OCT`;
-  if (number >= 1e6) return `${(number / 1e6).toFixed(2)}M OCT`;
-  if (number >= 1e3) return `${(number / 1e3).toFixed(1)}K OCT`;
-  return `${fixedAuto(number)} OCT`;
+  // the number and its unit stay together: without the nbsp a wrap left the
+  // bare "OCT" alone on the second line of a hint
+  const unit = '\u00a0OCT';
+  if (number >= 1e9) return `${(number / 1e9).toFixed(2)}B${unit}`;
+  if (number >= 1e6) return `${(number / 1e6).toFixed(2)}M${unit}`;
+  if (number >= 1e3) return `${(number / 1e3).toFixed(1)}K${unit}`;
+  return `${fixedAuto(number)}${unit}`;
 }
 
 function duration(seconds) {

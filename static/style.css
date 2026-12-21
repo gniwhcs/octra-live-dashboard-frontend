@@ -273,19 +273,18 @@ footer .release b{color:var(--ink);font-weight:500}
 @media(min-width:681px){
   .validator-strip dl small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}
 }
-/* the equal thirds give the proposals hint ~205px, so "2.33% of epochs ·
-   0.54x expected" wraps; around 900px it sits right on the wrap point and the
-   line count flips between one and two as the numbers change, which shifts
-   the whole page on iOS. The bonded-stake hint ("4.05% of stake · 4.93M OCT")
-   does the same in the tablet band and in the phone's half-width cell.
+/* the hints reserve the tallest height they can take, so a value arriving
+   that wraps cannot change the row height (the whole page moves on iOS when it
+   does). The reservation goes on every hint in the row: the cells centre their
+   content, so reserving in one cell only would lift its label and value out of
+   line with its neighbours.
 
-   The reservation is applied to every hint in the row, not just the two that
-   wrap: the cells are centred with justify-content, so reserving two lines in
-   one cell while its neighbours hold a single line lifts that cell's label and
-   value out of line with theirs. */
+   The text is bottom-aligned inside the reservation, so the gap under the hint
+   is always the cell's own padding. Top-aligned text left the unused line
+   showing as a band of padding along the bottom border. */
 @media(max-width:680px){
   /* two lines at the phone's 1.45 line-height */
-  .validator-strip dl small{min-height:2.9em}
+  .validator-strip dl small{min-height:2.9em;display:flex;align-items:flex-end}
 }
 /* on the smallest phones the cell is ~104px wide, where the longest case
    ("14.19% of stake · 124.77M OCT") takes a third line */
@@ -294,7 +293,7 @@ footer .release b{color:var(--ink);font-weight:500}
 }
 @media(min-width:681px) and (max-width:999px){
   /* two lines at this band's 1.35 line-height */
-  .validator-strip dl small{min-height:2.7em}
+  .validator-strip dl small{min-height:2.7em;display:flex;align-items:flex-end}
 }
 
 /* tablet band: three host columns squeeze the cpu panel into a sliver, so the
