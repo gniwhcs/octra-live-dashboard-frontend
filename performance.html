@@ -194,7 +194,7 @@ tr.openrow td{background:var(--soft)}
 @media (prefers-reduced-motion: reduce){.sync-ring{transition:none}}
 
 </style>
-<link rel="stylesheet" href="static/header.css?v=9">
+<link rel="stylesheet" href="static/header.css?v=10">
 </head>
 <body id="top">
 <main class="shell">
@@ -439,15 +439,11 @@ function renderTrend(D) {
   const panel = $('trendpanel'), svgEl = $('trend'), cap = $('trendlegend');
   const rows = (D.history || []).filter(r => Number.isFinite(r.med) || Number.isFinite(r.top5));
   if (!panel) return;
-  if (rows.length < 2) {
-    // the panel still shows: readers should know the trend exists and when the
-    // first line appears, rather than wondering why it is missing
-    panel.hidden = false;
-    svgEl.style.display = 'none';
-    if ($('trendlegendkey')) $('trendlegendkey').hidden = true;
-    cap.textContent = 'first snapshot recorded — the line appears at the second sample (one every 30 min, kept 7 days)';
-    return;
-  }
+  // A single sample cannot trend. The panel used to stay up with a note
+  // explaining it would fill in later, which is a placeholder for the first
+  // half hour of every deployment; it stays out of the page until there is a
+  // second sample to compare against.
+  if (rows.length < 2) { panel.hidden = true; return; }
   cap.textContent = '';
   svgEl.style.display = '';
   if ($('trendlegendkey')) $('trendlegendkey').hidden = false;
@@ -484,7 +480,7 @@ function renderTrend(D) {
   };
   cap.textContent = [part('day', 'med', ' score', 1), part('day', 'top5', ' pp top-5', 1),
     part('week', 'med', ' score', 1)].filter(Boolean).join(' · ')
-    || 'no earlier sample yet (every 30 min, kept for 7 days)';
+    || 'no 24 h comparison yet — the line above already shows the last 30 min';
 }
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending

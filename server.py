@@ -1031,7 +1031,13 @@ def record_perf_history(point, active=None):
         rows = _PERF_HISTORY["rows"]
         if rows is None:
             rows = _load_perf_history()
-        if rows and now - int(rows[-1]["t"]) < PERF_HISTORY_BUCKET:
+        # Bucket on the half-hour INDEX, not on the previous row's timestamp.
+        # The old test was `now - rows[-1]["t"] < BUCKET`, but replacing the
+        # row also replaces its "t" with `now`, so the difference was always
+        # ~0 and every sample overwrote the same row: the series could never
+        # grow past one point and the trend / rank-movement / delta views
+        # stayed empty forever.
+        if rows and int(rows[-1]["t"]) // PERF_HISTORY_BUCKET == now // PERF_HISTORY_BUCKET:
             rows[-1] = point
         else:
             rows.append(point)
@@ -1827,7 +1833,10 @@ def record_dec_history(point):
     now = int(point["t"])
     with _DEC_HISTORY_LOCK:
         rows = _load_dec_history()
-        if rows and now - int(rows[-1]["t"]) < HISTORY_BUCKET_SECONDS:
+        # bucket on the half-hour index, not the previous row's timestamp -
+        # see the note in record_perf_history: the old form always looked
+        # "within the bucket" because replacing a row rewrote its timestamp
+        if rows and int(rows[-1]["t"]) // HISTORY_BUCKET_SECONDS == now // HISTORY_BUCKET_SECONDS:
             rows[-1] = point
         else:
             rows.append(point)

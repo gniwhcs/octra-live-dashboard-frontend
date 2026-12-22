@@ -121,7 +121,7 @@ svg{display:block;width:100%;height:auto}
 .topkstrip .tkbar b{display:block;height:100%;background:var(--blue)}
 @media(max-width:680px){.topkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.topkstrip div:nth-child(4n+1){border-left:0}.topkstrip div:nth-child(n+5){border-top:1px dotted var(--blue)}}
 .trendgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px dotted var(--blue);margin-bottom:10px}
-.trendgrid.solo{border-bottom:0;margin-bottom:0}
+
 #trendplot[hidden]{display:none}
 .trendmetric{padding:12px 16px;border-left:1px dotted var(--blue)}
 .trendmetric:first-child{border-left:0}
@@ -135,17 +135,6 @@ svg{display:block;width:100%;height:auto}
 .topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
 .topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
 .topk button.on{background:var(--blue);color:#fff}
-.opnote{font:10px/1.5 DM Mono,monospace;color:var(--muted);margin-top:10px;overflow-wrap:anywhere}
-.opnote code{font:10px DM Mono,monospace;color:var(--ink);overflow-wrap:anywhere}
-.opnote b{color:var(--ink);font-weight:500}
-.opgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--blue)}
-.opcell{padding:14px 18px;border-left:1px dotted var(--blue);min-width:0}
-.opcell:first-child{border-left:0}
-.opcell span{display:block;font:10px DM Mono,monospace;color:var(--blue);text-transform:lowercase}
-.opcell strong{display:block;font:500 20px DM Mono,monospace;margin:6px 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.opcell small{display:block;font:10px DM Mono,monospace;color:var(--muted)}
-@media(max-width:900px){.opgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.opcell:nth-child(2n+1){border-left:0}.opcell:nth-child(n+3){border-top:1px dotted var(--blue)}}
-@media(max-width:680px){.opgrid{grid-template-columns:1fr}.opcell{border-left:0;padding:12px 16px}.opcell:nth-child(n+2){border-top:1px dotted var(--blue)}}
 @media(max-width:680px){.trendgrid{grid-template-columns:1fr 1fr}.trendmetric:nth-child(3){border-left:0}}
 .lbl{font:10px "DM Mono",monospace;fill:var(--muted)}
 .cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
@@ -222,7 +211,7 @@ td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
 
 
 </style>
-<link rel="stylesheet" href="static/header.css?v=9">
+<link rel="stylesheet" href="static/header.css?v=10">
 </head>
 <body id="top">
 <main class="shell">
@@ -282,7 +271,7 @@ td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
   </section>
 
   <section class="panel" id="trendpanel" hidden>
-    <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept by this dashboard · change against yesterday and last week · the line appears once there are two samples</small></div></div>
+    <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard · change against yesterday and last week</small></div></div>
     <div class="panel-body">
       <div class="trendgrid" id="trendgrid">
         <div class="trendmetric"><span class="tk">top-5 share</span><strong id="tr-top5">—</strong><small id="tr-top5d"></small></div>
@@ -355,10 +344,6 @@ td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
     </div>
   </section>
 
-  <section class="panel" id="operatorpanel">
-    <div class="panel-title"><div><span>operator view</span><small>validators grouped by operator (OCTRA_DASH_OPERATORS) — the honest count of independent entities</small></div></div>
-    <div class="panel-body"><div class="chart" id="operatorview"></div><div class="opnote" id="opnote"></div></div>
-  </section>
 
   <section class="glossary" aria-label="Glossary of terms">
     <h4>legend · what the numbers mean</h4>
@@ -644,38 +629,6 @@ function render(D) {
     '<div><span>top ' + k + '</span><strong>' + fmt(v, 1) + '%</strong>'
     + '<i class="tkbar"><b style="width:' + Math.max(0, Math.min(100, Number(v) || 0)).toFixed(1) + '%"></b></i></div>').join('');
 
-  // ---- operator view (grouped by OCTRA_DASH_OPERATORS)
-  (function () {
-    const op = D.operators || {};
-    const nk = op.nakamoto || {};
-    const mapped = Number(op.mapped || 0);
-    const entities = op.top || [];
-    if (!mapped) {
-      // nothing is mapped: a table of bars would be four empty tracks. Show the
-      // numbers that identity view gives (= the address view) and say so once.
-      $('operatorview').innerHTML = '<div class="opgrid">' + [
-        ['entities', op.entities, 'every validator is its own entity'],
-        ['nakamoto ⅓ / ½ / ⅔', [nk.third, nk.half, nk.twothird].join(' / '), 'same as the weight view'],
-        ['hhi', Number(op.hhi || 0).toLocaleString(), 'entity concentration'],
-        ['effective entities', fmt(op.effective, 1), '1 ÷ Σ share²'],
-      ].map(([k, v, h]) => '<div class="opcell"><span>' + esc(k) + '</span><strong>' + v
-        + '</strong><small>' + esc(h) + '</small></div>').join('') + '</div>';
-      $('opnote').innerHTML = 'No operator mapping is configured, so this view is the address view: each validator is counted as one entity.'
-        + ' Set <code>OCTRA_DASH_OPERATORS</code> to group addresses run by the same operator and these numbers change to the honest entity count.';
-      return;
-    }
-    const maxShare = Math.max(...entities.map(t => t.share_pct), 1);
-    $('operatorview').innerHTML = entities.slice(0, 10).map(t =>
-      '<div class="cmprow"><span class="nm">' + esc(t.name) + '</span>' +
-      '<span class="tr"><span class="fl" style="width:' + (t.share_pct / maxShare * 100).toFixed(1) + '%"></span></span>' +
-      '<span class="vv">' + fmt(t.share_pct, 1) + '%</span></div>').join('');
-    $('opnote').innerHTML = '<b>' + mapped + '</b> address(es) mapped to ' + (op.merged || 0) + ' operator(s) · '
-      + (op.entities || 0) + ' entities total · bars show share of entity weight for the top '
-      + Math.min(10, entities.length);
-  })();
-
-  renderTrend(D);
-
   // ---- comparison with other chains
   LAST = D;
   renderComparison();
@@ -784,7 +737,11 @@ function renderOwners() {
 function renderTrend(D) {
   const rows = D.history || [];
   const panel = $('trendpanel');
-  if (!rows.length) { if (panel) panel.hidden = true; return; }
+  // Nothing to trend on one sample: the panel used to show its four metric
+  // tiles (which all repeat numbers already in the statbox above) with "no
+  // earlier sample yet" under each. Stay out of the page until there is a
+  // second sample to compare against.
+  if (rows.length < 2) { if (panel) panel.hidden = true; return; }
   if (panel) panel.hidden = false;
 
   const d = D.deltas || {};
@@ -794,7 +751,7 @@ function renderTrend(D) {
     const parts = [];
     if (day != null) parts.push((day > 0 ? '+' : '') + fmt(day, 2) + ' vs yesterday');
     if (week != null) parts.push((week > 0 ? '+' : '') + fmt(week, 2) + ' vs last week');
-    return parts.length ? parts.join(' · ') : 'no earlier sample yet';
+    return parts.length ? parts.join(' · ') : 'no 24 h comparison yet';
   };
   $('tr-top5').textContent = fmt(D.top_shares.five, 1) + '%';
   $('tr-top5d').textContent = delta('top5');
@@ -805,16 +762,8 @@ function renderTrend(D) {
   $('tr-eff').textContent = fmt(D.effective_validators, 1);
   $('tr-effd').textContent = delta('effective');
 
-  const plot = $('trendplot'), grid = $('trendgrid');
-  if (rows.length < 2) {
-    // one sample: show the metrics and say what is coming, without an empty
-    // 200px-tall plot box
-    if (plot) plot.hidden = true;
-    if (grid) grid.classList.add('solo');
-    return;
-  }
+  const plot = $('trendplot');
   if (plot) plot.hidden = false;
-  if (grid) grid.classList.remove('solo');
   // sparkline: top-5 share (principal series) and nakamoto ⅓ (second line, right scale)
   const W = 1000, H = 200, L = 46, R = 46, T = 12, B = 28;
   const cw = W - L - R, ch = H - T - B;
