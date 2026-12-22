@@ -109,6 +109,26 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .legend i{display:inline-block;width:16px;height:3px;background:var(--blue);margin:0 5px 2px 0;vertical-align:middle}
 .legend i.good{background:var(--good)} .legend i.bad{background:var(--bad)} .legend i.dash{background:transparent;border-top:1px dashed var(--blue);height:0}
 svg{display:block;width:100%;height:auto}
+.topkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+.topkstrip div{padding:6px 12px;border-left:1px dotted var(--blue)}
+.topkstrip div:first-child{border-left:0}
+.topkstrip span{display:block;font:10px "DM Mono",monospace;color:var(--muted);text-transform:lowercase}
+.topkstrip strong{display:block;font:500 18px "DM Mono",monospace;margin-top:2px}
+@media(max-width:680px){.topkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.topkstrip div:nth-child(2n+1){border-left:0}}
+.trendgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px dotted var(--blue);margin-bottom:10px}
+.trendmetric{padding:12px 16px;border-left:1px dotted var(--blue)}
+.trendmetric:first-child{border-left:0}
+.trendmetric .tk{display:block;font:10px "DM Mono",monospace;color:var(--blue);text-transform:lowercase}
+.trendmetric strong{display:block;font:500 22px "DM Mono",monospace;margin-top:4px}
+.trendmetric small{display:block;font:10px "DM Mono",monospace;color:var(--muted);margin-top:3px}
+.up{color:#b35c00} .down{color:#007834} .flat{color:var(--muted)}
+.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px}
+.badge.ok{border-color:var(--muted);color:var(--muted)}
+.topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
+.topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
+.topk button.on{background:var(--blue);color:#fff}
+.opnote{font:10px DM Mono,monospace;color:var(--muted);margin-top:6px}
+@media(max-width:680px){.trendgrid{grid-template-columns:1fr 1fr}.trendmetric:nth-child(3){border-left:0}}
 .lbl{font:10px "DM Mono",monospace;fill:var(--muted)}
 .cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
 .cmpsort button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:3px 8px;cursor:pointer}
@@ -211,7 +231,7 @@ footer b{color:var(--ink);font-weight:500}
 
   <section class="hero">
     <div class="hero-copy">
-      <div class="eyebrow">mainnet · voting weight distribution</div>
+      <div class="eyebrow">mainnet · voting weight distribution<span class="badge ok" id="weighted-badge" hidden></span></div>
       <h2>decentralization</h2>
       <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
       <div class="cadence-row"><span>total voting weight</span><strong id="totalweight">—</strong><small><span id="vcount">—</span> validators · quorum <span id="vquorum">—</span></small></div>
@@ -236,11 +256,29 @@ footer b{color:var(--ink);font-weight:500}
         <div><dt>nakamoto ⅓</dt><dd id="k33">—</dd><small>validators for &gt;33.3 % of weight</small></div>
         <div><dt>nakamoto ½</dt><dd id="k50">—</dd><small>validators for &gt;50 %</small></div>
         <div><dt>nakamoto ⅔</dt><dd id="k67">—</dd><small>validators for &gt;66.6 %</small></div>
-        <div><dt>hhi</dt><dd id="hhi">—</dd><small>concentration index (0–10,000)</small></div>
+        <div><dt>hhi norm</dt><dd id="hhinorm">—</dd><small id="hhinormhint">0 = equal · 1 = one holder</small></div>
         <div><dt>gini</dt><dd id="gini">—</dd><small>inequality of stake (0–1)</small></div>
       </dl>
     </div>
     <div class="grid" id="kpis"></div>
+  </section>
+
+  <section class="panel" id="trendpanel" hidden>
+    <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept by this dashboard · change against yesterday and last week</small></div></div>
+    <div class="panel-body">
+      <div class="trendgrid">
+        <div class="trendmetric"><span class="tk">top-5 share</span><strong id="tr-top5">—</strong><small id="tr-top5d"></small></div>
+        <div class="trendmetric"><span class="tk">hhi</span><strong id="tr-hhi">—</strong><small id="tr-hhid"></small></div>
+        <div class="trendmetric"><span class="tk">nakamoto ⅓</span><strong id="tr-nak">—</strong><small id="tr-nakd"></small></div>
+        <div class="trendmetric"><span class="tk">effective validators</span><strong id="tr-eff">—</strong><small id="tr-effd"></small></div>
+      </div>
+      <svg id="trend" viewBox="0 0 1000 200" role="img" aria-label="Top-5 share and Nakamoto coefficient over time"></svg>
+    </div>
+  </section>
+
+  <section class="panel" id="topkpanel">
+    <div class="panel-title"><div><span>top-k share</span><small>share of total voting weight held by the k largest validators</small></div></div>
+    <div class="panel-body"><div class="topkstrip" id="topkstrip"></div></div>
   </section>
 
   <div class="grid2">
@@ -296,13 +334,18 @@ footer b{color:var(--ink);font-weight:500}
     </div>
   </section>
 
+  <section class="panel" id="operatorpanel">
+    <div class="panel-title"><div><span>operator view</span><small>validators grouped by operator (OCTRA_DASH_OPERATORS) — the honest count of independent entities</small></div></div>
+    <div class="panel-body"><div class="chart" id="operatorview"></div><div class="opnote" id="opnote"></div></div>
+  </section>
+
   <section class="glossary" aria-label="Glossary of terms">
     <h4>legend · what the numbers mean</h4>
     <dl>
       <div><dt>voting weight</dt><dd>a validator's bond in raw units (1 OCT = 1,000,000 raw). The active set's weights come from <code>octra_validatorSetProof</code>; the sum is the total voting weight.</dd></div>
-      <div><dt>bootstrap</dt><dd>opening validator set. These addresses are listed in <code>OCTRA_VALIDATORS</code> in the official node repository's <code>config/network.env</code> (the same set holds the state-sync exporter role), and the consensus pubkey on chain still matches the one the config names. It marks the chain's opening operators — it is not a claim about who owns them, and an address handed to another operator drops off once the key changes. They currently hold a majority of the voting weight, so the Nakamoto coefficients below are largely a count of them.</dd></div>
+      <div><dt>bootstrap</dt><dd>opening validator set. These addresses are listed in <code>OCTRA_VALIDATORS</code> in the official node repository's <code>config/network.env</code> (the same set holds the state-sync exporter role), and the consensus pubkey on chain still matches the one the config names. It marks the chain's opening operators — it is not a claim about who owns them, and an address handed to another operator drops off once the key changes. They hold a majority of the voting weight, so the Nakamoto coefficients above are largely a count of them.</dd></div>
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>the smallest number of validators whose combined voting weight exceeds that fraction of the total. Lower is more decentralised: ⅓ is the BFT safety threshold, ½ and ⅔ are majority / supermajority. It counts validator <b>addresses</b>, not operators — one operator can run several — so read it as a lower bound on concentration.</dd></div>
-      <div><dt>hhi</dt><dd>Herfindahl–Hirschman index: sum of squared weight shares × 10,000. 0–1,500 is competitive, 1,500–2,500 moderate, &gt;2,500 concentrated; the minimum for this many validators is 10,000 ÷ n.</dd></div>
+      <div><dt>hhi / hhi norm</dt><dd>Herfindahl–Hirschman index: sum of squared weight shares × 10,000, with a floor of 10,000 ÷ n for <i>n</i> validators. The market-share bands (1,500 / 2,500) do not apply to a validator set, so the page also shows <b>hhi norm</b> = (HHI − floor) ÷ (10,000 − floor): 0 means every validator has equal weight, 1 means one holds everything.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights, 0 = every validator equal, 1 = one holds everything.</dd></div>
       <div><dt>effective validators</dt><dd>1 ÷ sum of squared shares — the equivalent number of equally-sized validators for the same concentration (always ≤ n).</dd></div>
       <div><dt>lorenz curve</dt><dd>plots cumulative weight share against validators ordered smallest to largest; the further below the diagonal, the more concentrated the stake.</dd></div>
@@ -386,19 +429,27 @@ function render(D) {
   $('k50').textContent = D.nakamoto.half;
   $('k67').textContent = D.nakamoto.twothird;
   $('hhi').textContent = Number(D.hhi).toLocaleString();
+  $('hhinorm').textContent = fmt(D.hhi_norm, 3);
+  $('hhinormhint').textContent = 'hhi ' + Number(D.hhi).toLocaleString() + ' · floor ' + fmt(D.hhi_min, 0) + ' · 0 = equal, 1 = one holder';
   $('gini').textContent = fmt(D.gini, 3);
   $('foot-epoch').textContent = Number(D.head_epoch).toLocaleString();
   $('foot-stale').textContent = D.stale ? 'cached' : 'live';
 
+  // bootstrap (opening) set share - the fact that drives the Nakamoto numbers
+  const boot = D.opening || {};
+  // seal-based coefficients (weight-based is in the strip)
+  const ns = D.nakamoto_seals || {};
+  // next scheduled set change
+  const sched = D.scheduled || {};
   const kpis = [
     ['validators', n, 'quorum ' + D.quorum + ' · f ' + D.f],
     ['top 1 share', fmt(D.top_shares.one, 1) + '%', esc(D.owners[0].address.slice(0, 10) + '…')],
     ['top 5 share', fmt(D.top_shares.five, 1) + '%', 'cumulative weight'],
     ['top 10 share', fmt(D.top_shares.ten, 1) + '%', 'of ' + n + ' validators'],
     ['effective validators', fmt(D.effective_validators, 1), '1 ÷ Σ share² · max ' + n],
-    ['hhi minimum', fmt(D.hhi_min, 1), 'if all weights equal'],
-    ['seal nakamoto ⅓', D.nakamoto_seals.third, 'by epochs finalized (2k)'],
-    ['total weight', octShort(D.total_weight_oct), fmt(D.total_weight_oct, 0) + ' OCT'],
+    ['bootstrap share', fmt(boot.share_pct, 1) + '%', (boot.count || 0) + ' opening validators · ' + fmt(boot.stake_oct, 0) + ' OCT'],
+    ['seal nakamoto', [ns.third, ns.half, ns.twothird].join(' / '), '⅓ / ½ / ⅔ by epochs finalized (2k)'],
+    ['next set', sched.count ? (sched.activate_epoch + ' · ' + sched.count + ' val') : '—', 'scheduled activation epoch'],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
@@ -457,18 +508,62 @@ function render(D) {
 
   // ---- buckets chart
   (function () {
-    const total = D.validator_count;
     const maxCount = Math.max(...D.buckets.map(b => b.count), 1);
-    $('buckets').innerHTML = D.buckets.map(b => {
-      const wPct = Math.max(0, Math.min(100, b.count / maxCount * 100));
-      const shade = ['#c9c9ff', '#8f8fff', '#0000db', '#1737f7', '#007834'][Math.min(4, D.buckets.indexOf(b))];
-      return '<div class="crow" style="grid-template-columns:110px minmax(0,1fr) 150px">' +
-        '<span class="cname" style="text-align:left">' + esc(b.label) + '</span>' +
-        '<span class="ctrack"><span class="cbar" style="width:' + wPct.toFixed(1) + '%;background:' + shade + '"></span></span>' +
-        '<span class="cnum">' + b.count + ' val · ' + fmt(b.share_pct, 1) + '%</span>' +
-        '</div>';
-    }).join('');
+    const maxShare = Math.max(...D.buckets.map(b => b.share_pct), 1);
+    const shade = ['#c9c9ff', '#8f8fff', '#0000db', '#1737f7', '#007834'];
+    $('buckets').innerHTML = '<div class="legend"><span><i></i>validators (count)</span><span><i style="background:#b35c00"></i>share of voting weight</span></div>' +
+      D.buckets.map((b, i) => {
+        const cw = Math.max(0, Math.min(100, b.count / maxCount * 100));
+        const sw = Math.max(0, Math.min(100, b.share_pct / maxShare * 100));
+        return '<div class="crow" style="grid-template-columns:110px minmax(0,1fr) 120px;align-items:start">' +
+          '<span class="cname" style="text-align:left">' + esc(b.label) + '</span>' +
+          '<span style="display:flex;flex-direction:column;gap:2px">' +
+            '<span class="ctrack"><span class="cbar" style="width:' + cw.toFixed(1) + '%;background:' + shade[Math.min(4, i)] + '"></span></span>' +
+            '<span class="ctrack"><span class="cbar" style="width:' + sw.toFixed(1) + '%;background:#b35c00"></span></span>' +
+          '</span>' +
+          '<span class="cnum">' + b.count + ' val<br>' + fmt(b.share_pct, 1) + '%</span>' +
+          '</div>';
+      }).join('');
   })();
+
+  // ---- weighted consensus badge
+  const wb = $('weighted-badge');
+  if (wb) {
+    if (D.weighted === false) { wb.hidden = false; wb.textContent = 'equal weights · not weighted'; wb.className = 'badge'; }
+    else wb.hidden = true;
+  }
+
+  // ---- top-k share strip (all k values come from top_shares)
+  const kp = D.top_shares || {};
+  const topk = [['1', kp.one], ['3', kp.three], ['5', kp.five], ['7', kp.seven], ['10', kp.ten], ['15', kp.fifteen], ['20', kp.twenty]];
+  $('topkstrip').innerHTML = topk.map(([k, v]) =>
+    '<div><span>top ' + k + '</span><strong>' + fmt(v, 1) + '%</strong></div>').join('');
+
+  // ---- operator view (grouped by OCTRA_DASH_OPERATORS)
+  (function () {
+    const op = D.operators || {};
+    const nk = op.nakamoto || {};
+    const mapped = Number(op.mapped || 0);
+    $('operatorview').innerHTML = [
+      ['entities', op.entities, mapped ? (op.merged + ' operator(s) mapped · ' + op.entities + ' entities') : 'no operator mapping configured'],
+      ['nakamoto ⅓ / ½ / ⅔', [nk.third, nk.half, nk.twothird].join(' / '), 'by entity weight'],
+      ['hhi', Number(op.hhi || 0).toLocaleString(), 'entity concentration'],
+      ['effective entities', fmt(op.effective, 1), '1 ÷ Σ share²'],
+    ].map(([k, v, h]) => '<div class="crow" style="grid-template-columns:170px 1fr 110px">' +
+      '<span class="cname" style="text-align:left">' + esc(k) + '</span>' +
+      '<span class="ctrack"><span class="cbar" style="width:100%;background:transparent"></span></span>' +
+      '<span class="cnum">' + v + '</span></div>'
+      + '<div class="opnote" style="margin:0 0 8px">' + esc(h) + '</div>').join('');
+    const note = $('opnote');
+    if (mapped) {
+      note.textContent = 'Top entities: ' + (op.top || []).slice(0, 6).map(t =>
+        t.name + ' ' + fmt(t.share_pct, 1) + '% (' + t.validators + ' val)').join(' · ');
+    } else {
+      note.textContent = 'Set OCTRA_DASH_OPERATORS="address:Operator,address:Operator,…" on the backend to group validators run by the same operator. Until then this view equals the address view.';
+    }
+  })();
+
+  renderTrend(D);
 
   // ---- comparison with other chains
   LAST = D;
@@ -540,6 +635,61 @@ function renderOwners() {
       '<td class="n" data-label="seal share">' + fmt(o.seal_share_pct, 2) + '%</td>' +
       '</tr>';
   }).join('');
+}
+
+function renderTrend(D) {
+  const rows = D.history || [];
+  const panel = $('trendpanel');
+  if (!rows.length) { if (panel) panel.hidden = true; return; }
+  if (panel) panel.hidden = false;
+
+  const d = D.deltas || {};
+  const delta = (key) => {
+    const day = d.day ? d.day[key] : null;
+    const week = d.week ? d.week[key] : null;
+    const parts = [];
+    if (day != null) parts.push((day > 0 ? '+' : '') + fmt(day, 2) + ' vs yesterday');
+    if (week != null) parts.push((week > 0 ? '+' : '') + fmt(week, 2) + ' vs last week');
+    return parts.length ? parts.join(' · ') : 'no earlier sample yet';
+  };
+  $('tr-top5').textContent = fmt(D.top_shares.five, 1) + '%';
+  $('tr-top5d').textContent = delta('top5');
+  $('tr-hhi').textContent = Number(D.hhi).toLocaleString();
+  $('tr-hhid').textContent = delta('hhi');
+  $('tr-nak').textContent = D.nakamoto.third;
+  $('tr-nakd').textContent = delta('nakamoto');
+  $('tr-eff').textContent = fmt(D.effective_validators, 1);
+  $('tr-effd').textContent = delta('effective');
+
+  // sparkline: top-5 share (principal series) and nakamoto ⅓ (second line, right scale)
+  const W = 1000, H = 200, L = 46, R = 46, T = 12, B = 28;
+  const cw = W - L - R, ch = H - T - B;
+  const t0 = rows[0].t, t1 = rows[rows.length - 1].t || t0 + 1;
+  const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
+  const topVals = rows.map(r => r.top5).filter(v => Number.isFinite(v));
+  const yMin = Math.min(...topVals) - 0.5, yMax = Math.max(...topVals) + 0.5;
+  const ys = v => T + ch * (1 - (v - yMin) / Math.max(0.01, yMax - yMin));
+  const nakVals = rows.map(r => r.nakamoto).filter(v => Number.isFinite(v));
+  const nkMin = Math.min(...nakVals), nkMax = Math.max(...nakVals);
+  const ysn = v => T + ch * (1 - (nkMax === nkMin ? 0.5 : (v - nkMin) / (nkMax - nkMin)));
+
+  let svg = '';
+  for (let i = 0; i <= 3; i++) {
+    const y = T + ch * i / 3;
+    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
+    const vTop = yMax - (yMax - yMin) * i / 3;
+    svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + fmt(vTop, 1) + '%</text>';
+    const vNak = nkMax - (nkMax - nkMin) * i / 3;
+    svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + fmt(vNak, 1) + '</text>';
+  }
+  const pathTop = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ys(r.top5).toFixed(1)).join(' ');
+  const pathNak = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ysn(r.nakamoto).toFixed(1)).join(' ');
+  svg += '<path d="' + pathTop + '" fill="none" stroke="#0000db" stroke-width="2"/>';
+  svg += '<path d="' + pathNak + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
+  const spanH = (t1 - t0) / 3600;
+  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + (rows.length > 1 ? Math.round(spanH) + ' h ago' : 'first sample') + '</text>';
+  svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
+  $('trend').innerHTML = svg;
 }
 
 let inflight = null;
