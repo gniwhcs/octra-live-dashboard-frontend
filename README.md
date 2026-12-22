@@ -103,6 +103,32 @@ errors, as the UI aborts slow in-flight requests when the next 2 s poll fires.
 To use a separate API origin, update the URL in `refresh()` and configure CORS
 on that API.
 
+### The `bootstrap` category
+
+The performance and decentralization pages label a distinct set of validators
+`bootstrap`: the chain's **opening validator set**. The list is not maintained
+here — it is read from the official node repository
+(`octra-labs/lite_node`) at `config/network.env`, field `OCTRA_VALIDATORS`,
+which ships seven addresses together with their consensus pubkeys. That same
+file lists them as the only authorized `OCTRA_STATE_SYNC_EXPORTERS`, and they
+have been in the active set since epoch 0.
+
+Two rules keep the label honest:
+
+* the config file must describe this chain (`OCTRA_CHAIN_ID=octra-mainnet`), so
+  a devnet or testnet config never labels mainnet validators;
+* a marked address must still carry the pubkey the config names, so an address
+  that changes hands loses the label.
+
+What it means: these are the operators the chain opened with, not a statement
+about who controls them today. The pages show it as a category chip, a legend
+count (`bootstrap · 7 validators · 62.7% of stake`), and a glossary entry that
+spells out the provenance and the caveat. Because the set holds a majority of
+the voting weight, the Nakamoto coefficients are largely a count of it.
+
+Override the config path with `OCTRA_DASH_OPENING_ENV` if the node checkout
+lives elsewhere.
+
 ### Snapshot schema
 
 ```jsonc
@@ -211,6 +237,12 @@ Served to `performance.html`; polled every 2 s with `cache: 'no-store'`.
   "validator_count": 40, "quorum": 27, "f": 13,
   "total_weight_oct": 5384979.9, "hhi": 783,
 
+  "opening": {                          // the chain's opening validator set
+    "label": "bootstrap", "count": 7,   // addresses from the official node config
+    "stake_oct": 3450000.0, "share_pct": 62.7,
+    "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS"
+  },
+
   "window": {                          // the 2,000-epoch scoring window
     "epochs": 2000, "first": 2841046, "last": 2843045,
     "attributed_epochs": 1968,         // epochs whose finalizer is in the set
@@ -230,6 +262,7 @@ Served to `performance.html`; polled every 2 s with `cache: 'no-store'`.
   "validators": [                      // one row per active-set member
     {
       "address": "oct…", "label": "",  // label is operator-set text, escaped client-side
+      "category": "",                  // "bootstrap" for the opening set, else ""
       "weight": 10000.0, "share_pct": 0.186,   // weight is OCT, share is % of the set
       "bonded_epoch": 2783048, "epochs_in_window": 2000, "is_new": false,
       "sealed": 4, "expected": 3.7, "efficiency_pct": 109.5,
@@ -265,6 +298,12 @@ Served to `decentralization.html`; polled every 6 s with `cache: 'no-store'`.
   "validator_count": 40, "quorum": 27, "f": 13, "weighted": true,
   "total_weight_oct": 5384979.9,
 
+  "opening": {                           // the chain's opening validator set
+    "label": "bootstrap", "count": 7,    // addresses from the official node config
+    "stake_oct": 3450000.0, "share_pct": 62.7,
+    "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS"
+  },
+
   "nakamoto":      { "third": 4, "half": 5, "twothird": 7 },   // by voting weight
   "nakamoto_seals": { "third": 4, "half": 5, "twothird": 7 },  // by epochs finalized
   "hhi": 783, "hhi_min": 250.0,          // sum of squared shares ×10⁴
@@ -274,7 +313,8 @@ Served to `decentralization.html`; polled every 6 s with `cache: 'no-store'`.
                   "ten": 82.08, "fifteen": 91.95, "twenty": 95.59 },
 
   "owners": [                            // stake ranking, one row per validator
-    { "rank": 1, "address": "oct…", "weight": 550000.0, "share_pct": 10.21,
+    { "rank": 1, "address": "oct…", "category": "bootstrap",   // "" unless in the opening set
+      "weight": 550000.0, "share_pct": 10.21,
       "cumulative_pct": 10.21, "bonded_epoch": 2632988,
       "seals": 197, "seal_share_pct": 10.01 }
   ],

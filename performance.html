@@ -86,6 +86,7 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .crow.isnewrow .cname{color:#1737f7}
 .crow .cname .tag{color:#1737f7}
 .crow .cname .chip{display:inline-block;margin-left:6px;padding:0 5px;border:1px dashed #1737f7;color:#1737f7;font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.05em}
+.crow .cname .chip.boot{border-color:#007834;color:#007834}
 .crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18)}
 .crow .ctrack .thr{position:absolute;top:0;bottom:0;left:80%;border-left:1px dashed rgba(0,0,219,.55)}
 .crow .ctrack .seg{display:block;height:100%;float:left}
@@ -107,6 +108,7 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .panel-body{padding:18px 24px 22px}
 .legend{font:10px DM Mono;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;padding:0 0 10px}
 .legend i{display:inline-block;width:16px;height:3px;background:var(--blue);margin:0 5px 2px 0;vertical-align:middle}
+.legend .bootlegend{color:#007834;border:1px solid #007834;padding:0 6px;margin-left:auto}
 .legend i.good{background:var(--good)} .legend i.bad{background:var(--bad)} .legend i.dash{background:transparent;border-top:1px dashed var(--blue);height:0}
 svg{display:block;width:100%;height:auto}
 .lbl{font:10px "DM Mono",monospace;fill:var(--muted)}
@@ -130,6 +132,9 @@ tr.own td.addr{color:#b35c00;font-weight:500}
 .chip.own{background:#b35c00;color:#fff}
 .chip.new{border-color:#1737f7;color:#1737f7}
 .chip.new.own{background:#1737f7;color:#fff}
+/* opening validator set: the addresses the official node config ships */
+.chip.boot{border-color:#007834;color:#007834;font-weight:500}
+.chip.boot.own{background:#007834;color:#fff}
 tr.newrow td{color:var(--muted)}
 tr.newrow td.addr{color:var(--muted)}
 .newtag{display:inline-block;margin-left:7px;padding:1px 6px;border:1px dashed #1737f7;color:#1737f7;font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.06em;vertical-align:2px}
@@ -227,9 +232,9 @@ footer b{color:var(--ink);font-weight:500}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>performance ranking</span><small>all validators in the active set, ranked by composite score · consistency is scored against its random baseline (1−e⁻²), so a healthy validator reads 1.0 regardless of sample size · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the 2,000-epoch window</small></div></div>
+    <div class="panel-title"><div><span>performance ranking</span><small>all validators in the active set, ranked by composite score · consistency is scored against its random baseline (1−e⁻²), so a healthy validator reads 1.0 regardless of sample size · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the 2,000-epoch window · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config</small></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i class="good"></i>score ≥ 80</span><span><i style="background:#c56700"></i>60–79</span><span><i class="bad"></i>&lt; 60</span><span><i class="dash"></i>80 threshold</span></div>
+      <div class="legend"><span><i class="good"></i>score ≥ 80</span><span><i style="background:#c56700"></i>60–79</span><span><i class="bad"></i>&lt; 60</span><span><i class="dash"></i>80 threshold</span><span id="bootlegend" class="bootlegend" hidden></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking"></div>
       <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">composite score (0–100) · dashed = healthy threshold 80</span></div>
     </div>
@@ -266,6 +271,7 @@ footer b{color:var(--ink);font-weight:500}
   <section class="glossary" aria-label="Glossary of terms">
     <h4>legend · what the numbers mean</h4>
     <dl>
+      <div><dt>bootstrap</dt><dd>opening validator set. These addresses are listed in <code>OCTRA_VALIDATORS</code> in the official node repository's <code>config/network.env</code> (the same set holds the state-sync exporter role), and the consensus pubkey on chain still matches the one the config names. It marks the chain's opening operators — it is not a claim about who owns them, and a validator that sells or transfers its address drops off the list once the key changes.</dd></div>
       <div><dt>seal</dt><dd>one epoch finalized by this validator. Every mainnet epoch ends with a weighted leader closing it; that node is the epoch's <code>finalized_by</code> (and its proposer reward recipient when there were fees). "Sealed" here counts those epochs.</dd></div>
       <div><dt>sealed / expected</dt><dd>how many epochs this validator finalized vs how many its voting-weight share predicts over the window (expected = epochs × weight share, scaled to its exposure if it bonded mid-window).</dd></div>
       <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %. 100 % means it finalized exactly as often as its stake share implies.</dd></div>
@@ -327,6 +333,13 @@ setInterval(refreshPrice, 30000);
 function scoreColor(s) { return s >= 80 ? '#007834' : s >= 60 ? '#c56700' : '#bc0019'; }
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending
+
+// Opening validator set: the addresses the official node repo ships in
+// config/network.env. Marked as their own category, not as team ownership —
+// the label is a claim about the config, which is the only thing we can verify.
+const bootChip = (r, cls) => r.category === 'bootstrap'
+  ? '<span class="chip boot' + (cls || '') + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
+  : '';
 let LAST_DATA = null;
 
 function render(D) {
@@ -362,11 +375,24 @@ function render(D) {
 
   const R = D.validators || [];
   const n = R.length;
+
+  // opening validator set summary (legend chip)
+  const boot = D.opening || {};
+  const bl = $('bootlegend');
+  if (bl) {
+    if (boot.count) {
+      bl.textContent = 'bootstrap · ' + boot.count + ' validators · ' + fmt(boot.share_pct, 1) + '% of stake';
+      bl.title = 'opening validator set listed in ' + (boot.source || 'the official node config');
+      bl.hidden = false;
+    } else {
+      bl.hidden = true;
+    }
+  }
   const nameCell = r => {
     const own = r.address === D.own_address;
     const label = esc(own ? (r.label || D.own_label || 'own') : r.address.slice(0, 10) + '…');
     const tag = r.is_new ? '<span class="chip">new · ' + r.epochs_in_window + 'e</span>' : '';
-    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + '</span>')(r._rank);
+    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + bootChip(r) + '</span>')(r._rank);
   };
   R.forEach((r, i) => { r._rank = i + 1; });
   const gridlines = '<span class="gridline" style="left:25%"></span><span class="gridline" style="left:50%"></span><span class="gridline" style="left:75%"></span><span class="thr"></span>';
@@ -433,6 +459,7 @@ function renderTable() {
     const bw = Math.max(2, Math.min(100, r.efficiency_pct));
     const own = r.address === D.own_address;
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
+    const boot = bootChip(r, own ? ' own' : '');
     const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + r.bonded_epoch + ' · exposed to ' + r.epochs_in_window + ' of ' + D.window.epochs + ' epochs">new · ' + r.epochs_in_window + 'e</span>' : '';
     const short = esc(r.address.slice(0, 8) + '…' + r.address.slice(-4));
     const detail = 'confidence ' + fmt(r.confidence * 100, 0) + '% · share ' + fmt(r.share_pct, 2) + '%'
@@ -441,7 +468,7 @@ function renderTable() {
       + ' · expected gap ' + fmt(r.expected_gap, 1);
     return '<tr' + (own ? ' class="own"' : (r.is_new ? ' class="newrow"' : '')) + ' title="' + detail + '">' +
       '<td class="n" data-label="#">' + rankOf(r) + '</td>' +
-      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + newTag + '</td>' +
+      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + boot + newTag + '</td>' +
       '<td class="n" data-label="score" title="confidence ' + fmt(r.confidence * 100, 0) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
       '<td class="n" data-label="weight (oct)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + r.sealed + ' / ' + fmt(r.expected, 1) + '</td>' +
