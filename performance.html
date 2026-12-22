@@ -137,6 +137,9 @@ tr.own td.addr{color:#b35c00;font-weight:500}
 .chip.boot.own{background:#007834;color:#fff}
 tr.newrow td{color:var(--muted)}
 tr.newrow td.addr{color:var(--muted)}
+td .rk{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+td .rk em{font-style:normal;font-size:9px;color:var(--muted)}
+td .rk em.up{color:var(--good)} td .rk em.down{color:var(--bad)}
 .newtag{display:inline-block;margin-left:7px;padding:1px 6px;border:1px dashed #1737f7;color:#1737f7;font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.06em;vertical-align:2px}
 @media(max-width:680px){tr.own td{background:#fff7e6}}
 td .eff{display:inline-flex;align-items:center;gap:7px}
@@ -268,7 +271,7 @@ footer b{color:var(--ink);font-weight:500}
   <section class="panel">
     <div class="panel-title"><div><span>score components</span><small>normalised 0–100 per component, sorted by final rank · consistency = (share of inter-seal gaps within 2× the expected gap) ÷ (1−e⁻² ≈ 86.5 %), so the green segment fills exactly when 86.5 % of gaps are on time · throughput = tx per sealed epoch ÷ 90th percentile of the set, shrunk toward the network median (10-seal prior)</small></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15% (tx/seal ÷ p90, shrunk)</span><span><i class="dash"></i>consistency baseline: 86.5 % of gaps within 2× (segment complete)</span></div>
+      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15% (tx/seal ÷ p90, shrunk)</span><span id="baselegend"><i class="dash"></i>consistency baseline 1−e⁻² ≈ 86.5 % → reads 1.0</span></div>
       <div class="chart" id="comp" role="img" aria-label="Score components per validator"></div>
       <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score</span></div>
     </div>
@@ -441,6 +444,12 @@ const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest firs
 const bootChip = (r, cls) => r.category === 'bootstrap'
   ? '<span class="chip boot' + (cls || '') + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
   : '';
+// low confidence = the row is a thin sample (confidence < 75 %, i.e. < ~30 seals),
+// so the score has been shrunk toward the field median rather than measured
+const lowChip = r => r.low_confidence
+  ? '<span class="chip lowconf" title="confidence ' + fmt(r.confidence * 100, 0) + '% · only ' + r.sealed
+    + ' seals: the score has been shrunk toward the field median (raw ' + fmt(r.raw_score, 1) + ')">low</span>'
+  : '';
 let LAST_DATA = null;
 
 function render(D) {
@@ -506,15 +515,13 @@ function render(D) {
       bl.hidden = true;
     }
   }
-  const lowChip = r => r.low_confidence
-    ? '<span class="chip lowconf" title="confidence ' + fmt(r.confidence * 100, 0) + '% · only ' + r.sealed
-      + ' seals: the score has been shrunk toward the field median (raw ' + fmt(r.raw_score, 1) + ')">low</span>'
-    : '';
   const nameCell = r => {
     const own = r.address === D.own_address;
     const label = esc(own ? (r.label || D.own_label || 'own') : r.address.slice(0, 10) + '…');
     const tag = r.is_new ? '<span class="chip">new · ' + r.epochs_in_window + 'e</span>' : '';
-    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + bootChip(r) + lowChip(r) + '</span>')(r._rank);
+    // the low-confidence chip belongs to the table (it has a confidence column);
+    // repeating 28 identical chips in the chart is noise, so it stays out here
+    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + bootChip(r) + '</span>')(r._rank);
   };
   R.forEach((r, i) => { r._rank = i + 1; });
   const gridlines = '<span class="gridline" style="left:25%"></span><span class="gridline" style="left:50%"></span><span class="gridline" style="left:75%"></span><span class="thr"></span>';
@@ -533,6 +540,14 @@ function render(D) {
 
   // ---- stacked components chart
   const parts = [['availability', 0.45, '#0000db'], ['recency', 0.20, '#1737f7'], ['consistency', 0.20, '#007834'], ['throughput', 0.15, '#c56700']];
+  // reference line: where the consistency segment lands when the validator is
+  // exactly at its random baseline (86.5 % of gaps within 2x). Anything left of
+  // the line in the green band is below baseline; past it, better than chance.
+  const baseline = (R[0] && Number.isFinite(R[0].consistency_baseline)) ? R[0].consistency_baseline : 0.865;
+  const basePos = (0.45 + 0.20) * 100 + 0.20 * 100 * Math.max(0, Math.min(1, baseline));
+  const baseMark = '<span class="gridline" style="left:' + basePos.toFixed(1) + '%;border-left:1px dashed rgba(0,120,52,.85)"></span>';
+  const bleg = document.getElementById('baselegend');
+  if (bleg) bleg.textContent = 'consistency baseline ' + fmt(baseline * 100, 1) + ' % of gaps within 2× → reads 1.0 (dashed line in the green band)';
   $('comp').innerHTML = R.map(r => {
     const own = r.address === D.own_address;
     const segs = parts.map(([key, wt, col]) => {
@@ -541,7 +556,7 @@ function render(D) {
     }).join('');
     return '<div class="crow' + (own ? ' own' : '') + (r.is_new && !own ? ' isnewrow' : '') + '">' +
       nameCell(r) +
-      '<span class="ctrack">' + gridlines + segs + '</span>' +
+      '<span class="ctrack">' + gridlines + baseMark + segs + '</span>' +
       '<span class="cnum">' + fmt(r.score, 1) + '</span>' +
       '</div>';
   }).join('');
@@ -593,11 +608,46 @@ function detailGrid(r) {
   return '<dl>' + items.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + esc(String(v)) + '</dd></div>').join('') + '</dl>';
 }
 
+// Rank movement against the stored history: the sample closest to six hours
+// ago (or the oldest one, when the store is younger than that). Rank depends on
+// the 2,000-epoch window, so the baseline age is shown in the tooltip.
+function rankBaseline(D, hours) {
+  const hist = D.rank_history || {};
+  const rows = D.history || [];
+  if (rows.length < 2) return {};
+  const newest = rows[rows.length - 1].t;
+  const target = newest - hours * 3600;
+  const map = {};
+  for (const [addr, series] of Object.entries(hist)) {
+    if (!series || series.length < 2) continue;
+    // last sample at or before the target; when the store is younger than the
+    // horizon, the oldest sample it has (and the tooltip says how old it is)
+    let pick = null;
+    for (const p of series) { if (p[0] <= target) pick = p; else break; }
+    if (!pick) pick = series[0];
+    // a sample 20 minutes old is not "6 h ago": only show movement once the
+    // baseline is at least an hour behind the newest sample
+    if (!pick || newest - pick[0] < 3600) continue;
+    map[addr] = { rank: pick[1], hours: (newest - pick[0]) / 3600 };
+  }
+  return map;
+}
+
 function renderTable() {
   const D = LAST_DATA;
   if (!D) return;
   const R = sortedValidators(D);
   const rankOf = r => r._rank;
+  const base = rankBaseline(D, 6);
+  const rankCell = r => {
+    const b = base[r.address];
+    if (!b || b.rank === r._rank) return String(r._rank);
+    const up = b.rank - r._rank;   // rank 12 -> 9 is up 3
+    const arrow = up > 0 ? '▲' + up : '▼' + (-up);
+    const tip = 'rank ' + b.rank + ' ' + fmt(b.hours, 1) + ' h ago (' + (up > 0 ? '+' : '') + up + ') · the window rolls, so small moves are noise';
+    return '<span class="rk" title="' + esc(tip) + '">' + r._rank
+      + '<em class="' + (up > 0 ? 'up' : 'down') + '">' + arrow + '</em></span>';
+  };
   const shareZero = (D.summary || {}).share_distribution_seen === false;
   const rn = $('rewardnote');
   if (rn) {
@@ -630,13 +680,13 @@ function renderTable() {
     const rowCls = [own ? 'own' : '', (!own && r.is_new) ? 'newrow' : '', open ? 'openrow' : ''].filter(Boolean).join(' ');
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '')
       + ' data-addr="' + esc(r.address) + '" title="' + detail + '">' +
-      '<td class="n" data-label="#">' + rankOf(r) + '</td>' +
+      '<td class="n" data-label="#">' + rankCell(r) + '</td>' +
       '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + boot + newTag + '</td>' +
       '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 0) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
       '<td class="n" data-label="weight (oct)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + r.sealed + ' / ' + fmt(r.expected, 1) + '</td>' +
       '<td class="n" data-label="efficiency" title="' + fmt(r.sealed) + ' sealed vs ' + fmt(r.expected, 1) + ' expected (bar capped at 200 %)"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +
-      '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? '#c56700' : 'inherit') + '">' + fmt(r.confidence * 100, 0) + '%</span>' + (r.low_confidence ? ' <span class="chip lowconf">low</span>' : '') + '</td>' +
+      '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? '#c56700' : 'inherit') + '">' + fmt(r.confidence * 100, 0) + '%</span>' + (r.low_confidence ? ' ' + lowChip(r) : '') + '</td>' +
       '<td class="n" data-label="throughput" title="throughput component: tx/seal shrunk toward network median / p90 of set"><span class="eff ' + (r.throughput >= 0.999 ? 'over' : 'under') + '"><i style="width:' + Math.max(2, Math.min(100, r.throughput * 100)) * 0.5 + 'px"></i>' + fmt(r.throughput * 100, 0) + '%</span></td>' +
       '<td class="n" data-label="rewards (window, oct)" title="' + esc(rewardTip) + '">' + fmt(r.rewards_raw / 1e6, 4) + (shareZero ? ' <span style="color:var(--muted)">†</span>' : '') + '</td>' +
       '<td class="n" data-label="details"><button class="xbtn" type="button" data-detail="' + esc(r.address) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="show details for ' + esc(r.address) + '">' + (open ? '−' : '+') + '</button></td>' +
