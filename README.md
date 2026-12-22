@@ -315,6 +315,12 @@ Served to `performance.html`; the page polls every 4 s with `cache: 'no-store'` 
 {
   "generated_at": 1797963100.12, "source": "local",
   "head_epoch": 2845109,
+  "release": {                          // same build stamp as the snapshot, so all three
+    "repo": "octra-labs/lite_node",     // page footers print one identical source line
+    "repo_url": "https://github.com/octra-labs/lite_node",
+    "branch": "mainnet", "commit": "049f9410…", "commit_at": "2026-12-18T19:04:36Z"
+  },
+  "network_version": "v3.0.0-irmin",    // chain network version, shown in the footer
   "cadence_seconds": 4.42,               // median gap between finalized epochs in the window
                                          // (drives the "~6 epochs, 27 s" countdown, fallback 4.4)
   "own_address": "oct…",               // highlighted row and ★ marker (from wallet.json)
@@ -429,6 +435,12 @@ Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-sto
 {
   "generated_at": 1797963100.12, "source": "local",
   "head_epoch": 2845109,
+  "release": {                          // same build stamp as the snapshot, so all three
+    "repo": "octra-labs/lite_node",     // page footers print one identical source line
+    "repo_url": "https://github.com/octra-labs/lite_node",
+    "branch": "mainnet", "commit": "049f9410…", "commit_at": "2026-12-18T19:04:36Z"
+  },
+  "network_version": "v3.0.0-irmin",    // chain network version, shown in the footer
   "own_address": "oct…",                 // this node, highlighted + labelled in the table
   "own_label": "SCHNODE",                // OCTRA_DASH_NODE_LABEL, "" if unset
   "validator_count": 40, "quorum": 27, "f": 13, "weighted": true,
