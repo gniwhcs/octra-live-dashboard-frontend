@@ -382,6 +382,9 @@ footer b{color:var(--ink);font-weight:500}
       <div><dt>lorenz curve</dt><dd>plots cumulative weight share against validators ordered smallest to largest; the further below the diagonal, the more concentrated the stake.</dd></div>
       <div><dt>seals (2k)</dt><dd>epochs in the last 2,000 where this validator was <code>finalized_by</code> — the proposer side of consensus, which tracks weight but is checked separately.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ lines on the cumulative chart are the points where the curve crosses each Nakamoto coefficient.</dd></div>
+      <div><dt>quorum / f</dt><dd>quorum is the number of validators whose combined weight finalizes an epoch; f is the BFT fault bound — how many may be faulty or silent and the chain still finalizes. quorum + f equals the active set.</dd></div>
+      <div><dt>seal nakamoto</dt><dd>the same ⅓ / ½ / ⅔ coefficients computed from <b>epochs finalized</b> rather than voting weight. Weight decides who is allowed to propose; this counts who actually did, so the two diverge when a heavy validator is offline.</dd></div>
+      <div><dt>attributed epochs</dt><dd>epochs in the 2,000-epoch window that were sealed by a validator still in the active set. The table's seal counts and seal shares are normalised to this number, so a node that has since left the set does not make the current members look under-used.</dd></div>
     </dl>
   </section>
 
@@ -462,7 +465,7 @@ function render(D) {
   $('k50').textContent = D.nakamoto.half;
   $('k67').textContent = D.nakamoto.twothird;
   $('hhinorm').textContent = fmt(D.hhi_norm, 3);
-  $('hhinormhint').textContent = 'hhi ' + Number(D.hhi).toLocaleString() + ' · floor ' + fmt(D.hhi_min, 0) + ' · 0 = equal, 1 = one holder';
+  $('hhinormhint').textContent = 'hhi ' + Number(D.hhi).toLocaleString() + ' · floor ' + fmt(D.hhi_min, 0);
   $('gini').textContent = fmt(D.gini, 3);
   $('foot-epoch').textContent = Number(D.head_epoch).toLocaleString();
   $('foot-stale').textContent = D.stale ? 'cached' : 'live';
@@ -501,7 +504,7 @@ function render(D) {
         : '');
   }
   const kpis = [
-    ['validators', n, 'quorum ' + D.quorum + ' (⅔ of weight) · f ' + D.f + ' (BFT fault bound)'],
+    ['validators', n, 'quorum ' + D.quorum + ' · f ' + D.f + ' · fault bound'],
     ['top 1 share', fmt(D.top_shares.one, 1) + '%', top1Who],
     ['top 5 share', fmt(D.top_shares.five, 1) + '%', 'cumulative voting weight'],
     ['top 10 share', fmt(D.top_shares.ten, 1) + '%', 'of ' + n + ' validators'],
@@ -681,9 +684,20 @@ function renderComparison() {
       '<span class="vv">' + x.nakamoto + '</span>' +
     '</div>').join('');
   const octra = c.chains.find(x => x.octra) || {};
-  $('cmpsummary').innerHTML = 'Octra: <b style="color:#b35c00">' + (octra.nakamoto ?? '—') + '</b> validators for &gt;⅓ of stake · rank <b>' +
-    c.octra_rank + '</b> of ' + c.total + ' chains (majors, privacy, BTC) · more decentralised than <b>' + c.beats + '</b> of ' + (c.total - 1) +
-    ' · median of the others ' + c.median_other;
+  // The counter said "more decentralised than 7 of 22" — that was the count of
+  // chains Octra is at least as decentralised as (6 with a smaller Nakamoto plus
+  // Namada tied at 4), so it read as its opposite. State both sides and the tie.
+  const mine = octra.nakamoto;
+  const harder = c.chains.filter(x => !x.octra && x.nakamoto > mine).length;
+  const easier = c.chains.filter(x => !x.octra && x.nakamoto < mine).length;
+  const tied = c.chains.filter(x => !x.octra && x.nakamoto === mine).length;
+  $('cmpsummary').innerHTML = 'Octra: <b style="color:#b35c00">' + (mine ?? '—') + '</b> validators for &gt;⅓ of stake'
+    + ' · rank <b>' + c.octra_rank + '</b> of ' + c.total + ' (1 = most decentralised)'
+    + ' · <b>' + harder + '</b> chain' + (harder === 1 ? ' needs' : 's need') + ' more validators for ⅓'
+    + ', <b>' + easier + '</b> ' + (easier === 1 ? 'needs' : 'need') + ' fewer'
+    + (tied ? ', <b>' + tied + '</b> tied' : '')
+    + ' · the other ' + (c.total - 1) + ' sit at a median of <b>' + c.median_other + '</b>'
+    + ' · Bitcoin\'s row counts mining pools, not validators';
   document.querySelectorAll('.cmpsort button').forEach(b => {
     b.classList.toggle('on', (b.dataset.cmp === 'desc') === (CMP_SORT.dir === -1));
   });
