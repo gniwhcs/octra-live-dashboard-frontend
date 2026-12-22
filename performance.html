@@ -301,7 +301,7 @@ footer b{color:var(--ink);font-weight:500}
           <th class="n sortable" data-sort="confidence">confidence<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="throughput">throughput<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="rewards">rewards (window, oct)<span class="arrow">▾</span></th>
-          <th class="n" data-sort="">details</th>
+          <th class="n">details</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -577,6 +577,7 @@ function sortedValidators(D) {
     if (key === 'address') return r.label || r.address;
     if (key === 'rewards') return r.rewards_raw;
     if (key === 'sealed') return r.sealed;
+    if (key === 'tx_rate') return r.tx_per_epoch;
     return r[key];
   };
   // dir = 1 ascending (▲), dir = -1 descending (▼)
@@ -637,7 +638,6 @@ function renderTable() {
   const D = LAST_DATA;
   if (!D) return;
   const R = sortedValidators(D);
-  const rankOf = r => r._rank;
   const base = rankBaseline(D, 6);
   const rankCell = r => {
     const b = base[r.address];
