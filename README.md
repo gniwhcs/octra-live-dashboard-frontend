@@ -227,7 +227,7 @@ lives elsewhere.
 
 ### Performance schema — `GET /api/performance`
 
-Served to `performance.html`; polled every 2 s with `cache: 'no-store'`.
+Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` (the backend rebuilds the payload every 4 s).
 
 ```jsonc
 {
@@ -300,7 +300,7 @@ proposer role understated real income by ~1000× on mainnet.
 
 ### Decentralization schema — `GET /api/decentralization`
 
-Served to `decentralization.html`; polled every 6 s with `cache: 'no-store'`.
+Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-store'` (the backend rebuilds the payload every 6 s).
 
 ```jsonc
 {
