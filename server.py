@@ -1495,6 +1495,11 @@ def build_performance():
         "generated_at": time.time(),
         "source": "local" if source_url == RPC_URL else "public",
         "head_epoch": head,
+        # the epoch the chain is on now (one ahead of the last finalized one).
+        # The node page has always shown this; the other two pages showed
+        # head_epoch under the same "epoch" label, so the three heroes gave
+        # three different numbers for the same thing.
+        "current_epoch": status.get("current_epoch") or head,
         # the same build stamp the node page's footer shows, so all three
         # footers can print one identical node line
         "release": read_release(),
@@ -2060,6 +2065,9 @@ def build_decentralization():
         "generated_at": time.time(),
         "source": "local" if source_url == RPC_URL else "public",
         "head_epoch": head,
+        # see build_performance: the hero "epoch" is the epoch in progress, the
+        # same number the node page prints; head_epoch stays for the window math
+        "current_epoch": status.get("current_epoch") or head,
         # the same build stamp the node page's footer shows, so all three
         # footers can print one identical node line
         "release": read_release(),
