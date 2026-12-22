@@ -33,7 +33,9 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .epoch-row{display:flex;align-items:baseline;gap:18px}
 .epoch-label{font:16px DM Mono,monospace;color:var(--blue)}
 .epoch-row strong{font:500 clamp(42px,5vw,76px) DM Mono,monospace;color:var(--ink);letter-spacing:-.07em}
-.cadence-row{display:grid;grid-template-columns:96px auto 1fr;align-items:baseline;gap:0 10px;color:var(--muted);margin-top:13px;font-family:DM Mono,monospace}
+/* first column must fit "total voting weight": a fixed 96px let the nowrap
+   label overflow into the number ("weight5.46M OCT") */
+.cadence-row{display:grid;grid-template-columns:max-content auto 1fr;align-items:baseline;gap:0 12px;color:var(--muted);margin-top:13px;font-family:DM Mono,monospace}
 .cadence-row span{font-size:10px;text-transform:lowercase;white-space:nowrap}
 .cadence-row strong{font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap}
 .cadence-row small{font-size:10px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -153,6 +155,10 @@ svg{display:block;width:100%;height:auto}
 @media(max-width:680px){.trendgrid{grid-template-columns:1fr 1fr}.trendmetric:nth-child(3){border-left:0}}
 .lbl{font:10px "DM Mono",monospace;fill:var(--muted)}
 .cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
+/* the summary is prose, not a flex row: reusing .cmpsort made every inline node
+   a flex item and scattered the sentence across the panel */
+.cmpsum{font:10px/1.7 DM Mono,monospace;color:var(--muted);margin-bottom:10px;overflow-wrap:anywhere}
+.cmpsum b{color:var(--ink);font-weight:500}
 .cmpsort button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:3px 8px;cursor:pointer}
 .cmpsort button.on{background:var(--blue);color:#fff}
 .cmprow{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) 44px;gap:10px;align-items:center;font:11px DM Mono,monospace;min-height:20px}
@@ -338,7 +344,7 @@ footer b{color:var(--ink);font-weight:500}
   <section class="panel">
     <div class="panel-title"><div><span>comparison with other chains</span><small>Nakamoto coefficient (validators needed for &gt;⅓ of stake) · only major proof-of-stake chains, privacy chains and Bitcoin (mining pools, PoW) · Octra highlighted · sources nakaflow.io, mempool.space</small></div></div>
     <div class="panel-body">
-      <div class="cmpsort" id="cmpsummary" style="margin-bottom:8px"></div>
+      <div class="cmpsum" id="cmpsummary"></div>
       <div class="cmpsort"><span>sort:</span>
         <button type="button" data-cmp="desc" class="on">most decentralised first</button>
         <button type="button" data-cmp="asc">least decentralised first</button>
@@ -663,13 +669,14 @@ let LAST = null;
 const bootChip = (r, cls = '') => r.category === 'bootstrap'
   ? '<span class="chip boot' + cls + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
   : '';
-const CMP_SORT = { dir: -1 };
+// dir 1 = ascending Nakamoto = most decentralised (fewest validators for ⅓) first
+const CMP_SORT = { dir: 1 };
 
 function renderComparison() {
   const c = LAST.comparison;
   if (!c) return;
   const list = [...c.chains].sort((a, b) =>
-    CMP_SORT.dir === -1 ? b.nakamoto - a.nakamoto : a.nakamoto - b.nakamoto);
+    CMP_SORT.dir === 1 ? a.nakamoto - b.nakamoto : b.nakamoto - a.nakamoto);
   const max = Math.max(...list.map(x => x.nakamoto), 1);
   $('cmp').innerHTML = list.map(x =>
     (() => {
@@ -699,13 +706,17 @@ function renderComparison() {
     + ' · the other ' + (c.total - 1) + ' sit at a median of <b>' + c.median_other + '</b>'
     + ' · Bitcoin\'s row counts mining pools, not validators';
   document.querySelectorAll('.cmpsort button').forEach(b => {
-    b.classList.toggle('on', (b.dataset.cmp === 'desc') === (CMP_SORT.dir === -1));
+    // the "desc" button is the one labelled "most decentralised first", which is
+    // the ascending-Nakamoto order
+    b.classList.toggle('on', b.dataset.cmp === 'desc' ? CMP_SORT.dir === 1 : CMP_SORT.dir === -1);
   });
 }
 
 document.querySelectorAll('.cmpsort button').forEach(btn => {
   btn.addEventListener('click', () => {
-    CMP_SORT.dir = btn.dataset.cmp === 'desc' ? -1 : 1;
+    // data-cmp="desc" is the button labelled "most decentralised first": on the
+    // Nakamoto axis, most decentralised = smallest coefficient = ascending
+    CMP_SORT.dir = btn.dataset.cmp === 'desc' ? 1 : -1;
     renderComparison();
   });
 });
