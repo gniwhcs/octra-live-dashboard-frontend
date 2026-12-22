@@ -629,6 +629,8 @@ function render(D) {
     '<div><span>top ' + k + '</span><strong>' + fmt(v, 1) + '%</strong>'
     + '<i class="tkbar"><b style="width:' + Math.max(0, Math.min(100, Number(v) || 0)).toFixed(1) + '%"></b></i></div>').join('');
 
+  renderTrend(D);
+
   // ---- comparison with other chains
   LAST = D;
   renderComparison();

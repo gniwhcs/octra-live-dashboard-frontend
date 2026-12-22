@@ -1858,8 +1858,14 @@ def history_delta(rows, current, key, seconds):
         return None
     target = current["t"] - seconds
     older = [r for r in rows if int(r["t"]) <= target]
-    pick = older[-1] if older else (rows[0] if len(rows) > 1 else None)
-    if pick is None or key not in pick or pick.get(key) is None:
+    # No sample that old yet -> no comparison. This used to fall back to the
+    # oldest stored row, which made a 30-second-old dashboard claim "0.00 vs
+    # yesterday" on every metric (the two samples were seconds apart). Matches
+    # perf_history_at(), which already returned None in this case.
+    if not older:
+        return None
+    pick = older[-1]
+    if key not in pick or pick.get(key) is None:
         return None
     return round(current[key] - pick[key], 2)
 
