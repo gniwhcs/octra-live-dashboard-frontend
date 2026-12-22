@@ -36,8 +36,11 @@ a.brand:hover h1{opacity:.75}
   .shell{padding-top:clamp(14px,2.8vh,36px);padding-bottom:clamp(8px,0.8vh,22px)}
 }
 
-/* tablets: the page links drop to their own row so brand, ticker and status never collide */
-@media(max-width:900px){
+/* tablets: the page links drop to their own row so brand, ticker and status
+   never collide. The threshold rose from 900px to 1140px because the nav now
+   carries three links on every page (the current one is marked, not omitted),
+   and at 1050px the third link ran under the brand mark. */
+@media(max-width:1140px){
   .topbar{height:auto;grid-template-columns:1fr auto;grid-template-areas:"brand actions" "nav nav";gap:0 10px}
   .top-nav{justify-self:start;padding:10px 0 0}
 }
