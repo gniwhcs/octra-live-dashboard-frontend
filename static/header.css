@@ -1,0 +1,52 @@
+/* shared header — used by index.html, performance.html and decentralization.html */
+:root{--gutter:clamp(14px,5.8vw,60px)}
+.shell{width:min(1440px,calc(100% - var(--gutter)*2))}
+.topbar{height:70px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"brand nav actions";align-items:center;gap:0 18px}
+.brand{grid-area:brand;display:flex;align-items:center;gap:17px}
+.brand-logo{width:50px;height:50px;display:block;flex:none}
+.brand h1{font-size:24px;line-height:.9;margin:0;color:var(--blue);letter-spacing:-.035em;font-weight:800}
+.brand p{font:11px DM Mono,monospace;color:var(--blue);margin:7px 0 0;text-transform:lowercase}
+.top-nav{grid-area:nav;justify-self:end;display:flex;align-items:center;gap:18px;min-width:0}
+.top-nav a{font:11px DM Mono,monospace;color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
+.top-actions{grid-area:actions;justify-self:end;display:flex;align-items:center;gap:18px}
+.price-ticker{display:flex;align-items:baseline;gap:8px;border:1px solid var(--blue);padding:8px 11px;color:var(--blue);font-family:DM Mono,monospace;white-space:nowrap}
+.price-ticker span,.price-ticker small{font-size:10px}
+.price-ticker span{opacity:.7}
+.price-ticker strong{font-size:12px;font-weight:500}
+.price-ticker small.positive{color:var(--good)}
+.price-ticker small.negative{color:var(--bad)}
+.pill{font:11px DM Mono,monospace;text-transform:lowercase;border:1px solid var(--blue);padding:8px 12px;border-radius:0;color:var(--blue)}
+.live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:8px}
+.live-dot.online{background:var(--good)}
+.live-dot.offline{background:var(--bad)}
+.clock{font:11px DM Mono,monospace;color:var(--blue)}
+
+/* laptop-height screens: bar shrinks with the viewport so the board stays above the fold */
+@media(min-width:681px) and (min-height:700px){
+  .shell{padding:clamp(10px,1.8vh,26px) 0 clamp(6px,1.1vh,18px)}
+  .topbar{height:clamp(44px,6.4vh,66px)}
+  .brand-logo{width:clamp(34px,4.6vh,48px);height:clamp(34px,4.6vh,48px)}
+}
+@media(min-width:681px) and (min-height:820px){
+  .shell{padding-top:clamp(14px,2.8vh,36px);padding-bottom:clamp(8px,0.8vh,22px)}
+}
+
+/* tablets: the page links drop to their own row so brand, ticker and status never collide */
+@media(max-width:900px){
+  .topbar{height:auto;grid-template-columns:1fr auto;grid-template-areas:"brand actions" "nav nav";gap:0 10px}
+  .top-nav{justify-self:start;padding:10px 0 0}
+}
+
+/* phones */
+@media(max-width:680px){
+  .brand p,.clock{display:none}
+  .top-actions{gap:6px}
+  .price-ticker{gap:5px;padding:7px 8px}
+  .price-ticker small{display:none}
+  .pill{padding:8px 9px}
+  .top-nav{gap:14px;padding:9px 0 0}
+}
+@media(max-width:400px){
+  .top-nav{gap:12px}
+  .top-nav a{font-size:10px}
+}

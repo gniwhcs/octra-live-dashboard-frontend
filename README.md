@@ -26,7 +26,13 @@ static/
   logo.svg
   script.js
   style.css
+  header.css
 ```
+
+`static/header.css` holds the shared topbar (brand lockup, page navigation, price
+ticker, status pill). The deployed site links the same file from
+`/performance` and `/decentralization` so all three headers are pixel-identical;
+`style.css` carries the dashboard-only rules.
 
 ## Deployment
 
