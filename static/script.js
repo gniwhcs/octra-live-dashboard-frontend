@@ -538,9 +538,7 @@ function update(data) {
   const sb = $('srcbadge');
   if (sb) {
     const local = data.source !== 'public';
-    sb.innerHTML = '<span class="sbl">' + (local ? 'local node' : 'public RPC') + '</span>'
-      + '<span class="sbs">' + (local ? 'local' : 'rpc') + '</span>';
-    sb.className = 'badge' + (local ? ' ok' : '');
+    sb.textContent = local ? 'local node' : 'public RPC';
     sb.title = local
       ? "reading this node's local Octra RPC"
       : 'the local RPC did not answer, so these numbers come from the public RPC fallback';
@@ -579,7 +577,19 @@ $('copy').addEventListener('click', async () => {
 
 function tick() {
   if (document.hidden) return;
-  $('clock').textContent = `${new Date().toISOString().slice(11, 19)} UTC`;
+  // the clock is split so phones can drop the seconds and the UTC suffix and
+  // keep the status box narrow; the full time is in the title
+  const iso = new Date().toISOString();
+  const hm = $('clock-hm');
+  const sec = $('clock-sec');
+  if (hm) {
+    hm.textContent = iso.slice(11, 16);
+    if (sec) sec.textContent = iso.slice(16, 19) + ' UTC';
+    const clock = $('clock');
+    if (clock) clock.title = `current UTC time · ${iso.slice(11, 19)}`;
+  } else {
+    $('clock').textContent = `${iso.slice(11, 19)} UTC`;
+  }
 }
 
 function renderRelease(release) {

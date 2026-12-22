@@ -234,7 +234,7 @@ footer b{color:var(--ink);font-weight:500}
         <div class="statusbox" id="statusbox">
           <span class="status-live"><span class="live-dot" id="dot"></span><span id="conn">connecting</span></span>
           <span id="srcbadge" hidden></span>
-          <span class="clock" id="clock">--:--:-- UTC</span>
+          <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
         </div>
       </div>
   </header>
@@ -377,7 +377,19 @@ function octShort(value) {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-function tick() { $('clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; }
+function tick() {
+  // split clock: phones drop the seconds + UTC suffix to keep the status box narrow
+  const iso = new Date().toISOString();
+  const hm = $('clock-hm'), sec = $('clock-sec');
+  if (hm) {
+    hm.textContent = iso.slice(11, 16);
+    if (sec) sec.textContent = iso.slice(16, 19) + ' UTC';
+    const clock = $('clock');
+    if (clock) clock.title = 'current UTC time \u00b7 ' + iso.slice(11, 19);
+  } else {
+    $('clock').textContent = iso.slice(11, 19) + ' UTC';
+  }
+}
 tick(); setInterval(tick, 1000);
 
 // ---- header price ticker (shared with the main dashboard) -------------------
