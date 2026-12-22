@@ -42,18 +42,30 @@ performance.html
 decentralization.html
 static/
   logo.svg
+  common.js                   # helpers shared by all three pages
   script.js
   style.css
   header.css
+  shared.css                  # CSS shared by performance.html + decentralization.html
 server.py                     # reference backend (all three /api/* endpoints)
 deploy/octra-dashboard.service # systemd unit that runs server.py
 ```
 
 `static/header.css` holds the shared topbar (brand lockup, page navigation, price
 ticker, status pill). All three pages link the same file so their headers are
-pixel-identical; `style.css` carries the dashboard-only rules. The two sub-pages
-keep their own styles and scripts inline, since they do not share the dashboard's
-panels.
+pixel-identical; `style.css` carries the dashboard-only rules.
+
+`static/shared.css` holds the ~100 rules that were byte-identical in the inline
+`<style>` blocks of `performance.html` and `decentralization.html` (hero,
+statbox, panel, sync card, table, chips, chart axes). Each page still carries its
+own page-specific rules inline. The split was verified by comparing the computed
+style of every element before and after at 1280 px and 390 px: identical.
+
+`static/common.js` holds the helpers all three pages used to define separately:
+`$`, `REFRESH_MS`, `fmt`, `esc`, `octShort`/`octCompact`, `usdPrice`,
+`renderPrice`, `refreshPrice`, `renderRelease`, `tick`, `renderSourceBadge` and
+`renderConnection`. The index page loads it before `script.js`; the two
+sub-pages load it before their inline `<script>`.
 
 ## Deployment
 
