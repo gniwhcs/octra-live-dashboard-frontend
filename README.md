@@ -131,6 +131,7 @@ on port 8000, or nginx) — see `deploy/octra-dashboard.service`. Bind
 | `OCTRA_DASH_OPENING_ENV` | `<repo>/config/network.env` | source of the `bootstrap` set |
 | `OCTRA_DASH_NODE_LABEL` | (empty) | text shown for this node's own row, e.g. `SCHNODE` |
 | `OCTRA_DASH_LABELS` | (empty) | `address:NAME,address:NAME` for other rows |
+| `OCTRA_DASH_OPERATORS` | (empty) | `address:Operator,address:Operator` — validators mapped to the same operator form one entity in the operators view |
 | `OCTRA_DASH_PERF_WINDOW` | `2000` | scoring window in epochs |
 | `OCTRA_DASH_BONDED_FEED` | `https://octrascan.io/net_state.json` | registry feed for `bonded_epoch` |
 | `OCTRA_DASH_NAKAFLOW_URL` | `https://nakaflow.io/` | cross-chain comparison source |
@@ -392,7 +393,8 @@ Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-sto
 
   "nakamoto":      { "third": 4, "half": 6, "twothird": 7 },   // by voting weight
   "nakamoto_seals": { "third": 4, "half": 5, "twothird": 7 },  // by epochs finalized
-  "hhi": 766, "hhi_min": 250.0,          // sum of squared shares ×10⁴
+  "hhi": 766, "hhi_min": 250.0,          // sum of squared shares ×10⁴, floor 10⁴/n
+  "hhi_norm": 0.052,                     // (hhi − floor) ÷ (10⁴ − floor): 0 equal, 1 one holder
   "gini": 0.6708,
   "effective_validators": 13.1,          // 1 ÷ Σ share²
   "top_shares": { "one": 9.99, "three": 29.97, "five": 49.95, "seven": 69.03,
@@ -410,6 +412,16 @@ Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-sto
   "lorenz":     [ { "x": 0.0, "y": 0.0 } ],    // bottom-x % of validators → weight %
   "buckets":    [ { "label": "< 20k", "lo": 0, "hi": 20000, // stake-size histogram
                     "count": 16, "share_pct": 2.97 } ],
+
+  "operators": {                        // validators grouped by OCTRA_DASH_OPERATORS
+    "mapped": 0, "entities": 41, "merged": 0,
+    "nakamoto": { "third": 4, "half": 6, "twothird": 7 },
+    "hhi": 753, "gini": 0.6708, "effective": 13.3,
+    "top": [ { "name": "oct1W6FTkU…", "weight": 550000.0, "share_pct": 9.9, "validators": 1 } ]
+  },
+
+  "history": [ { "t": 1797972974, "hhi": 753, "top5": 49.4, "nakamoto": 4, "effective": 13.3 } ],
+  "deltas": { "day": { "hhi": null, "top5": null }, "week": { "hhi": null, "top5": null } },
 
   "seals_window": { "epochs": 2000, "first": 2843110, "last": 2845109, "attributed": 1958 },
   "new_validators": 0, "scheduled": { "activate_epoch": "2845110", "count": 40 },
