@@ -159,6 +159,8 @@ td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
 .badge[hidden]{display:none}
 #srcbadge{margin-left:0}
 @media(max-width:680px){#srcbadge{font-size:9px;padding:6px 6px;margin-left:0}}
+#srcbadge .sbs{display:none}
+@media(max-width:680px){#srcbadge .sbl{display:none}#srcbadge .sbs{display:inline}}
 /* low-confidence flag: the score rests on a thin sample */
 .chip.lowconf{border:1px dashed #c56700;color:#c56700;text-transform:lowercase}
 /* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
@@ -487,7 +489,10 @@ function render(D) {
   const sb = $('srcbadge');
   if (sb) {
     const local = D.source !== 'public';
-    sb.textContent = local ? 'local node' : 'public RPC';
+    // two labels: the full one on desktop, a short one on phones, where the
+    // badge used to push the header past the viewport
+    sb.innerHTML = '<span class="sbl">' + (local ? 'local node' : 'public RPC') + '</span>'
+      + '<span class="sbs">' + (local ? 'local' : 'rpc') + '</span>';
     sb.className = 'badge' + (local ? ' ok' : '');
     sb.title = local
       ? 'reading this node\'s local Octra RPC (weights + epoch summaries)'

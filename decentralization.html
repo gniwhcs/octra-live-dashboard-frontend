@@ -138,6 +138,8 @@ svg{display:block;width:100%;height:auto}
 .badge[hidden]{display:none}
 #srcbadge{margin-left:0;white-space:nowrap}
 @media(max-width:680px){#srcbadge{font-size:9px;padding:6px 6px}}
+#srcbadge .sbs{display:none}
+@media(max-width:680px){#srcbadge .sbl{display:none}#srcbadge .sbs{display:inline}}
 .topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
 .topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
 .topk button.on{background:var(--blue);color:#fff}
@@ -480,7 +482,10 @@ function render(D) {
   const sb = $('srcbadge');
   if (sb) {
     const local = D.source !== 'public';
-    sb.textContent = local ? 'local node' : 'public RPC';
+    // two labels: the full one on desktop, a short one on phones, where the
+    // badge used to push the header past the viewport
+    sb.innerHTML = '<span class="sbl">' + (local ? 'local node' : 'public RPC') + '</span>'
+      + '<span class="sbs">' + (local ? 'local' : 'rpc') + '</span>';
     sb.className = 'badge' + (local ? ' ok' : '');
     sb.title = local
       ? "reading this node's local Octra RPC (validator set proof + epoch summaries)"

@@ -307,6 +307,8 @@ Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` 
 {
   "generated_at": 1797963100.12, "source": "local",
   "head_epoch": 2845109,
+  "cadence_seconds": 4.42,               // median gap between finalized epochs in the window
+                                         // (drives the "~6 epochs, 27 s" countdown, fallback 4.4)
   "own_address": "oct…",               // highlighted row and ★ marker (from wallet.json)
   "own_label": "SCHNODE",              // OCTRA_DASH_NODE_LABEL, "" if unset
   "validator_count": 40, "quorum": 27, "f": 13,
