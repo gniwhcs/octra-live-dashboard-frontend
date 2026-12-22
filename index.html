@@ -89,23 +89,23 @@
     <section class="glossary" aria-label="Glossary of terms">
       <h4>legend · what the numbers mean</h4>
       <dl>
-        <div><dt>epoch</dt><dd>an octra consensus round that ends with one validator finalizing (sealing) it. Epochs run ~4.4 s on mainnet, so the number in the hero is the chain's clock and every counter on this page is measured against it.</dd></div>
-        <div><dt>recent cadence</dt><dd>the median gap between the last few hundred epochs. It is the other way of reading the epoch number: if it drifts well above ~4.4 s the chain is slowing down, not just ticking.</dd></div>
-        <div><dt>validator status</dt><dd>whether this node's address is in the active validator set (weighted consensus), scheduled to join at the next set change, or only observing the chain without voting weight.</dd></div>
-        <div><dt>proposing / prevoting / precommitting</dt><dd>the step the current epoch is in. <b>proposing</b> = the selected leader has published the block; <b>prevoting</b> and <b>precommitting</b> = validators are voting on it. The tally line underneath counts the votes seen so far for that step.</dd></div>
-        <div><dt>round</dt><dd>a retry counter inside one epoch. It reads round 0 in the normal case and only appears when a round failed and the epoch had to be re-run.</dd></div>
-        <div><dt>reachable validators</dt><dd>how many of the active set this node has heard from in the last two minutes. The ring fills toward the quorum line — below quorum the chain cannot finalize, so this is the number to watch when the node looks stuck.</dd></div>
-        <div><dt>quorum / f</dt><dd>quorum is the number of validators whose combined weight can finalize an epoch (⅔ of stake); f is the BFT fault bound, the number that may be faulty or silent while the chain still finalizes (quorum + f ≈ the active set).</dd></div>
-        <div><dt>voting enabled</dt><dd>whether this node is actually casting consensus votes right now, as opposed to being in the set on paper. Both must be true for it to earn anything.</dd></div>
-        <div><dt>lifetime rewards</dt><dd>everything this validator's address has ever been paid: the daily validator-share distribution plus the proposer fee for each epoch it sealed. The exact figure to six decimals is in the tooltip; the distribution settles roughly once a day, so it moves in steps.</dd></div>
-        <div><dt>bonded stake</dt><dd>the 300,000 OCT bond that puts this address in the set, with its share of the total voting weight and the weight in OCT. The share is what predicts how often the node should be picked to seal an epoch.</dd></div>
-        <div><dt>epochs proposed</dt><dd>epochs this node finalized over its lifetime; the line under it reads the same count over the last 2,000 epochs (the window <a href="/performance">performance</a> ranks by) as a share of that window and as a multiple of what its stake predicts, since a 5 % bond is only selected ~1 epoch in 20.</dd></div>
-        <div><dt>epochs sealed</dt><dd>which of the most recent 32 epochs this node sealed: filled = sealed, empty = not selected (the normal outcome at any small stake), red = its expected interval has already elapsed without a seal, which is the real stall.</dd></div>
-        <div><dt>memory / disk</dt><dd>host usage of the machine running the node, not the validator's own stake. The percentages are usage over total; the line under each gives the absolute figures.</dd></div>
-        <div><dt>load average</dt><dd>the 1-minute run queue of the host, shown with the core count it is measured against. A load above the core count means work is queuing.</dd></div>
-        <div><dt>host uptime / octra-node</dt><dd>the machine's uptime, with the node service's own uptime beside it. A machine uptime longer than the service's means the node was restarted without a reboot.</dd></div>
-        <div><dt>cpu usage</dt><dd>processor utilisation of the host, sampled once a second over the rolling 60-second window. The node itself is a small process, so a spike here is usually something else on the machine.</dd></div>
-        <div><dt>local node / public RPC</dt><dd>where the numbers on this page were read from: this node's own RPC (first choice, fastest), or the public RPC fallback when the local one did not answer. The badge in the header names whichever was used.</dd></div>
+        <div><dt>epoch</dt><dd>one consensus round, ended by its leader finalizing (sealing) it. Epochs run ~4.4 s on mainnet.</dd></div>
+        <div><dt>recent cadence</dt><dd>median gap between the last few hundred epochs; drift above ~4.4 s means the chain is slowing.</dd></div>
+        <div><dt>validator status</dt><dd>whether this address is in the active set, scheduled for the next set change, or observing only.</dd></div>
+        <div><dt>proposing / prevoting / precommitting</dt><dd>the step the current epoch is in. The tally line counts the votes seen so far for that step.</dd></div>
+        <div><dt>round</dt><dd>retry counter inside one epoch. Normally 0; it only appears when a round failed and the epoch re-ran.</dd></div>
+        <div><dt>reachable validators</dt><dd>how many of the active set this node heard from in the last two minutes. Below quorum it cannot finalize.</dd></div>
+        <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent.</dd></div>
+        <div><dt>voting enabled</dt><dd>whether this node is actually casting consensus votes, not just sitting in the set on paper.</dd></div>
+        <div><dt>lifetime rewards</dt><dd>everything this address was ever paid: the daily validator share plus the proposer fee per sealed epoch.</dd></div>
+        <div><dt>bonded stake</dt><dd>the 300,000 OCT bond that puts this address in the set, and its share of the total voting weight.</dd></div>
+        <div><dt>epochs proposed</dt><dd>epochs this node sealed. The line under reads the last 2,000 epochs against what its stake predicts.</dd></div>
+        <div><dt>epochs sealed</dt><dd>last 32 epochs: filled = sealed, empty = not selected, red = past its expected gap, a real stall.</dd></div>
+        <div><dt>memory / disk</dt><dd>usage of the host running the node, not the stake. Percentages are of total; the line gives the absolute.</dd></div>
+        <div><dt>load average</dt><dd>the host's 1-minute run queue with the core count it is measured against. Above the cores, work queues.</dd></div>
+        <div><dt>host uptime / octra-node</dt><dd>machine uptime, with the node service's own uptime beside it, so a restart without a reboot shows.</dd></div>
+        <div><dt>cpu usage</dt><dd>host processor utilisation, sampled once a second across a rolling 60-second window.</dd></div>
+        <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback when it did not answer.</dd></div>
       </dl>
     </section>
 
