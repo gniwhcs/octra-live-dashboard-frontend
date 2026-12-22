@@ -150,6 +150,8 @@ tr.own td{background:#fff7e6}
 tr.own td.addr{color:#b35c00;font-weight:500}
 .chip{display:inline-block;margin-left:7px;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;letter-spacing:.02em;vertical-align:1px}
 .chip.own{background:#b35c00;color:#fff}
+.star{color:#b35c00;font-size:11px}
+tr.own .star{display:inline}
 /* opening validator set: the addresses the official node config ships */
 .chip.boot{border-color:#007834;color:#007834;font-weight:500}
 .chip.new{border-color:#1737f7;color:#1737f7}
@@ -488,8 +490,8 @@ function render(D) {
 let LAST = null;
 // Opening validator set: the addresses the official node repo ships in
 // config/network.env. Marked as its own category, not as team ownership.
-const bootChip = r => r.category === 'bootstrap'
-  ? '<span class="chip boot" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
+const bootChip = (r, cls = '') => r.category === 'bootstrap'
+  ? '<span class="chip boot' + cls + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
   : '';
 const SORT = { key: 'rank', dir: 1 };
 const CMP_SORT = { dir: -1 };
@@ -543,10 +545,13 @@ function renderOwners() {
   });
   $('tbody').innerHTML = rows.map(o => {
     const mine = D.own_address && o.address === D.own_address;
+    const nameChip = o.label
+      ? '<span class="chip' + (mine ? ' own' : '') + '">' + esc(o.label) + '</span>' : '';
+    const star = mine && !o.label ? ' <span class="star">★</span>' : '';
     return '<tr' + (mine ? ' class="own"' : '') + '>' +
       '<td class="n" data-label="#">' + o._rank + '</td>' +
       '<td class="addr" data-label="validator" title="' + esc(o.address) + '">' + esc(o.address.slice(0, 8) + '…' + o.address.slice(-4))
-        + bootChip(o) + '</td>' +
+        + nameChip + bootChip(o, mine ? ' own' : '') + star + '</td>' +
       '<td class="n" data-label="weight (oct)">' + fmt(o.weight, 0) + '</td>' +
       '<td class="n" data-label="share">' + fmt(o.share_pct, 2) + '%</td>' +
       '<td class="n" data-label="cumulative">' + fmt(o.cumulative_pct, 2) + '%</td>' +

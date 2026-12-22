@@ -1667,6 +1667,7 @@ def build_decentralization():
         return n
 
     opening = opening_set()
+    own_address = load_address()
     owners = []
     for i, r in enumerate(rows, 1):
         assigned = bonded.get(r["address"])
@@ -1683,6 +1684,7 @@ def build_decentralization():
             "bonded_epoch": assigned,
             "seals": seals.get(r["address"], 0),
             "seal_share_pct": round(seals.get(r["address"], 0) / sealed_total * 100, 2),
+            "label": LABELS.get(r["address"]) or (NODE_LABEL if r["address"] == own_address else ""),
         })
 
     # same pubkey-verified test the owners loop used, so count and stake agree
@@ -1710,6 +1712,8 @@ def build_decentralization():
         "generated_at": time.time(),
         "source": "local" if source_url == RPC_URL else "public",
         "head_epoch": head,
+        "own_address": own_address,
+        "own_label": NODE_LABEL,
         "validator_count": n,
         "quorum": proof.get("quorum"),
         "f": proof.get("f"),

@@ -379,6 +379,8 @@ Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-sto
 {
   "generated_at": 1797963100.12, "source": "local",
   "head_epoch": 2845109,
+  "own_address": "oct…",                 // this node, highlighted + labelled in the table
+  "own_label": "SCHNODE",                // OCTRA_DASH_NODE_LABEL, "" if unset
   "validator_count": 40, "quorum": 27, "f": 13, "weighted": true,
   "total_weight_oct": 5505118.9,
 
@@ -397,7 +399,8 @@ Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-sto
                   "ten": 82.11, "fifteen": 91.76, "twenty": 95.36 },
 
   "owners": [                            // stake ranking, one row per validator
-    { "rank": 1, "address": "oct…", "category": "bootstrap",   // "" unless in the opening set
+    { "rank": 1, "address": "oct…", "label": "",              // operator label, "SCHNODE" for this node
+      "category": "bootstrap",         // "" unless in the opening set
       "weight": 550000.0, "share_pct": 9.99,
       "cumulative_pct": 9.99, "bonded_epoch": 2632988,   // from the registry feed; not a table column
       "seals": 187, "seal_share_pct": 9.55 }
