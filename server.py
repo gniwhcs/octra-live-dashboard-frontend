@@ -33,6 +33,14 @@ RELEASE_DIR = Path(os.environ.get("OCTRA_DASH_RELEASE", "/var/lib/octra/release"
 REPO_DIR = Path(os.environ.get("OCTRA_DASH_REPO", "/opt/octra/mainnet"))
 ADDR_FILE = Path(os.environ.get("OCTRA_DASH_WALLET", "/var/lib/octra/release/wallet.json"))
 NODE_LABEL = os.environ.get("OCTRA_DASH_NODE_LABEL", "")   # e.g. SCHNODE: label for this node's own row
+# optional address -> operator name pairs, e.g. OCTRA_DASH_OPERATORS="oct1...:Labs,oct2...:Labs".
+# Validators mapped to the same name are treated as one entity in the operator view.
+OPERATORS = {}
+for _pair in os.environ.get("OCTRA_DASH_OPERATORS", "").split(","):
+    if ":" in _pair:
+        _addr, _name = _pair.split(":", 1)
+        if _addr.strip() and _name.strip():
+            OPERATORS[_addr.strip()] = "".join(ch for ch in _name if ch.isprintable())[:32].strip()
 # extra address -> label pairs, e.g. OCTRA_DASH_LABELS="oct1...:SECOND,oct2...:THIRD"
 LABELS = {}
 for _pair in os.environ.get("OCTRA_DASH_LABELS", "").split(","):
@@ -1564,6 +1572,67 @@ def other_chains():
     return rows
 
 
+DEC_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_DEC_HISTORY",
+    str(STATE_FILE.with_name("decentralization-history.json"))))
+_DEC_HISTORY_LOCK = threading.Lock()
+HISTORY_BUCKET_SECONDS = 1800        # one point per 30 minutes
+HISTORY_KEEP_SECONDS = 7 * 86400     # one week of history
+
+
+def _load_dec_history():
+    try:
+        blob = json.loads(DEC_HISTORY_FILE.read_text())
+        if isinstance(blob, list):
+            return [row for row in blob if isinstance(row, dict) and isinstance(row.get("t"), (int, float))]
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def _save_dec_history(rows):
+    try:
+        DEC_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = DEC_HISTORY_FILE.with_suffix(DEC_HISTORY_FILE.suffix + ".tmp")
+        tmp.write_text(json.dumps(rows, separators=(",", ":")))
+        tmp.replace(DEC_HISTORY_FILE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def record_dec_history(point):
+    """Keep a half-hourly series of the concentration numbers so the page can
+    show whether decentralisation is improving (and compare with yesterday)."""
+    now = int(point["t"])
+    with _DEC_HISTORY_LOCK:
+        rows = _load_dec_history()
+        if rows and now - int(rows[-1]["t"]) < HISTORY_BUCKET_SECONDS:
+            rows[-1] = point
+        else:
+            rows.append(point)
+        cutoff = now - HISTORY_KEEP_SECONDS
+        rows = [r for r in rows if int(r["t"]) >= cutoff]
+        _save_dec_history(rows)
+        return rows
+
+
+def dec_history():
+    with _DEC_HISTORY_LOCK:
+        return _load_dec_history()
+
+
+def history_delta(rows, current, key, seconds):
+    """Change in `key` over the last `seconds`, measured against the stored
+    sample closest to that horizon (None if there is no usable earlier point)."""
+    if not rows:
+        return None
+    target = current["t"] - seconds
+    older = [r for r in rows if int(r["t"]) <= target]
+    pick = older[-1] if older else (rows[0] if len(rows) > 1 else None)
+    if pick is None or key not in pick or pick.get(key) is None:
+        return None
+    return round(current[key] - pick[key], 2)
+
+
 def build_decentralization():
     """Concentration / decentralization metrics for the active validator set."""
     status, _ = try_rpc("node_status", timeout=1.5)
@@ -1690,6 +1759,42 @@ def build_decentralization():
     # same pubkey-verified test the owners loop used, so count and stake agree
     marked_opening = {o["address"] for o in owners if o["category"] == OPENING_LABEL}
 
+    # operator grouping (optional): validators mapped to the same operator name
+    # in OCTRA_DASH_OPERATORS are counted as one entity; unmapped validators are
+    # their own entity. Without mappings this is identical to the address view.
+    entity_weights = {}
+    for r in rows:
+        name = OPERATORS.get(r["address"]) or r["address"]
+        entity_weights[name] = entity_weights.get(name, 0) + r["weight"]
+    entity_rows = sorted(entity_weights.items(), key=lambda kv: -kv[1])
+    entity_total = sum(w for _, w in entity_rows) or 1
+    entity_shares = [w / entity_total for _, w in entity_rows]
+    entity_n = len(entity_rows)
+
+    def entity_nakamoto(fraction):
+        acc = 0.0
+        for i, sh in enumerate(entity_shares, 1):
+            acc += sh
+            if acc > fraction:
+                return i
+        return entity_n
+
+    entity_hhi = sum(sh * sh for sh in entity_shares) * 10000
+    operators = {
+        "mapped": len(OPERATORS),
+        "entities": entity_n,
+        "merged": sum(1 for name in entity_weights if name in OPERATORS.values()),
+        "nakamoto": {"third": entity_nakamoto(1 / 3), "half": entity_nakamoto(1 / 2), "twothird": entity_nakamoto(2 / 3)},
+        "hhi": round(entity_hhi),
+        "gini": round(_gini(entity_shares), 4),
+        "effective": round(1 / sum(sh * sh for sh in entity_shares), 1),
+        "top": [{"name": (name if name in OPERATORS.values() else name[:10] + "…"),
+                 "weight": round(w / 1e6, 2),
+                 "share_pct": round(w / entity_total * 100, 2),
+                 "validators": sum(1 for r in rows if (OPERATORS.get(r["address"]) or r["address"]) == name)}
+                for name, w in entity_rows[:10]],
+    }
+
     top = lambda count: round(sum(shares[:count]) * 100, 2)
     others = other_chains()
     btc = bitcoin_row()
@@ -1707,7 +1812,7 @@ def build_decentralization():
             "octra_rank": next(i for i, r in enumerate(combined, 1) if r.get("octra")),
             "total": len(combined),
             "beats": better,
-            "median_other": sorted(r["nakamoto"] for r in others)[len(others) // 2] if others else None,
+            "median_other": _median([r["nakamoto"] for r in others]) if others else None,
         },
         "generated_at": time.time(),
         "source": "local" if source_url == RPC_URL else "public",
@@ -1732,12 +1837,17 @@ def build_decentralization():
         "nakamoto_seals": {"third": seal_nakamoto(1 / 3), "half": seal_nakamoto(1 / 2), "twothird": seal_nakamoto(2 / 3)},
         "hhi": round(sum(sh * sh for sh in shares) * 10000),
         "hhi_min": round(10000 / n, 1),
+        # normalised concentration: 0 = all weights equal, 1 = one holder owns all.
+        # HHI's absolute bands ("< 1500 competitive") come from market-share usage
+        # and mislead for a 40-validator set whose floor is already 10,000/n.
+        "hhi_norm": round((sum(sh * sh for sh in shares) * 10000 - 10000 / n) / (10000 - 10000 / n), 3) if n > 1 else 0.0,
         "gini": round(_gini(shares), 4),
         "top_shares": {
             "one": top(1), "three": top(3), "five": top(5), "seven": top(7),
             "ten": top(10), "fifteen": top(15), "twenty": top(20),
         },
         "effective_validators": round(1 / sum(sh * sh for sh in shares), 1),
+        "operators": operators,
         "cumulative": cumulative,
         "lorenz": lorenz,
         "buckets": buckets,
@@ -1749,10 +1859,34 @@ def build_decentralization():
     }
 
 
+def _with_history(payload):
+    """Attach the half-hourly concentration series and day/week deltas."""
+    if payload is None:
+        return None
+    point = {
+        "t": int(time.time()),
+        "hhi": payload["hhi"],
+        "hhi_norm": payload.get("hhi_norm"),
+        "nakamoto": payload["nakamoto"]["third"],
+        "top1": payload["top_shares"]["one"],
+        "top5": payload["top_shares"]["five"],
+        "top10": payload["top_shares"]["ten"],
+        "effective": payload["effective_validators"],
+        "gini": payload["gini"],
+    }
+    rows = record_dec_history(point)
+    payload["history"] = [{k: r.get(k) for k in ("t", "hhi", "hhi_norm", "nakamoto", "top1", "top5", "top10", "effective", "gini")} for r in rows]
+    payload["deltas"] = {
+        "day": {k: history_delta(rows, point, k, 86400) for k in ("hhi", "nakamoto", "top1", "top5", "effective")},
+        "week": {k: history_delta(rows, point, k, 7 * 86400) for k in ("hhi", "nakamoto", "top1", "top5", "effective")},
+    }
+    return payload
+
+
 def decentralization_sampler():
     while True:
         try:
-            value = build_decentralization()
+            value = _with_history(build_decentralization())
             if value is not None:
                 with _DEC["lock"]:
                     _DEC["value"] = value
