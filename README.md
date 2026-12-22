@@ -256,8 +256,10 @@ lives elsewhere.
   },
 
   "performance": {
-    "epochs_proposed": 1989,           // epochs sealed by this identity (finalized_by == identity)
-    "epochs_since_bonded": 73351,      // eligible epochs: bonded_epoch .. head
+    "epochs_proposed": 1989,           // lifetime: epochs sealed by this identity (finalized_by == identity)
+    "epochs_since_bonded": 73351,      // lifetime denominator: bonded_epoch .. head
+    "recent_sealed": 110,              // same count over the last 2,000 epochs
+    "recent_total": 2000,              // epochs available in that window (the /performance window)
     "node_uptime_seconds": 330302
   },
 
@@ -283,8 +285,9 @@ lives elsewhere.
     "memory_total_bytes": 8900000000, "memory_used_bytes": 1500000000, "memory_used_pct": 17.0,
     "disk_total_bytes": 1000000000000, "disk_used_bytes": 106000000000, "disk_used_pct": 10.6,
     "cpu_used_pct": 7.58,
-    "cpu_history": [ 4.1, 7.6 ],        // up to 31 samples, oldest first
+    "cpu_history": [ 4.1, 7.6 ],        // up to 61 samples at 1 s = the 60 s the axis labels
     "load_1m": 0.52,
+    "cpu_count": 4,                     // so the load average can be read against the core count
     "uptime_seconds": 86000
   },
 
