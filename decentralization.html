@@ -124,6 +124,7 @@ svg{display:block;width:100%;height:auto}
 .up{color:#b35c00} .down{color:#007834} .flat{color:var(--muted)}
 .badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px}
 .badge.ok{border-color:var(--muted);color:var(--muted)}
+.badge[hidden]{display:none}
 .topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
 .topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
 .topk button.on{background:var(--blue);color:#fff}
@@ -660,6 +661,10 @@ function renderTrend(D) {
   $('tr-eff').textContent = fmt(D.effective_validators, 1);
   $('tr-effd').textContent = delta('effective');
 
+  if (rows.length < 2) {
+    $('trend').innerHTML = '<text x="14" y="100" class="lbl">first snapshot recorded — the trend line appears once there are two samples (every 30 min)</text>';
+    return;
+  }
   // sparkline: top-5 share (principal series) and nakamoto ⅓ (second line, right scale)
   const W = 1000, H = 200, L = 46, R = 46, T = 12, B = 28;
   const cw = W - L - R, ch = H - T - B;
