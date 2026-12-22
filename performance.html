@@ -34,13 +34,24 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .epoch-row{display:flex;align-items:baseline;gap:18px}
 .epoch-label{font:16px DM Mono,monospace;color:var(--blue)}
 .epoch-row strong{font:500 clamp(42px,5vw,76px) DM Mono,monospace;color:var(--ink);letter-spacing:-.07em}
-/* the two rows (block cadence, scoring window) line up in columns: a fixed
-   label column keeps the values and the notes vertically aligned */
-.cadence-row{display:grid;grid-template-columns:96px 74px 1fr;align-items:baseline;gap:0 10px;color:var(--muted);margin-top:13px;font-family:DM Mono,monospace}
-.cadence-row span{font-size:10px;text-transform:lowercase;white-space:nowrap}
-.cadence-row strong{font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap}
-@media(max-width:420px){.cadence-row{grid-template-columns:1fr auto}.cadence-row small{grid-column:1/-1;margin-left:0}}
-.cadence-row small{font-size:10px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* "block cadence" and "scoring window" are two readings of the same thing -
+   the time base every number on this page is measured against - so they sit on
+   one line as two items of a single strip, separated by a dotted rule, rather
+   than two identical stacked rows. The rule replaces the old fixed label
+   column: the items no longer need to be a table to read as aligned. */
+.hero-meta{display:flex;flex-wrap:wrap;align-items:baseline;row-gap:8px;margin-top:13px;font-family:DM Mono,monospace;color:var(--muted)}
+.meta-item{display:flex;align-items:baseline;gap:9px;padding:0 18px;border-left:1px dotted #c4c4e8}
+.meta-item:first-child{padding-left:0;border-left:0}
+.meta-item span{font-size:10px;text-transform:lowercase;white-space:nowrap}
+.meta-item strong{font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap}
+.meta-item small{font-size:10px;opacity:.8;white-space:nowrap}
+@media(max-width:680px){
+  .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
+  .meta-item{padding:0;border-left:0}
+  /* with the dotted rule gone on phones, the labels become the column that
+     aligns the two values */
+  .meta-item span{min-width:88px}
+}
 .sync-card{min-height:clamp(268px,34vh,340px);background:var(--blue);color:#fff;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;padding:38px}
 .sync-ring{--pct:50;display:grid;place-content:center;width:130px;height:130px;border-radius:50%;background:conic-gradient(#fff calc(var(--pct)*1%),#3a3aed 0);position:relative;transition:--pct .9s cubic-bezier(.22,.7,.24,1)}
 .sync-ring:after{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--blue)}
@@ -244,8 +255,10 @@ footer b{color:var(--ink);font-weight:500}
       <div class="eyebrow">mainnet · active validator set</div>
       <h2>performance</h2>
       <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
-      <div class="cadence-row"><span>block cadence</span><strong id="cadence">—</strong><small>median · p95 <span id="cadence95">—</span></small></div>
-      <div class="cadence-row"><span>scoring window</span><strong id="winlen">—</strong><small>last <span id="winepochs">2,000</span> epochs</small></div>
+      <div class="hero-meta">
+        <div class="meta-item"><span>block cadence</span><strong id="cadence">—</strong><small>median · p95 <span id="cadence95">—</span></small></div>
+        <div class="meta-item"><span>scoring window</span><strong id="winlen">—</strong><small>last <span id="winepochs">2,000</span> epochs</small></div>
+      </div>
     </div>
     <div class="sync-card">
       <div class="sync-ring" id="ring"><div><strong id="ring-val">—</strong><small>median score</small></div></div>
