@@ -110,11 +110,6 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .legend i.good{background:var(--good)} .legend i.bad{background:var(--bad)} .legend i.dash{background:transparent;border-top:1px dashed var(--blue);height:0}
 svg{display:block;width:100%;height:auto}
 .lbl{font:10px "DM Mono",monospace;fill:var(--muted)}
-th.sortable{cursor:pointer;user-select:none}
-th.sortable:hover{text-decoration:underline}
-th.sortable.on{color:var(--ink)}
-th .arrow{display:inline-block;margin-left:4px;opacity:.35;font-size:9px}
-th.sortable.on .arrow{opacity:1}
 .cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
 .cmpsort button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:3px 8px;cursor:pointer}
 .cmpsort button.on{background:var(--blue);color:#fff}
@@ -137,11 +132,6 @@ table{border-collapse:collapse;width:100%;table-layout:auto}
 th,td{text-align:left;border-bottom:1px dotted var(--blue);padding:10px 12px;white-space:nowrap}
 tr:last-child td{border-bottom:0}
 th{font:10px DM Mono;color:var(--blue);text-transform:lowercase;background:var(--surface);white-space:nowrap}
-th.sortable{cursor:pointer;user-select:none}
-th.sortable:hover{text-decoration:underline}
-th.sortable.on{color:var(--ink)}
-th .arrow{display:inline-block;margin-left:4px;opacity:.35;font-size:9px}
-th.sortable.on .arrow{opacity:1}
 td.addr{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 td{font:11px DM Mono;color:var(--ink)}
 td.n,th.n{text-align:right}
@@ -293,13 +283,13 @@ footer b{color:var(--ink);font-weight:500}
     <div class="table-wrap">
       <table>
         <thead><tr>
-          <th class="n sortable on" data-sort="rank">#<span class="arrow">▴</span></th>
-          <th class="sortable" data-sort="address">validator<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="weight">weight (oct)<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="share_pct">share<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="cumulative_pct">cumulative<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="seals">seals (2k)<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="seal_share_pct">seal share<span class="arrow">▾</span></th>
+          <th class="n">#</th>
+          <th>validator</th>
+          <th class="n">weight (oct)</th>
+          <th class="n">share</th>
+          <th class="n">cumulative</th>
+          <th class="n">seals (2k)</th>
+          <th class="n">seal share</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -493,7 +483,6 @@ let LAST = null;
 const bootChip = (r, cls = '') => r.category === 'bootstrap'
   ? '<span class="chip boot' + cls + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
   : '';
-const SORT = { key: 'rank', dir: 1 };
 const CMP_SORT = { dir: -1 };
 
 function renderComparison() {
@@ -533,16 +522,8 @@ document.querySelectorAll('.cmpsort button').forEach(btn => {
 function renderOwners() {
   const D = LAST;
   if (!D) return;
+  // fixed order: by voting weight, as the backend returns them
   const rows = D.owners.map(o => ({ ...o, _rank: o.rank }));
-  const key = SORT.key, dir = SORT.dir;
-  rows.sort((a, b) => {
-    const va = key === 'address' ? a.address : (a[key] ?? 0);
-    const vb = key === 'address' ? b.address : (b[key] ?? 0);
-    if (typeof va === 'string' || typeof vb === 'string') {
-      return String(va).localeCompare(String(vb)) * dir || a._rank - b._rank;
-    }
-    return (va - vb) * dir || a._rank - b._rank;
-  });
   $('tbody').innerHTML = rows.map(o => {
     const mine = D.own_address && o.address === D.own_address;
     const nameChip = o.label
@@ -559,22 +540,7 @@ function renderOwners() {
       '<td class="n" data-label="seal share">' + fmt(o.seal_share_pct, 2) + '%</td>' +
       '</tr>';
   }).join('');
-  document.querySelectorAll('thead th.sortable').forEach(th => {
-    const on = th.dataset.sort === SORT.key;
-    th.classList.toggle('on', on);
-    const arrow = th.querySelector('.arrow');
-    if (arrow) arrow.textContent = on ? (SORT.dir === 1 ? '▴' : '▾') : '▾';
-  });
 }
-
-document.querySelectorAll('thead th.sortable').forEach(th => {
-  th.addEventListener('click', () => {
-    const key = th.dataset.sort;
-    if (SORT.key === key) SORT.dir = -SORT.dir;
-    else { SORT.key = key; SORT.dir = (key === 'address' || key === 'rank') ? 1 : -1; }
-    renderOwners();
-  });
-});
 
 let inflight = null;
 async function refresh() {
