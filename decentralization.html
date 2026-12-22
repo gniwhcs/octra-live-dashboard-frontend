@@ -332,6 +332,18 @@ const fmt = (n, d = 2) => Number.isFinite(Number(n)) ? Number(n).toLocaleString(
 
 // every value interpolated into innerHTML is escaped: validator labels and
 // addresses come from the node, chain names and pool notes from third-party feeds
+// Large OCT amounts read as 5.40M rather than 5,405,000.0: the API already
+// reports OCT, so only the display magnitude changes here. Exact figures stay
+// in the hint line / tooltip. The unit is nbsp-joined so it never wraps alone.
+function octShort(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return '\u2014';
+  const unit = '\u00a0OCT';
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B' + unit;
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M' + unit;
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K' + unit;
+  return fmt(n, 0) + unit;
+}
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function tick() { $('clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; }
@@ -365,7 +377,7 @@ setInterval(refreshPrice, 30000);
 function render(D) {
   const n = D.validator_count;
   $('epoch').textContent = Number(D.head_epoch).toLocaleString();
-  $('totalweight').textContent = fmt(D.total_weight_oct / 1000, 1) + 'M OCT';
+  $('totalweight').textContent = octShort(D.total_weight_oct);
   $('vcount').textContent = n;
   $('vquorum').textContent = D.quorum ?? '—';
   $('setn').textContent = n;
@@ -394,7 +406,7 @@ function render(D) {
     ['effective validators', fmt(D.effective_validators, 1), '1 ÷ Σ share² · max ' + n],
     ['hhi minimum', fmt(D.hhi_min, 1), 'if all weights equal'],
     ['seal nakamoto ⅓', D.nakamoto_seals.third, 'by epochs finalized (2k)'],
-    ['total weight', fmt(D.total_weight_oct / 1000, 1) + 'M OCT', fmt(D.total_weight_oct, 0) + ' OCT'],
+    ['total weight', octShort(D.total_weight_oct), fmt(D.total_weight_oct, 0) + ' OCT'],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
