@@ -2,12 +2,17 @@
 :root{--gutter:clamp(14px,5.8vw,60px)}
 .shell{width:min(1440px,calc(100% - var(--gutter)*2))}
 .topbar{height:70px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"brand nav actions";align-items:center;gap:0 18px}
-.brand{grid-area:brand;display:flex;align-items:center;gap:17px}
+.brand{grid-area:brand;display:flex;align-items:center;gap:17px;color:inherit;text-decoration:none}
+a.brand{border:0}
+a.brand:hover h1{opacity:.75}
 .brand-logo{width:50px;height:50px;display:block;flex:none}
 .brand h1{font-size:24px;line-height:.9;margin:0;color:var(--blue);letter-spacing:-.035em;font-weight:800}
 .brand p{font:11px DM Mono,monospace;color:var(--blue);margin:7px 0 0;text-transform:lowercase}
 .top-nav{grid-area:nav;justify-self:end;display:flex;align-items:center;gap:18px;min-width:0}
 .top-nav a{font:11px DM Mono,monospace;color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor;white-space:nowrap}
+/* the current page is marked rather than omitted, so the bar is the same on
+   every page and you can see where you are */
+.top-nav a.here{opacity:.5;border-bottom-style:solid}
 .top-actions{grid-area:actions;justify-self:end;display:flex;align-items:center;gap:18px}
 .price-ticker{display:flex;align-items:baseline;gap:8px;border:1px solid var(--blue);padding:8px 11px;color:var(--blue);font-family:DM Mono,monospace;white-space:nowrap}
 .price-ticker span,.price-ticker small{font-size:10px}
@@ -35,6 +40,10 @@
 @media(max-width:900px){
   .topbar{height:auto;grid-template-columns:1fr auto;grid-template-areas:"brand actions" "nav nav";gap:0 10px}
   .top-nav{justify-self:start;padding:10px 0 0}
+}
+@media(max-width:480px){
+  .top-nav{gap:11px}
+  .top-nav a{font-size:10px}
 }
 
 /* phones */

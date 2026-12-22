@@ -324,7 +324,11 @@ footer .release b{color:var(--ink);font-weight:500}
 .host-panel{grid-template-rows:auto minmax(0,1fr);align-content:start}
 
 /* only the wide three-column panel has room to grow; the tablet layout has
-   two rows and a cap there would cut it off */
+   two rows and a cap there would cut it off.
+   Raising the cap on tall screens was tried and rejected: the gauges are sized
+   off their container (container-type:size), so a taller panel inflates the
+   rings to 140px, which looks absurd next to a 2.7 KB plot. The panel keeps its
+   natural height at every viewport and the leftover collects above the footer. */
 @media(min-width:1000px) and (min-height:700px){
   .dashboard-grid{max-height:clamp(290px,30vh,360px)}
 }
