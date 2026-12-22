@@ -175,6 +175,11 @@ footer{display:flex;justify-content:space-between;gap:16px;padding:22px 0;font:1
 footer b{color:var(--ink);font-weight:500}
 @media(max-width:1050px){.shell{width:calc(100% - 48px)}.hero{grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:32px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(4n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+4){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .strip dl{grid-template-columns:repeat(3,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}.statbox .strip dl>div:nth-child(n+4){border-top:1px dotted currentColor}}
 @media(max-width:680px){
+  /* the expanded detail row is a single <td> block: lay the grid out in two
+     columns instead of stretching its label column */
+  tr.detailrow td{display:block;padding:10px 16px}
+  tr.detailrow td::before{content:attr(data-label);display:block;margin-bottom:4px}
+  tr.detailrow dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
   .table-wrap{overflow-x:visible}
   table,thead,tbody,tr,td{display:block;width:auto}
   thead{display:none}
@@ -228,7 +233,7 @@ footer b{color:var(--ink);font-weight:500}
       <div class="sync-copy">
         <p>validator performance</p>
         <strong>score 0–100</strong>
-        <small>45% availability · 20% recency · 20% consistency · 15% throughput · shrunk toward the field median (10-seal prior) · ties broken by confidence</small>
+        <small>45% availability · 20% recency · 20% consistency · 15% throughput · optimistic excess shrunk toward the field median (25-seal prior) · ties broken by confidence</small>
         <div class="sync-quorum">
           <div><span>validators / quorum</span><small>weighted set</small></div>
           <strong><span id="vcount">—</span> / <span id="vquorum">—</span></strong>
@@ -244,15 +249,15 @@ footer b{color:var(--ink);font-weight:500}
         <div><dt>degraded 60–79</dt><dd id="degraded">—</dd><small>needs attention</small></div>
         <div><dt>at risk &lt; 60</dt><dd id="atrisk">—</dd><small>missing expected epochs</small></div>
         <div><dt>stale</dt><dd id="stale">—</dd><small>no seal in &gt; 2× expected gap</small></div>
-        <div><dt>new validators</dt><dd id="newcount">—</dd><small>bonded inside window · &lt; epochs sealed by the set</small></div>
-        <div><dt>low confidence</dt><dd id="lowconf">—</dd><small>score rests on a thin sample (&lt; 75 %)</small></div>
+        <div><dt>new validators</dt><dd id="newcount">—</dd><small>bonded inside the 2,000-epoch window</small></div>
+        <div><dt>low confidence</dt><dd id="lowconf">—</dd><small>confidence under 75 %</small></div>
       </dl>
     </div>
     <div class="grid" id="kpis"></div>
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>performance ranking</span><small>all validators in the active set, ranked by composite score · the score is shrunk toward the field median (10-seal prior), so a validator with a handful of seals cannot top the table on luck · consistency is normalised to its random baseline (1−e⁻² ≈ 86.5 %), so a healthy validator reads 1.0 at any sample size · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the window · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config · <b style="color:#c56700">low confidence</b> = score rests on &lt; 10-ish seals</small></div></div>
+    <div class="panel-title"><div><span>performance ranking</span><small>all validators in the active set, ranked by composite score · the optimistic excess of the score is shrunk toward the field median (25-seal prior), so a validator with a handful of seals cannot top the table on luck with a 100 · consistency is normalised to its random baseline (1−e⁻² ≈ 86.5 %), so a healthy validator reads 1.0 at any sample size · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the 2,000-epoch window · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config · <b style="color:#c56700">low confidence</b> = confidence under 75 % (score rests on a thin sample)</small></div></div>
     <div class="panel-body">
       <div class="legend"><span><i class="good"></i>score ≥ 80</span><span><i style="background:#c56700"></i>60–79</span><span><i class="bad"></i>&lt; 60</span><span><i class="dash"></i>80 threshold</span><span style="color:#c56700">low confidence = thin sample</span><span id="bootlegend" class="bootlegend" hidden></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking"></div>
@@ -273,8 +278,8 @@ footer b{color:var(--ink);font-weight:500}
     <div class="panel-title"><div><span>ranking trend</span><small>half-hourly samples kept for a week · set median score and the seal share of the five heaviest validators · the ranking moves with the 2,000-epoch window (hours, not days), so treat short-horizon jumps as noise</small></div></div>
     <div class="panel-body">
       <div class="legend"><span><i></i>median score (left)</span><span><i style="background:#b35c00"></i>top-5 seal share, dashed (right)</span></div>
-      <svg id="trend" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg>
-      <div class="chartaxis"><span class="chartlegend" id="trendlegend">first snapshot recorded — the trend line appears once there are two samples (every 30 min)</span></div>
+      <svg id="trend" viewBox="0 0 1000 200"></svg>
+      <div class="panel-note" id="trendlegend" style="padding:6px 0 0"></div>
     </div>
   </section>
 
@@ -312,8 +317,8 @@ footer b{color:var(--ink);font-weight:500}
       <div><dt>recency (20 %)</dt><dd>exponential decay of the gap since the last seal, relative to the validator's own expected interval.</dd></div>
       <div><dt>consistency (20 %)</dt><dd>the share of inter-seal gaps that fall within 2× the expected gap, <b>normalised</b> by its random baseline (1 − e⁻² ≈ 86.5 %): a validator that seals as randomly as its weight implies puts ~86.5 % of its gaps inside 2×, and that reads 1.0 rather than 0.865. So the number compares against chance, not against perfection, and it does not get harder with more samples.</dd></div>
       <div><dt>throughput (15 %)</dt><dd>transactions per epoch sealed, shrunk toward the network median (10-seal prior) and divided by the 90th percentile of the set — only the top ~10 % reach 100 %.</dd></div>
-      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well-measured the score is, 0–100 %. Below 75 % the row is flagged <b style="color:#c56700">low confidence</b> — the score is mostly the field median plus a small sample.</dd></div>
-      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), then shrunk toward the field median with a 10-seal prior: <code>score = (sealed·raw + 10·median) ÷ (sealed + 10)</code>. A validator with 200 seals keeps its measurement (99 % of it); one with 4 seals only gets 29 % of the way from the median to its own reading, so a lucky short record cannot top the table. Equal scores are broken by confidence.</dd></div>
+      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well-measured the score is, 0–100 %. Below 75 % the row is flagged <b style="color:#c56700">low confidence</b> — under ~30 seals, so the row is a small sample and the shrinkage is doing most of the talking.</dd></div>
+      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput) = <code>raw</code>, then the <b>optimistic excess</b> over the field median is shrunk with a 25-seal prior: <code>score = raw − (1 − sealed ÷ (sealed + 25)) × max(0, raw − median)</code>. A 200-seal validator keeps ~89 % of its excess over the median (0.6 points on a 7-point lead); a 4-seal validator keeps only 14 % of it, so a lucky 100 lands at 95.6 instead of first place. Below the median nothing is moved — a validator with no seals still scores near zero rather than being floated up. Equal scores are broken by confidence.</dd></div>
       <div><dt>rewards (window, oct)</dt><dd>everything this validator was paid inside the window: the once-a-day validator-share distribution (the big component) plus the small proposer fee for each epoch it sealed. Distributions settle roughly daily, so in a window of a few hours the share component is 0 for everyone and only proposer fees show — that is a window artefact, not a validator earning nothing.</dd></div>
       <div><dt>quorum / f</dt><dd>quorum is the number of validators whose combined weight can finalize an epoch (⅔ of stake); f is the BFT fault bound, the number of validators that may be faulty or silent while the chain still finalizes (quorum + f = the active set, roughly ⅓ tolerate).</dd></div>
       <div><dt>window</dt><dd>the scoring window: the last 2,000 epochs, ~2.5–3 h at the current 4.4 s cadence. Every number on this page is computed inside it, so efficiency, top-5 share and the ranking are short-horizon readings and move as the window rolls.</dd></div>
@@ -322,7 +327,7 @@ footer b{color:var(--ink);font-weight:500}
   </section>
 
   <footer>
-    <span>source: octra mainnet node + octrascan registry (bonded epochs) · seal = epoch finalizer · score shrunk toward the field median (10-seal prior) · consistency normalised to its random baseline (1−e⁻²) · ties broken by confidence (sealed ÷ sealed+10) · ★ SCHNODE = this node</span>
+    <span>source: octra mainnet node + octrascan registry (bonded epochs) · seal = epoch finalizer · optimistic score excess shrunk toward the field median (25-seal prior) · consistency normalised to its random baseline (1−e⁻²) · ties broken by confidence (sealed ÷ sealed+10) · ★ SCHNODE = this node</span>
     <span>epoch <b id="foot-epoch">—</b> · window <b id="foot-window">—</b> (<b id="foot-hours">—</b>) · refresh <b>2 s</b></span>
     <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
   </footer>
@@ -388,14 +393,10 @@ function renderTrend(D) {
   const rows = (D.history || []).filter(r => Number.isFinite(r.med) || Number.isFinite(r.top5));
   if (!panel) return;
   if (rows.length < 2) {
-    panel.hidden = false;
-    const d = D.deltas || {};
-    const day = d.day || {};
-    cap.textContent = 'first snapshot recorded — the trend line appears once there are two samples (every 30 min)'
-      + (day.med != null ? ' · median score ' + fmt(day.med, 1) + ' vs yesterday' : '');
-    svgEl.innerHTML = '<text x="14" y="100" class="lbl">waiting for the second sample…</text>';
+    panel.hidden = true;
     return;
   }
+  cap.textContent = '';
   panel.hidden = false;
   const W = 1000, H = 200, L = 44, R = 46, T = 14, B = 28;
   const cw = W - L - R, ch = H - T - B;
@@ -507,7 +508,7 @@ function render(D) {
   }
   const lowChip = r => r.low_confidence
     ? '<span class="chip lowconf" title="confidence ' + fmt(r.confidence * 100, 0) + '% · only ' + r.sealed
-      + ' seals: the score is mostly the field median (shrunk, raw ' + fmt(r.raw_score, 1) + ')">low confidence</span>'
+      + ' seals: the score has been shrunk toward the field median (raw ' + fmt(r.raw_score, 1) + ')">low</span>'
     : '';
   const nameCell = r => {
     const own = r.address === D.own_address;
@@ -630,8 +631,8 @@ function renderTable() {
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '')
       + ' data-addr="' + esc(r.address) + '" title="' + detail + '">' +
       '<td class="n" data-label="#">' + rankOf(r) + '</td>' +
-      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + boot + newTag + (r.low_confidence ? '<span class="chip lowconf">low confidence</span>' : '') + '</td>' +
-      '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ' shrunk toward the field median · confidence ' + fmt(r.confidence * 100, 0) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
+      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + boot + newTag + '</td>' +
+      '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 0) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
       '<td class="n" data-label="weight (oct)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + r.sealed + ' / ' + fmt(r.expected, 1) + '</td>' +
       '<td class="n" data-label="efficiency" title="' + fmt(r.sealed) + ' sealed vs ' + fmt(r.expected, 1) + ' expected (bar capped at 200 %)"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +

@@ -940,7 +940,7 @@ def build_snapshot():
 # --------------------------------------------------------------- performance
 PERF_WINDOW = int(os.environ.get("OCTRA_DASH_PERF_WINDOW", "2000"))
 TX_PRIOR = 10.0   # seals of prior weight when shrinking a validator's tx rate
-SCORE_PRIOR = 10.0  # seals of prior weight when shrinking a validator's score
+SCORE_PRIOR = 25.0  # seals of prior weight when shrinking a validator's score
 LOW_CONFIDENCE = 0.75  # confidence below this = the score rests on a thin sample
 _PERF = {"value": None, "at": 0.0, "lock": threading.Lock()}
 
@@ -1192,10 +1192,14 @@ def build_performance():
       throughput     transactions per sealed epoch vs the 90th percentile of
                      the set (only the top ~10 % reach 1.0)
 
-    The composite is then shrunk toward the field median with an empirical
-    Bayes step (score = min(raw, (sealed.raw + k.median) / (sealed + k)),
-    k = SCORE_PRIOR): a validator that reads 100 on 4 lucky seals is pulled
-    back toward the field, while a well-measured 100 is left alone.
+    The optimistic side of the composite is then shrunk toward the field
+    median with an empirical-Bayes step, k = SCORE_PRIOR seals of prior:
+
+        score = raw - (1 - sealed/(sealed + k)) * max(0, raw - median)
+
+    so a validator that reads 100 on 4 lucky seals loses most of its excess
+    over the field, a 200-seal validator keeps its reading, and a below-median
+    score (including a validator with no seals at all) is left as measured.
 
     Equal scores are broken by `confidence` (sealed / (sealed + 10)), so
     better-measured validators rank above lucky small samples; rows whose
@@ -1390,14 +1394,23 @@ def build_performance():
             "raw_score": round(raw_score, 1),
             "score": round(raw_score, 1),
         })
-    # Empirical-Bayes shrinkage of the composite toward the field median: a
-    # validator with 4 seals that happened to read 100 is evidence for "fine,
-    # maybe", not for "best in the set"; one with 250 seals is left alone.
+    # Empirical-Bayes shrinkage of the optimistic side of the composite toward
+    # the field median:
+    #
+    #   score = raw - (1 - sealed/(sealed + k)) * max(0, raw - median),  k = 25
+    #
+    # A validator with 4 seals that happens to read 100 is evidence for "fine,
+    # maybe", not for "best in the set": its excess over the field median is
+    # discounted by 4/29, so 100 becomes ~98 and a 250-seal 98 stays 98 - 0.1.
+    # The shrink is one-sided on purpose. Below the median the raw reading is
+    # kept as measured, so a validator with 0 seals in the window still scores
+    # ~5 rather than being floated up to the median by the prior.
     # Both numbers are kept so the UI can show the raw measurement too.
     field_median = _median([r["raw_score"] for r in out]) or 0.0
     for r in out:
         n = r["sealed"]
-        shrunk = ((n * r["raw_score"] + SCORE_PRIOR * field_median) / (n + SCORE_PRIOR)) if n else field_median
+        excess = max(0.0, r["raw_score"] - field_median)
+        shrunk = r["raw_score"] - (1.0 - n / (n + SCORE_PRIOR)) * excess if n else r["raw_score"]
         r["score"] = round(shrunk, 1)
         r["low_confidence"] = r["confidence"] < LOW_CONFIDENCE
     # equal scores are broken by evidence strength (more seals = better
