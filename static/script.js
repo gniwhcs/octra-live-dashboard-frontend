@@ -63,13 +63,16 @@ function fixedAuto(value) {
   return Math.abs(number - Math.round(number)) < 0.005 ? num(Math.round(number)) : fixed(number);
 }
 
-// Rewards accrue in tiny amounts: six decimals everywhere, so a live total
-// keeps moving instead of being rounded away to "0" or to a static "0.02".
+// Rewards accrue in tiny amounts, so the total needs enough decimals to keep
+// moving instead of being rounded away to a static "0.02". Four is the
+// compromise: the lifetime total changes in the 4th decimal every minute or
+// so, and "83.1786" reads as a number where "83.178550" read as a log line.
+// The exact six-decimal value is in the tooltip.
 function rewardAmount(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
   if (number === 0) return '0';
-  return number.toFixed(6);
+  return number.toFixed(4);
 }
 
 function usdPrice(value) {
@@ -418,13 +421,17 @@ function update(data) {
     .slice()
     .sort((left, right) => Number(right.weight) - Number(left.weight) || String(left.address).localeCompare(String(right.address)));
   const activeMember = activeSet.find(item => item.address === address);
-  const scheduledMember = ((validator.scheduled || {}).validators || []).find(item => item.address === address);
+  // the scheduled set now arrives as addresses + count, not a second copy of all
+  // 40 validator rows; membership is a cheap indexOf on that list
+  const scheduledSet = validator.scheduled || {};
+  const scheduledMember = (scheduledSet.addresses || []).includes(address) ? scheduledSet : null;
   const validatorState = activeMember ? 'active' : scheduledMember ? 'scheduled' : 'observer';
   const weightRank = activeMember ? activeSet.indexOf(activeMember) + 1 : 0;
-  const weight = (activeMember || scheduledMember || {}).weight;
+  const weight = (activeMember || {}).weight;
 
   $('role-label').textContent = `${validatorState === 'observer' ? 'observer' : `${validatorState} validator`} / mainnet`;
-  $('validator-status').textContent = activeMember ? 'active consensus validator' : scheduledMember ? `scheduled for epoch ${num((validator.scheduled || {}).activate_epoch)}` : 'observer node';
+  $('validator-status').textContent = activeMember ? 'active consensus validator'
+    : scheduledMember ? `scheduled for epoch ${num(scheduledSet.activate_epoch)}` : 'observer node';
   $('validator-strip').className = `validator-strip ${validatorState}`;
   countTo('validator-bond', enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN, v => `${fixedAuto(v)} OCT`);
   const setWeight = activeSet.reduce((total, item) => total + Number(item.weight || 0), 0);
@@ -446,7 +453,10 @@ function update(data) {
   countTo('total-rewards', rewards.total, v => rewardAmount(v));
   const rewardUpdated = rewards.updated_at ? new Date(rewards.updated_at) : null;
   const rewardAge = rewardUpdated ? Date.now() - rewardUpdated.getTime() : Infinity;
-  if (rewardUpdated) $('total-rewards').title = `Updated ${rewardUpdated.toLocaleString()}${rewardAge < 15000 ? ' (live)' : ' (cached)'}`;
+  if (rewardUpdated) {
+    $('total-rewards').title = `${Number(rewards.total).toFixed(6)} OCT\n`
+      + `updated ${rewardUpdated.toLocaleString()}${rewardAge < 15000 ? ' (live)' : ' (cached)'}`;
+  }
   countTo('epoch', status.current_epoch || root.epoch, v => num(Math.round(v)));
   const cadence = Number(network.recent_cadence_seconds);
   $('recent-cadence').textContent = Number.isFinite(cadence) && cadence > 0 ? `${cadence.toFixed(1)} s` : '—';
@@ -486,7 +496,20 @@ function update(data) {
     coresNote.textContent = cores ? `of ${num(cores)} cores` : '';
     coresNote.hidden = !cores;
   }
-  $('uptime').textContent = duration(performance.node_uptime_seconds ?? host.uptime_seconds);
+  // two uptimes arrive: the machine's, and the octra-node service's. The tile
+  // says "host uptime" and shows the machine's; the service's is the smaller
+  // number an operator usually wants, so it goes in the note under it.
+  const hostUptime = Number(host.uptime_seconds);
+  const nodeUptime = Number(performance.node_uptime_seconds);
+  $('uptime').textContent = duration(hostUptime);
+  $('uptime').title = Number.isFinite(hostUptime) ? `machine up ${duration(hostUptime)}` : '';
+  const nodeNote = $('uptime-node');
+  if (nodeNote) {
+    const hasNode = Number.isFinite(nodeUptime) && nodeUptime > 0;
+    nodeNote.textContent = hasNode ? `octra-node ${duration(nodeUptime)}` : '';
+    nodeNote.title = hasNode ? `the octra-node service has been up ${duration(nodeUptime)}` : '';
+    nodeNote.hidden = !hasNode;
+  }
   countTo('epochs-proposed', performance.epochs_proposed, v => num(Math.round(v)));
   renderProposedShare(performance, stakeShare);
 
@@ -497,6 +520,15 @@ function update(data) {
   if (price.updated_at) $('oct-price').title = `Updated ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`;
 
   renderRelease(data.release);
+  // the chain software version was in the payload from the start and never
+  // shown; the footer is the natural home for "what is this node running"
+  const netVersion = $('net-version');
+  if (netVersion) {
+    const version = status.network_version ? String(status.network_version) : '';
+    netVersion.textContent = version ? `network ${version}` : '';
+    netVersion.title = version ? `the chain network version this node reports (${version})` : '';
+    netVersion.hidden = !version;
+  }
   $('connection').textContent = data.stale ? 'STALE' : data.online ? 'LIVE' : 'DEGRADED';
   $('live-dot').className = `live-dot ${data.stale ? 'offline' : data.online ? 'online' : 'offline'}`;
 

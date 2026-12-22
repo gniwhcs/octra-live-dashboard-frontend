@@ -780,14 +780,33 @@ def build_snapshot():
 
     validator_obj = {}
     if isinstance(validator, dict):
-        validators = [v for v in (validator.get("validators") or []) if isinstance(v, dict)]
+        # The page only needs address + weight per validator: it sorts the set
+        # by weight, sums it, and looks up the local address. `pubkey` was
+        # ~1.9 KB of base64 that never reached the DOM, and the scheduled set
+        # was a second full copy of the same 40 rows (~6 KB) read only to test
+        # whether our address is in it - so it is reduced to a membership flag
+        # plus the activation epoch.
+        validators = [
+            {"address": v.get("address"), "weight": v.get("weight")}
+            for v in (validator.get("validators") or []) if isinstance(v, dict)
+        ]
+        scheduled = validator.get("scheduled")
+        scheduled_obj = None
+        if isinstance(scheduled, dict):
+            members = scheduled.get("validators") or []
+            scheduled_obj = {
+                "activate_epoch": scheduled.get("activate_epoch"),
+                "weighted": scheduled.get("weighted"),
+                "count": len(members),
+                "addresses": [m.get("address") for m in members if isinstance(m, dict)],
+            }
         validator_obj = {
             "validators": validators,
             "n": validator.get("n"),
             "f": validator.get("f"),
             "quorum": validator.get("quorum"),
             "validator_set_hash": validator.get("validator_set_hash"),
-            "scheduled": validator.get("scheduled"),
+            "scheduled": scheduled_obj,
         }
     validator_obj = _sticky("validator", validator_obj)
 
@@ -842,7 +861,8 @@ def build_snapshot():
             "voting": bool(peers.get("voting")),
             "voting_reason": peers.get("voting_reason"),
             "round_state": peers.get("round_state") or {},
-            "round_peers": peers.get("round_peers") or [],
+            # 38 rows of per-validator round state (~4.7 KB per poll) that the
+            # page never reads; only the count is shown, via round_peer_count
             "round_peer_count": len(peers.get("round_peers") or []),
             "round_agreed": bool(peers.get("round_agreed")),
             "round_votes": {
