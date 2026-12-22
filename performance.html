@@ -61,7 +61,7 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .validator-strip dl small{display:block;font:11px DM Mono,monospace;margin-top:6px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .statbox{border:1px solid var(--blue);background:var(--surface);margin-bottom:20px}
 .statbox .strip{background:var(--blue);color:#fff;border-bottom:1px dotted var(--blue)}
-.statbox .strip dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
+.statbox .strip dl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0}
 .statbox .strip dl>div{padding:16px clamp(10px,1.4vw,20px);border-left:1px dotted currentColor;min-width:0;min-height:88px;display:flex;flex-direction:column;justify-content:center}
 .statbox .strip dl>div:first-child{border-left:0}
 .statbox .strip dt{font:10px DM Mono,monospace;text-transform:lowercase}
@@ -142,6 +142,24 @@ tr.newrow td.addr{color:var(--muted)}
 td .eff{display:inline-flex;align-items:center;gap:7px}
 td .eff i{display:inline-block;height:6px;border-radius:1px;background:var(--blue)}
 td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
+/* data-source badge next to the connection pill (local node vs public RPC) */
+.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px;letter-spacing:.02em}
+.badge.ok{border-color:var(--muted);color:var(--muted)}
+.badge[hidden]{display:none}
+/* low-confidence flag: the score rests on a thin sample */
+.chip.lowconf{border:1px dashed #c56700;color:#c56700;text-transform:lowercase}
+/* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
+tr.detailrow td{background:var(--soft);border-bottom:1px dotted var(--blue);padding:8px 12px}
+tr.detailrow dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:2px 18px;margin:0}
+tr.detailrow dt{font:9px "DM Mono",monospace;color:var(--blue);text-transform:lowercase}
+tr.detailrow dd{margin:0 0 4px;font:10px/1.35 "DM Mono",monospace;color:var(--ink)}
+td .xbtn{display:inline-block;border:1px solid var(--blue);background:var(--surface);color:var(--blue);font:10px "DM Mono",monospace;line-height:1;padding:3px 6px;cursor:pointer;border-radius:1px}
+td .xbtn:hover{background:var(--blue);color:#fff}
+tr.openrow td{background:var(--soft)}
+/* note line under a panel */
+.panel-note{font:10px/1.5 "DM Mono",monospace;color:var(--muted);padding:10px 24px 0}
+.panel-note b{color:var(--ink);font-weight:500}
+.panel-note[hidden]{display:none}
 .glossary{border:1px solid var(--blue);border-radius:0;margin:0 0 18px;padding:0}
 .glossary h4{margin:0;padding:14px 20px;border-bottom:1px dotted var(--blue);font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase;font-weight:500;letter-spacing:.04em}
 .glossary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:0}
@@ -149,14 +167,13 @@ td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
 .glossary dl{grid-template-columns:repeat(3,minmax(0,1fr))}
 .glossary dl>div{border-right:1px dotted rgba(0,0,255,.25)}
 .glossary dl>div:nth-child(3n){border-right:0}
-.glossary dl>div:nth-child(n+7){border-bottom:0}
-.glossary dl>div:nth-child(9){border-right:0;border-bottom:0}
+.glossary dl>div:nth-last-child(-n+3){border-bottom:0}
 .glossary dt{font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase}
 .glossary dd{margin:4px 0 0;font:11px/1.5 DM Mono,monospace;color:var(--muted)}
 @media(max-width:680px){.glossary dl{grid-template-columns:1fr}.glossary dl>div{border-right:0}}
 footer{display:flex;justify-content:space-between;gap:16px;padding:22px 0;font:10px DM Mono;color:var(--blue);text-transform:lowercase;flex-wrap:wrap}
 footer b{color:var(--ink);font-weight:500}
-@media(max-width:1050px){.shell{width:calc(100% - 48px)}.hero{grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:32px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(4n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+4){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .strip dl{grid-template-columns:repeat(6,minmax(0,1fr))}.statbox .strip dl>div{grid-column:span 2;border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(4),.statbox .strip dl>div:nth-child(5){grid-column:span 3;border-top:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}}
+@media(max-width:1050px){.shell{width:calc(100% - 48px)}.hero{grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:32px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(4n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+4){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .strip dl{grid-template-columns:repeat(3,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}.statbox .strip dl>div:nth-child(n+4){border-top:1px dotted currentColor}}
 @media(max-width:680px){
   .table-wrap{overflow-x:visible}
   table,thead,tbody,tr,td{display:block;width:auto}
@@ -193,6 +210,7 @@ footer b{color:var(--ink);font-weight:500}
       <div class="top-actions">
         <div class="price-ticker" title="OCT price in USD via CoinGecko"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="pill"><span class="live-dot" id="dot"></span><span id="conn">connecting</span></div>
+        <span class="badge ok" id="srcbadge" hidden title="which RPC this page is reading: this node's local node, or the public RPC fallback"></span>
         <div class="clock" id="clock">--:--:-- UTC</div>
       </div>
   </header>
@@ -203,13 +221,14 @@ footer b{color:var(--ink);font-weight:500}
       <h2>performance</h2>
       <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
       <div class="cadence-row"><span>block cadence</span><strong id="cadence">—</strong><small>median · p95 <span id="cadence95">—</span></small></div>
+      <div class="cadence-row"><span>scoring window</span><strong id="winlen">—</strong><small>last <span id="winepochs">2,000</span> epochs</small></div>
     </div>
     <div class="sync-card">
       <div class="sync-ring" id="ring"><div><strong id="ring-val">—</strong><small>median score</small></div></div>
       <div class="sync-copy">
         <p>validator performance</p>
         <strong>score 0–100</strong>
-        <small>45% availability · 20% recency · 20% consistency · 15% throughput · ties broken by confidence</small>
+        <small>45% availability · 20% recency · 20% consistency · 15% throughput · shrunk toward the field median (10-seal prior) · ties broken by confidence</small>
         <div class="sync-quorum">
           <div><span>validators / quorum</span><small>weighted set</small></div>
           <strong><span id="vcount">—</span> / <span id="vquorum">—</span></strong>
@@ -225,32 +244,43 @@ footer b{color:var(--ink);font-weight:500}
         <div><dt>degraded 60–79</dt><dd id="degraded">—</dd><small>needs attention</small></div>
         <div><dt>at risk &lt; 60</dt><dd id="atrisk">—</dd><small>missing expected epochs</small></div>
         <div><dt>stale</dt><dd id="stale">—</dd><small>no seal in &gt; 2× expected gap</small></div>
-        <div><dt>new validators</dt><dd id="newcount">—</dd><small>bonded inside window · &lt; 2,000 epochs</small></div>
+        <div><dt>new validators</dt><dd id="newcount">—</dd><small>bonded inside window · &lt; epochs sealed by the set</small></div>
+        <div><dt>low confidence</dt><dd id="lowconf">—</dd><small>score rests on a thin sample (&lt; 75 %)</small></div>
       </dl>
     </div>
     <div class="grid" id="kpis"></div>
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>performance ranking</span><small>all validators in the active set, ranked by composite score · consistency is scored against its random baseline (1−e⁻²), so a healthy validator reads 1.0 regardless of sample size · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the 2,000-epoch window · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config</small></div></div>
+    <div class="panel-title"><div><span>performance ranking</span><small>all validators in the active set, ranked by composite score · the score is shrunk toward the field median (10-seal prior), so a validator with a handful of seals cannot top the table on luck · consistency is normalised to its random baseline (1−e⁻² ≈ 86.5 %), so a healthy validator reads 1.0 at any sample size · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the window · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config · <b style="color:#c56700">low confidence</b> = score rests on &lt; 10-ish seals</small></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i class="good"></i>score ≥ 80</span><span><i style="background:#c56700"></i>60–79</span><span><i class="bad"></i>&lt; 60</span><span><i class="dash"></i>80 threshold</span><span id="bootlegend" class="bootlegend" hidden></span></div>
+      <div class="legend"><span><i class="good"></i>score ≥ 80</span><span><i style="background:#c56700"></i>60–79</span><span><i class="bad"></i>&lt; 60</span><span><i class="dash"></i>80 threshold</span><span style="color:#c56700">low confidence = thin sample</span><span id="bootlegend" class="bootlegend" hidden></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking"></div>
-      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">composite score (0–100) · dashed = healthy threshold 80</span></div>
+      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">composite score (0–100) · dashed = healthy threshold 80 · sealed / expected is in the table below</span></div>
     </div>
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>score components</span><small>normalised 0–100 per component, sorted by final rank · consistency = pass-rate ÷ (1−e⁻²) · throughput = tx per sealed epoch ÷ 90th percentile of the set, shrunk toward the network median (10-seal prior)</small></div></div>
+    <div class="panel-title"><div><span>score components</span><small>normalised 0–100 per component, sorted by final rank · consistency = (share of inter-seal gaps within 2× the expected gap) ÷ (1−e⁻² ≈ 86.5 %), so the green segment fills exactly when 86.5 % of gaps are on time · throughput = tx per sealed epoch ÷ 90th percentile of the set, shrunk toward the network median (10-seal prior)</small></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15% (tx/seal ÷ p90, shrunk)</span></div>
+      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15% (tx/seal ÷ p90, shrunk)</span><span><i class="dash"></i>consistency baseline: 86.5 % of gaps within 2× (segment complete)</span></div>
       <div class="chart" id="comp" role="img" aria-label="Score components per validator"></div>
       <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score</span></div>
     </div>
   </section>
 
+  <section class="panel" id="trendpanel" hidden>
+    <div class="panel-title"><div><span>ranking trend</span><small>half-hourly samples kept for a week · set median score and the seal share of the five heaviest validators · the ranking moves with the 2,000-epoch window (hours, not days), so treat short-horizon jumps as noise</small></div></div>
+    <div class="panel-body">
+      <div class="legend"><span><i></i>median score (left)</span><span><i style="background:#b35c00"></i>top-5 seal share, dashed (right)</span></div>
+      <svg id="trend" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg>
+      <div class="chartaxis"><span class="chartlegend" id="trendlegend">first snapshot recorded — the trend line appears once there are two samples (every 30 min)</span></div>
+    </div>
+  </section>
+
   <section class="panel">
-    <div class="panel-title"><div><span>ranking table</span><small>score, weight, finalized epochs vs expected, efficiency, throughput, rewards (OCT over the window) · hover a row for confidence, share, gaps and last seal</small></div></div>
+    <div class="panel-title"><div><span>ranking table</span><small>score, weight, finalized epochs vs expected, efficiency, confidence, throughput, rewards inside the window · tap ⚙ or the row for confidence, share, gaps and last seal (hover works too)</small></div></div>
+    <div class="panel-note" id="rewardnote" hidden></div>
     <div class="table-wrap">
       <table>
         <thead><tr>
@@ -260,8 +290,10 @@ footer b{color:var(--ink);font-weight:500}
           <th class="n sortable" data-sort="weight">weight (oct)<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="sealed">sealed / exp<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="efficiency_pct">efficiency<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="confidence">confidence<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="throughput">throughput<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="rewards">rewards (oct)<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="rewards">rewards (window, oct)<span class="arrow">▾</span></th>
+          <th class="n" data-sort="">details</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -273,21 +305,25 @@ footer b{color:var(--ink);font-weight:500}
     <dl>
       <div><dt>bootstrap</dt><dd>opening validator set. These addresses are listed in <code>OCTRA_VALIDATORS</code> in the official node repository's <code>config/network.env</code> (the same set holds the state-sync exporter role), and the consensus pubkey on chain still matches the one the config names. It marks the chain's opening operators — it is not a claim about who owns them, and a validator that sells or transfers its address drops off the list once the key changes.</dd></div>
       <div><dt>seal</dt><dd>one epoch finalized by this validator. Every mainnet epoch ends with a weighted leader closing it; that node is the epoch's <code>finalized_by</code> (and its proposer reward recipient when there were fees). "Sealed" here counts those epochs.</dd></div>
-      <div><dt>sealed / expected</dt><dd>how many epochs this validator finalized vs how many its voting-weight share predicts over the window (expected = epochs × weight share, scaled to its exposure if it bonded mid-window).</dd></div>
-      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %. 100 % means it finalized exactly as often as its stake share implies.</dd></div>
+      <div><dt>sealed / expected</dt><dd>epochs this validator finalized vs the number its weight predicts. <code>expected</code> integrates the voting weight the validator actually held in every epoch of the window: a bond or withdrawal changes its share from that epoch onward, and a late joiner is not charged for epochs before it bonded (that needs the bond history scanned from <code>validator_bond</code> / <code>validator_withdraw</code>). Summed over the set, expected equals the epochs that were actually attributed.</dd></div>
+      <div><dt>attributed epochs</dt><dd>epochs in the window that were sealed by a validator still in the active set (= epochs sealed by a current member). The remainder were sealed by a node that has since left the set; expected is normalised to this number so the whole set's expected sums to it.</dd></div>
+      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %. 100 % means it finalized exactly as often as its stake share implies. With a handful of seals the denominator is small and the ratio swings widely (0–170 % is normal at 5–15 seals) — read it with the sealed column beside it and check the confidence.</dd></div>
       <div><dt>availability (45 %)</dt><dd>efficiency capped at 1.0 — over-proposing does not buy extra score, only missing expected epochs costs.</dd></div>
       <div><dt>recency (20 %)</dt><dd>exponential decay of the gap since the last seal, relative to the validator's own expected interval.</dd></div>
-      <div><dt>consistency (20 %)</dt><dd>share of inter-seal gaps within 2× the expected interval, scored against its random baseline (1 − e⁻² ≈ 86.5 %), so a healthy validator reads 1.0 at any sample size.</dd></div>
+      <div><dt>consistency (20 %)</dt><dd>the share of inter-seal gaps that fall within 2× the expected gap, <b>normalised</b> by its random baseline (1 − e⁻² ≈ 86.5 %): a validator that seals as randomly as its weight implies puts ~86.5 % of its gaps inside 2×, and that reads 1.0 rather than 0.865. So the number compares against chance, not against perfection, and it does not get harder with more samples.</dd></div>
       <div><dt>throughput (15 %)</dt><dd>transactions per epoch sealed, shrunk toward the network median (10-seal prior) and divided by the 90th percentile of the set — only the top ~10 % reach 100 %.</dd></div>
-      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well-measured the score is. Used to break ties at equal score, so a validator with 250 seals ranks above one with 6.</dd></div>
-      <div><dt>rewards (oct)</dt><dd>everything this validator was paid inside the window: the once-a-day validator-share distribution (the big number) plus the small proposer fee for each epoch it sealed.</dd></div>
+      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well-measured the score is, 0–100 %. Below 75 % the row is flagged <b style="color:#c56700">low confidence</b> — the score is mostly the field median plus a small sample.</dd></div>
+      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), then shrunk toward the field median with a 10-seal prior: <code>score = (sealed·raw + 10·median) ÷ (sealed + 10)</code>. A validator with 200 seals keeps its measurement (99 % of it); one with 4 seals only gets 29 % of the way from the median to its own reading, so a lucky short record cannot top the table. Equal scores are broken by confidence.</dd></div>
+      <div><dt>rewards (window, oct)</dt><dd>everything this validator was paid inside the window: the once-a-day validator-share distribution (the big component) plus the small proposer fee for each epoch it sealed. Distributions settle roughly daily, so in a window of a few hours the share component is 0 for everyone and only proposer fees show — that is a window artefact, not a validator earning nothing.</dd></div>
+      <div><dt>quorum / f</dt><dd>quorum is the number of validators whose combined weight can finalize an epoch (⅔ of stake); f is the BFT fault bound, the number of validators that may be faulty or silent while the chain still finalizes (quorum + f = the active set, roughly ⅓ tolerate).</dd></div>
+      <div><dt>window</dt><dd>the scoring window: the last 2,000 epochs, ~2.5–3 h at the current 4.4 s cadence. Every number on this page is computed inside it, so efficiency, top-5 share and the ranking are short-horizon readings and move as the window rolls.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since the last seal; the longest gap between any two seals in the window.</dd></div>
     </dl>
   </section>
 
   <footer>
-    <span>source: octra mainnet node + octrascan registry (bonded epochs) · seal = epoch finalizer · consistency normalised to its random baseline (1−e⁻²) · ties broken by confidence (sealed ÷ sealed+10) · ★ SCHNODE = this node</span>
-    <span>epoch <b id="foot-epoch">—</b> · window <b id="foot-window">—</b> · refresh <b>2 s</b></span>
+    <span>source: octra mainnet node + octrascan registry (bonded epochs) · seal = epoch finalizer · score shrunk toward the field median (10-seal prior) · consistency normalised to its random baseline (1−e⁻²) · ties broken by confidence (sealed ÷ sealed+10) · ★ SCHNODE = this node</span>
+    <span>epoch <b id="foot-epoch">—</b> · window <b id="foot-window">—</b> (<b id="foot-hours">—</b>) · refresh <b>2 s</b></span>
     <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
   </footer>
 </main>
@@ -344,6 +380,58 @@ setInterval(refreshPrice, 30000);
 
 function scoreColor(s) { return s >= 80 ? '#007834' : s >= 60 ? '#c56700' : '#bc0019'; }
 
+// Half-hourly ranking history (kept for a week by the backend): set median
+// score and the top-5 seal share, so movement is visible rather than inferred
+// from a single 2.5 h snapshot.
+function renderTrend(D) {
+  const panel = $('trendpanel'), svgEl = $('trend'), cap = $('trendlegend');
+  const rows = (D.history || []).filter(r => Number.isFinite(r.med) || Number.isFinite(r.top5));
+  if (!panel) return;
+  if (rows.length < 2) {
+    panel.hidden = false;
+    const d = D.deltas || {};
+    const day = d.day || {};
+    cap.textContent = 'first snapshot recorded — the trend line appears once there are two samples (every 30 min)'
+      + (day.med != null ? ' · median score ' + fmt(day.med, 1) + ' vs yesterday' : '');
+    svgEl.innerHTML = '<text x="14" y="100" class="lbl">waiting for the second sample…</text>';
+    return;
+  }
+  panel.hidden = false;
+  const W = 1000, H = 200, L = 44, R = 46, T = 14, B = 28;
+  const cw = W - L - R, ch = H - T - B;
+  const t0 = rows[0].t, t1 = rows[rows.length - 1].t || t0 + 1;
+  const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
+  const medVals = rows.map(r => r.med).filter(v => Number.isFinite(v));
+  const topVals = rows.map(r => r.top5).filter(v => Number.isFinite(v));
+  const mMin = Math.min(...medVals) - 2, mMax = Math.max(...medVals) + 2;
+  const ys = v => T + ch * (1 - (v - mMin) / Math.max(0.5, mMax - mMin));
+  const tMin = Math.min(...topVals) - 2, tMax = Math.max(...topVals) + 2;
+  const yt = v => T + ch * (1 - (v - tMin) / Math.max(0.5, tMax - tMin));
+  let svg = '';
+  for (let i = 0; i <= 3; i++) {
+    const y = T + ch * i / 3;
+    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
+    svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + fmt(mMax - (mMax - mMin) * i / 3, 1) + '</text>';
+    svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + fmt(tMax - (tMax - tMin) * i / 3, 1) + '%</text>';
+  }
+  const path = (key, yfn) => rows.filter(r => Number.isFinite(r[key]))
+    .map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + yfn(r[key]).toFixed(1)).join(' ');
+  svg += '<path d="' + path('med', ys) + '" fill="none" stroke="#0000db" stroke-width="2"/>';
+  svg += '<path d="' + path('top5', yt) + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
+  const spanH = (t1 - t0) / 3600;
+  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + fmt(spanH, 1) + ' h ago</text>';
+  svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
+  svgEl.innerHTML = svg;
+  const d = D.deltas || {};
+  const part = (label, field, unit, dec) => {
+    const v = d[label] && d[label][field];
+    return v == null ? null : (v > 0 ? '+' : '') + fmt(v, dec) + unit + ' vs ' + label;
+  };
+  cap.textContent = [part('day', 'med', ' score', 1), part('day', 'top5', ' pp top-5', 1),
+    part('week', 'med', ' score', 1)].filter(Boolean).join(' · ')
+    || 'no earlier sample yet (every 30 min, kept for 7 days)';
+}
+
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending
 
 // Opening validator set: the addresses the official node repo ships in
@@ -359,6 +447,18 @@ function render(D) {
   const w = D.window || {}, s = D.summary || {};
   if (w.cadence_median_seconds != null) $('cadence').textContent = fmt(w.cadence_median_seconds, 2) + ' s';
   if (w.cadence_p95_seconds != null) $('cadence95').textContent = fmt(w.cadence_p95_seconds, 1) + ' s';
+  if (w.hours != null) $('winlen').textContent = fmt(w.hours, 1) + ' h';
+  if (w.epochs != null) $('winepochs').textContent = Number(w.epochs).toLocaleString();
+  const sb = $('srcbadge');
+  if (sb) {
+    const local = D.source !== 'public';
+    sb.textContent = local ? 'local node' : 'public RPC';
+    sb.className = 'badge' + (local ? ' ok' : '');
+    sb.title = local
+      ? 'reading this node\'s local Octra RPC (weights + epoch summaries)'
+      : 'the local node did not answer, so the numbers come from the public RPC fallback';
+    sb.hidden = false;
+  }
   const med = s.median_score;
   $('ring-val').textContent = fmt(med, 0);
   $('ring').style.setProperty('--pct', Math.max(0, Math.min(100, med || 0)));
@@ -369,18 +469,23 @@ function render(D) {
   $('atrisk').textContent = s.at_risk ?? '—';
   $('stale').textContent = s.stale ?? '—';
   $('newcount').textContent = s.new_validators ?? '—';
+  $('lowconf').textContent = s.low_confidence ?? '—';
   $('foot-epoch').textContent = Number(D.head_epoch).toLocaleString();
   $('foot-window').textContent = w.first + '–' + w.last;
+  if ($('foot-hours')) $('foot-hours').textContent = w.hours != null ? fmt(w.hours, 1) + ' h' : '—';
 
+  const winLine = Number(w.epochs).toLocaleString() + ' epochs'
+    + (w.hours != null ? ' ≈ ' + fmt(w.hours, 1) + ' h' : '');
   const kpis = [
-    ['validators', D.validator_count, 'quorum ' + D.quorum + ' · ' + octShort(D.total_weight_oct) + ' voted'],
-    ['median score', fmt(med, 1), 'interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)],
+    ['validators', D.validator_count, 'quorum ' + D.quorum + ' · f ' + (D.f ?? '—') + ' · ' + octShort(D.total_weight_oct) + ' voted'],
+    ['median score', fmt(med, 1), 'interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0) + ' · raw median ' + fmt(s.median_raw_score, 1)],
     ['mean score', fmt(s.mean_score, 1), 'unweighted across the set'],
-    ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs'],
-    ['epochs in window', Number(w.epochs).toLocaleString(), w.first + ' – ' + w.last],
+    ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs · short horizon'],
+    ['epochs in window', Number(w.epochs).toLocaleString(), winLine + ' · ' + w.first + ' – ' + w.last],
     ['tx per epoch', fmt(w.tx_per_epoch_mean, 2), 'median ' + fmt(w.tx_per_epoch_median, 1) + ' · ' + Number(w.tx_total || 0).toLocaleString() + ' total'],
     ['hhi', Number(D.hhi).toLocaleString(), 'weight concentration'],
-    ['attributed epochs', Number(w.attributed_epochs).toLocaleString(), 'sealed by a current member'],
+    ['top-5 seal share', (s.top5_seal_share_pct != null ? fmt(s.top5_seal_share_pct, 1) + '%' : '—'), 'of the attributed epochs · short-horizon reading'],
+    ['attributed epochs', Number(w.attributed_epochs).toLocaleString(), '= epochs sealed by a current member'],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
@@ -400,11 +505,15 @@ function render(D) {
       bl.hidden = true;
     }
   }
+  const lowChip = r => r.low_confidence
+    ? '<span class="chip lowconf" title="confidence ' + fmt(r.confidence * 100, 0) + '% · only ' + r.sealed
+      + ' seals: the score is mostly the field median (shrunk, raw ' + fmt(r.raw_score, 1) + ')">low confidence</span>'
+    : '';
   const nameCell = r => {
     const own = r.address === D.own_address;
     const label = esc(own ? (r.label || D.own_label || 'own') : r.address.slice(0, 10) + '…');
     const tag = r.is_new ? '<span class="chip">new · ' + r.epochs_in_window + 'e</span>' : '';
-    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + bootChip(r) + '</span>')(r._rank);
+    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + bootChip(r) + lowChip(r) + '</span>')(r._rank);
   };
   R.forEach((r, i) => { r._rank = i + 1; });
   const gridlines = '<span class="gridline" style="left:25%"></span><span class="gridline" style="left:50%"></span><span class="gridline" style="left:75%"></span><span class="thr"></span>';
@@ -417,7 +526,7 @@ function render(D) {
       '<span class="ctrack">' + gridlines +
         '<span class="cbar" style="width:' + Math.max(0.5, Math.min(100, r.score)).toFixed(1) + '%;background:' + scoreColor(r.score) + '"></span>' +
       '</span>' +
-      '<span class="cnum">' + fmt(r.score, 1) + ' · ' + r.sealed + '/' + fmt(r.expected, 1) + '</span>' +
+      '<span class="cnum">' + fmt(r.score, 1) + '</span>' +
       '</div>';
   }).join('');
 
@@ -436,7 +545,10 @@ function render(D) {
       '</div>';
   }).join('');
 
-  // ---- table (sortable; default rank, details on hover)
+  // ---- ranking history
+  renderTrend(D);
+
+  // ---- table (sortable; default rank, details on tap/click)
   LAST_DATA = D;
   renderTable();
 }
@@ -462,13 +574,45 @@ function sortedValidators(D) {
   return R;
 }
 
+const OPEN_ROWS = new Set();   // addresses whose detail row is expanded (tap/click)
+
+function detailGrid(r) {
+  const items = [
+    ['confidence', fmt(r.confidence * 100, 0) + '%' + (r.low_confidence ? ' · low' : '')],
+    ['raw score', fmt(r.raw_score, 1) + ' → shrunk ' + fmt(r.score, 1)],
+    ['weight share', fmt(r.share_pct, 2) + '%'],
+    ['expected gap', fmt(r.expected_gap, 1) + ' epochs'],
+    ['max gap', r.max_gap + ' epochs'],
+    ['last seal', (r.last_sealed_epoch ?? '—') + ' (' + r.epochs_since + ' epochs ago)'],
+    ['tx / epoch', fmt(r.tx_per_epoch, 1) + ' (shrunk ' + fmt(r.tx_rate_shrunk, 1) + ')'],
+    ['bonded epoch', r.bonded_epoch ?? '—'],
+    ['exposed', r.epochs_in_window + ' of ' + (LAST_DATA.window ? LAST_DATA.window.epochs : '—') + ' epochs'],
+    ['rewards', fmt(r.rewards_proposer_raw / 1e6, 6) + ' proposer + ' + fmt(r.rewards_share_raw / 1e6, 4) + ' share'],
+  ];
+  return '<dl>' + items.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + esc(String(v)) + '</dd></div>').join('') + '</dl>';
+}
+
 function renderTable() {
   const D = LAST_DATA;
   if (!D) return;
   const R = sortedValidators(D);
   const rankOf = r => r._rank;
+  const shareZero = (D.summary || {}).share_distribution_seen === false;
+  const rn = $('rewardnote');
+  if (rn) {
+    if (shareZero) {
+      rn.innerHTML = 'rewards (window) shows <b>proposer fees only</b>: no validator-share distribution has landed inside this '
+        + fmt(D.window.hours, 1) + ' h window — the share payout settles roughly once a day, so it is 0 here for every validator'
+        + ' and the column is not a statement about earnings.';
+      rn.hidden = false;
+    } else {
+      rn.hidden = true;
+    }
+  }
   $('tbody').innerHTML = R.map(r => {
-    const bw = Math.max(2, Math.min(100, r.efficiency_pct));
+    // efficiency bar is capped at 200 %: at 5–15 seals the ratio swings to 0–170 %
+    // and an uncapped bar just says "very noisy" in bar-shaped form
+    const bw = Math.max(2, Math.min(200, r.efficiency_pct)) / 4;
     const own = r.address === D.own_address;
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
     const boot = bootChip(r, own ? ' own' : '');
@@ -478,18 +622,25 @@ function renderTable() {
       + ' · last seal ' + (r.last_sealed_epoch ?? '—') + ' (' + r.epochs_since + ' epochs ago)'
       + ' · max gap ' + r.max_gap + ' · tx/epoch ' + fmt(r.tx_per_epoch, 1)
       + ' · expected gap ' + fmt(r.expected_gap, 1);
-    return '<tr' + (own ? ' class="own"' : (r.is_new ? ' class="newrow"' : '')) + ' title="' + detail + '">' +
+    const open = OPEN_ROWS.has(r.address);
+    const rewardTip = 'rewards inside the window: ' + fmt(r.rewards_share_raw / 1e6, 4)
+      + ' OCT validator-share distributions + ' + fmt(r.rewards_proposer_raw / 1e6, 6) + ' OCT proposer fees'
+      + (shareZero ? ' — the share payout settles roughly daily and none landed in this window' : '');
+    const rowCls = [own ? 'own' : '', (!own && r.is_new) ? 'newrow' : '', open ? 'openrow' : ''].filter(Boolean).join(' ');
+    return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '')
+      + ' data-addr="' + esc(r.address) + '" title="' + detail + '">' +
       '<td class="n" data-label="#">' + rankOf(r) + '</td>' +
-      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + boot + newTag + '</td>' +
-      '<td class="n" data-label="score" title="confidence ' + fmt(r.confidence * 100, 0) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
+      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + boot + newTag + (r.low_confidence ? '<span class="chip lowconf">low confidence</span>' : '') + '</td>' +
+      '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ' shrunk toward the field median · confidence ' + fmt(r.confidence * 100, 0) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
       '<td class="n" data-label="weight (oct)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + r.sealed + ' / ' + fmt(r.expected, 1) + '</td>' +
-      '<td class="n" data-label="efficiency"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw * 0.5 + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +
+      '<td class="n" data-label="efficiency" title="' + fmt(r.sealed) + ' sealed vs ' + fmt(r.expected, 1) + ' expected (bar capped at 200 %)"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +
+      '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? '#c56700' : 'inherit') + '">' + fmt(r.confidence * 100, 0) + '%</span>' + (r.low_confidence ? ' <span class="chip lowconf">low</span>' : '') + '</td>' +
       '<td class="n" data-label="throughput" title="throughput component: tx/seal shrunk toward network median / p90 of set"><span class="eff ' + (r.throughput >= 0.999 ? 'over' : 'under') + '"><i style="width:' + Math.max(2, Math.min(100, r.throughput * 100)) * 0.5 + 'px"></i>' + fmt(r.throughput * 100, 0) + '%</span></td>' +
-      '<td class="n" data-label="rewards (oct)" title="lifetime rewards in the window: '
-        + fmt(r.rewards_share_raw / 1e6, 4) + ' OCT validator-share distributions + '
-        + fmt(r.rewards_proposer_raw / 1e6, 6) + ' OCT proposer fees">' + fmt(r.rewards_raw / 1e6, 4) + '</td>' +
-      '</tr>';
+      '<td class="n" data-label="rewards (window, oct)" title="' + esc(rewardTip) + '">' + fmt(r.rewards_raw / 1e6, 4) + (shareZero ? ' <span style="color:var(--muted)">†</span>' : '') + '</td>' +
+      '<td class="n" data-label="details"><button class="xbtn" type="button" data-detail="' + esc(r.address) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="show details for ' + esc(r.address) + '">' + (open ? '−' : '+') + '</button></td>' +
+      '</tr>' +
+      (open ? '<tr class="detailrow"><td colspan="10" data-label="details">' + detailGrid(r) + '</td></tr>' : '');
   }).join('');
   document.querySelectorAll('thead th.sortable').forEach(th => {
     const on = th.dataset.sort === SORT.key;
@@ -498,6 +649,17 @@ function renderTable() {
     if (arrow) arrow.textContent = on ? (SORT.dir === 1 ? '▴' : '▾') : '▾';
   });
 }
+
+// tap or click a row (or its + button) to expand the detail grid: hover
+// tooltips are unavailable on touch devices
+document.getElementById('tbody').addEventListener('click', ev => {
+  const btn = ev.target.closest('[data-detail]');
+  const row = ev.target.closest('tr[data-addr]');
+  const addr = btn ? btn.dataset.detail : (row ? row.dataset.addr : null);
+  if (!addr) return;
+  if (OPEN_ROWS.has(addr)) OPEN_ROWS.delete(addr); else OPEN_ROWS.add(addr);
+  renderTable();
+});
 
 document.querySelectorAll('thead th.sortable').forEach(th => {
   th.addEventListener('click', () => {
