@@ -139,7 +139,7 @@ on port 8000, or nginx) — see `deploy/octra-dashboard.service`. Bind
 
 **Endpoints** — `GET /`, `/performance`, `/decentralization` (static pages),
 `GET /api/snapshot`, `/api/performance`, `/api/decentralization` (JSON, rebuilt
-in background threads: 1 s / 4 s / 6 s and served from memory, so a request
+in background threads: 1 s / 4 s / 4 s and served from memory, so a request
 never waits on upstream RPC). No POST, no passthrough: `/rpc` is 404 and every
 POST is 405. `OPTIONS`/`HEAD` are not special-cased.
 
@@ -167,12 +167,12 @@ POST is 405. `OPTIONS`/`HEAD` are not special-cased.
 
 ## Data source
 
-`static/script.js` requests `GET /api/snapshot` from the same origin every two
-seconds (`refresh()`), using `cache: 'no-store'`. A compatible backend must
+`static/script.js` requests `GET /api/snapshot` from the same origin every four
+seconds (`REFRESH_MS`, `refresh()`), using `cache: 'no-store'`. A compatible backend must
 return the JSON snapshot described below. Individual fields are optional — the
 UI renders `—` for missing values — but the backend should keep responses fast
 (a few ms) and must not return zeros/empty objects on transient upstream
-errors, as the UI aborts slow in-flight requests when the next 2 s poll fires.
+errors, as the UI aborts slow in-flight requests when the next 4 s poll fires.
 
 To use a separate API origin, update the URL in `refresh()` and configure CORS
 on that API.
@@ -309,7 +309,7 @@ lives elsewhere.
 
 ### Performance schema — `GET /api/performance`
 
-Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` (the backend rebuilds the payload every 4 s).
+Served to `performance.html`; the page polls every 4 s with `cache: 'no-store'` (the backend rebuilds the payload every 4 s).
 
 ```jsonc
 {
@@ -423,7 +423,7 @@ proposer role understated real income by ~1000× on mainnet.
 
 ### Decentralization schema — `GET /api/decentralization`
 
-Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-store'` (the backend rebuilds the payload every 6 s).
+Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-store'` (the backend rebuilds the payload every 4 s).
 
 ```jsonc
 {

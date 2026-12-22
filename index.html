@@ -7,8 +7,8 @@
   <meta name="description" content="Live status of the octra schnode validator: epoch, voting weight, consensus round, rewards and host health.">
   <title>octra network — schnode validator node</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="static/style.css?v=132">
-  <link rel="stylesheet" href="static/header.css?v=5">
+  <link rel="stylesheet" href="static/style.css?v=133">
+  <link rel="stylesheet" href="static/header.css?v=6">
 </head>
 <body>
   <div class="noise"></div>
@@ -63,7 +63,7 @@
     <section class="dashboard-grid">
       <article class="panel host-panel" id="system">
         <div class="panel-title">
-          <div><span>HOST HEALTH</span><small>octra-node</small></div>
+          <div><span>host health</span><small>octra-node</small></div>
           <div class="participation-row host-participation">
             <div><span>epochs sealed</span><strong id="participation-count">— / 32</strong></div>
             <div class="participation-marks" id="participation-marks" role="img" aria-label="Which of the last 32 epochs this node sealed"></div>
@@ -71,15 +71,15 @@
           </div>
         </div>
         <div class="health-gauges">
-          <div class="gauge"><div class="gauge-ring" id="memory-gauge"><strong id="memory-pct">—</strong></div><span>MEMORY</span><small id="memory-detail">—</small></div>
-          <div class="gauge"><div class="gauge-ring" id="disk-gauge"><strong id="disk-pct">—</strong></div><span>DISK</span><small id="disk-detail">—</small></div>
+          <div class="gauge"><div class="gauge-ring" id="memory-gauge"><strong id="memory-pct">—</strong></div><span>memory</span><small id="memory-detail">—</small></div>
+          <div class="gauge"><div class="gauge-ring" id="disk-gauge"><strong id="disk-pct">—</strong></div><span>disk</span><small id="disk-detail">—</small></div>
         </div>
         <div class="gauge-stats">
           <span>1m load average <b id="load">—</b><i id="load-cores" hidden>cores</i></span>
           <span>host uptime <b id="uptime">—</b><i id="uptime-node" hidden></i></span>
         </div>
         <div class="cpu-graph">
-          <div class="cpu-graph-head"><div><span>CPU USAGE</span><small>rolling 60-second utilization</small></div><strong id="cpu-pct">—</strong></div>
+          <div class="cpu-graph-head"><div><span>cpu usage</span><small>rolling 60-second utilization</small></div><strong id="cpu-pct">—</strong></div>
           <canvas id="cpu-chart" aria-label="CPU usage over the last 60 seconds"></canvas>
           <div class="cpu-axis"><span>60s ago</span><span>now</span></div>
         </div>
@@ -115,6 +115,6 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/script.js?v=50"></script>
+  <script src="static/script.js?v=51"></script>
 </body>
 </html>
