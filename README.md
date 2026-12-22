@@ -27,7 +27,8 @@ Three pages share one header and link to each other:
   breakdown, efficiency and throughput, sortable table
 - Stake decentralisation view (`decentralization.html`) — Gini, HHI, effective
   validators, cumulative/Lorenz charts, Nakamoto coefficient (⅓, ½, ⅔), plus a
-  comparison against other proof-of-stake chains and Bitcoin mining pools
+  comparison against other proof-of-stake chains and Bitcoin mining pools, and a
+  sortable validator weight table
 
 No validator keys, wallet files, databases, backend code, or node data are included.
 
@@ -282,10 +283,20 @@ Served to `performance.html`; polled every 2 s with `cache: 'no-store'`.
 ```
 
 `score` = 100 × (0.45·availability + 0.20·recency + 0.20·consistency +
-0.15·throughput). `expected` is the validator's seal count scaled by its stake
-share and by how long it has been bonded inside the window, so late joiners are
-not penalised. `throughput` is tx/seal shrunk toward the network median and
-divided by the 90th percentile of the set, capped at 1.
+0.15·throughput). `expected` is integrated over the weight each validator
+**actually held in each epoch** of the window: a bond or withdrawal mid-window
+changes the share only from that epoch onward, so a bond increase is not scored
+as missed seals while the window still contains older epochs (and a late joiner
+is not penalised for epochs before it bonded). This needs a small bond history
+scanned from `octra_transactionsByEpoch` (`validator_bond` / `validator_withdraw`)
+and cached in the backend. `throughput` is tx/seal shrunk toward the network
+median and divided by the 90th percentile of the set, capped at 1.
+
+`rewards_raw` is **all** reward the validator received in the window, summed
+over every role in `epoch_summaries[].reward_recipients`: the once-a-day
+validator-share distribution (`rewards_share_raw`, the large number) plus the
+small per-epoch proposer fee (`rewards_proposer_raw`). Counting only the
+proposer role understated real income by ~1000× on mainnet.
 
 ### Decentralization schema — `GET /api/decentralization`
 
@@ -361,6 +372,7 @@ endpoint `https://octra.network/rpc` as fallback:
 | operator wallet balance | `octra_balance` |
 | voting, round state and vote tallies, reachable validators | `octra_consensusPeerStates` (local node only) |
 | lifetime rewards, epochs proposed, cadence, participation marks | `epoch_summaries` |
+| bond / withdrawal history (weight timeline for `expected`) | `octra_transactionsByEpoch` |
 | deployed commit | `octra_runtimeVersion` |
 
 `epoch_summaries` accepts a list of epoch ids (up to 100 per call) and returns
