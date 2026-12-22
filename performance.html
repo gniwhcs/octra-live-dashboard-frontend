@@ -212,100 +212,10 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
+<script src="static/common.js?v=1"></script>
 <script>
-const $ = id => document.getElementById(id);
-// one refresh cadence for all three pages; the footer prints this same value so
-// the label can never drift from what the poller actually does
-const REFRESH_MS = 4000;
-const fmt = (n, d = 2) => Number.isFinite(Number(n))
-  ? Number(n).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d})
-  : '—';
-// every value interpolated into innerHTML is escaped: validator labels and
-// addresses come from the node, chain names and pool notes from third-party feeds
-// Large OCT amounts read as 5.40M rather than 5,405,000.0: the API already
-// reports OCT, so only the display magnitude changes here. Exact figures stay
-// in the hint line / tooltip. The unit is nbsp-joined so it never wraps alone.
-function octShort(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n < 0) return '\u2014';
-  const unit = '\u00a0OCT';
-  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B' + unit;
-  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M' + unit;
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K' + unit;
-  return fmt(n, 0) + unit;
-}
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
-  {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-// Footer build stamp — the same three facts the node dashboard prints, so all
-// three pages end with one identical source line.
-function renderRelease(release, networkVersion) {
-  if (release) {
-    if (release.repo && $('release-repo')) $('release-repo').textContent = release.repo;
-    if (release.repo_url && $('release-repo')) $('release-repo').href = release.repo_url;
-    if (release.branch && $('release-branch')) $('release-branch').textContent = release.branch;
-    if ($('release-commit')) $('release-commit').textContent = release.commit ? release.commit.slice(0, 12) : '—';
-    const at = $('release-commit-at');
-    if (at) {
-      if (release.commit_at) {
-        const when = new Date(release.commit_at);
-        if (!Number.isNaN(when.getTime())) {
-          at.dateTime = release.commit_at;
-          at.textContent = when.toISOString().slice(0, 16).replace('T', ' ') + ' utc';
-        }
-      } else {
-        at.textContent = '—';
-      }
-    }
-  }
-  const nv = $('net-version');
-  if (nv) {
-    const version = networkVersion ? String(networkVersion) : '';
-    nv.textContent = version ? 'network ' + version : '';
-    nv.title = version ? 'the chain network version this node reports (' + version + ')' : '';
-    nv.hidden = !version;
-  }
-}
-
-function tick() {
-  // split clock: phones drop the seconds + UTC suffix to keep the status box narrow
-  const iso = new Date().toISOString();
-  const hm = $('clock-hm'), sec = $('clock-sec');
-  if (hm) {
-    hm.textContent = iso.slice(11, 16);
-    if (sec) sec.textContent = iso.slice(16, 19) + ' UTC';
-    const clock = $('clock');
-    if (clock) clock.title = 'current UTC time \u00b7 ' + iso.slice(11, 19);
-  } else {
-    $('clock').textContent = iso.slice(11, 19) + ' UTC';
-  }
-}
-tick(); setInterval(tick, 1000);
-
-// ---- header price ticker (shared with the main dashboard) -------------------
-function usdPrice(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number <= 0) return '$—';
-  const digits = number < 0.1 ? 5 : number < 1 ? 4 : 2;
-  return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)}`;
-}
-function renderPrice(price) {
-  if (!price) return;
-  const change = Number(price.change_24h);
-  $('oct-price').textContent = usdPrice(price.usd);
-  $('price-change').textContent = Number.isFinite(change) ? `${change >= 0 ? '+' : ''}${fmt(change)}%` : '—';
-  $('price-change').className = Number.isFinite(change) ? (change >= 0 ? 'positive' : 'negative') : '';
-  if (price.updated_at) $('oct-price').title = `Updated ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`;
-}
-async function refreshPrice() {
-  try {
-    const res = await fetch('/api/snapshot', {cache: 'no-store'});
-    if (!res.ok) return;
-    renderPrice((await res.json()).price);
-  } catch (e) { /* ticker is decorative; leave the last value */ }
-}
-refreshPrice();
-setInterval(refreshPrice, 30000);
+startPriceTicker();
 
 function scoreColor(s) { return s >= 80 ? '#007834' : s >= 60 ? '#c56700' : '#bc0019'; }
 
@@ -390,17 +300,7 @@ function render(D) {
   if (w.cadence_p95_seconds != null) $('cadence95').textContent = fmt(w.cadence_p95_seconds, 1) + ' s';
   if (w.hours != null) $('winlen').textContent = fmt(w.hours, 1) + ' h';
   if (w.epochs != null) $('winepochs').textContent = Number(w.epochs).toLocaleString();
-  const sb = $('srcbadge');
-  if (sb) {
-    const local = D.source !== 'public';
-    // two labels: the full one on desktop, a short one on phones, where the
-    // badge used to push the header past the viewport
-    sb.textContent = local ? 'local node' : 'public RPC';
-    sb.title = local
-      ? 'reading this node\'s local Octra RPC (weights + epoch summaries)'
-      : 'the local node did not answer, so the numbers come from the public RPC fallback';
-    sb.hidden = false;
-  }
+  renderSourceBadge(D.source, 'reading this node\'s local Octra RPC (weights + epoch summaries)');
   const med = s.median_score;
   $('ring-val').textContent = fmt(med, 0);
   $('ring').style.setProperty('--pct', Math.max(0, Math.min(100, med || 0)));
@@ -672,14 +572,11 @@ async function refresh() {
     if (d.error) throw new Error(d.error);
     render(d);
     // 'live' is the ONLINE state, so the dot must be green: the old class was
-    // 'live-dot' with nothing appended, which left it on the default (warn/orange)
-    $('conn').textContent = d.stale ? 'STALE' : 'LIVE';
-    $('dot').className = 'live-dot ' + (d.stale ? 'offline' : 'online');
+    renderConnection('conn', 'dot', d.stale ? 'stale' : 'live');
     $('foot-stale').textContent = d.stale ? 'cached' : 'live';
   } catch (e) {
     if (e.name === 'AbortError') return;
-    $('conn').textContent = 'OFFLINE';
-    $('dot').className = 'live-dot offline';
+    renderConnection('conn', 'dot', 'offline');
   } finally {
     if (inflight === ctrl) inflight = null;
   }

@@ -1,15 +1,3 @@
-// one refresh cadence for all three pages; the footer prints this same value so
-// the label can never drift from what the poller actually does
-const REFRESH_MS = 4000;
-const elements = new Map();
-const $ = id => {
-  let element = elements.get(id);
-  if (!element) {
-    element = document.getElementById(id);
-    if (element) elements.set(id, element);
-  }
-  return element;
-};
 const cpuHistory = [];
 let cpuDisplay = [];
 let cpuFrame = null;
@@ -78,13 +66,6 @@ function rewardAmount(value) {
   return number.toFixed(4);
 }
 
-function usdPrice(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number <= 0) return '$—';
-  const digits = number < 0.1 ? 5 : number < 1 ? 4 : 2;
-  return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)}`;
-}
-
 function bytes(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number < 0) return '—';
@@ -101,18 +82,6 @@ function bytes(value) {
 // Large OCT amounts are unreadable at full precision in a one-line hint
 // (2,902,446.67 OCT); scale to M/B and keep two decimals there. Exact values
 // still belong in tooltips.
-function octCompact(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number) || number < 0) return '—';
-  // the number and its unit stay together: without the nbsp a wrap left the
-  // bare "OCT" alone on the second line of a hint
-  const unit = '\u00a0OCT';
-  if (number >= 1e9) return `${(number / 1e9).toFixed(2)}B${unit}`;
-  if (number >= 1e6) return `${(number / 1e6).toFixed(2)}M${unit}`;
-  if (number >= 1e3) return `${(number / 1e3).toFixed(1)}K${unit}`;
-  return `${fixedAuto(number)}${unit}`;
-}
-
 function duration(seconds) {
   const value = Number(seconds);
   if (!Number.isFinite(value)) return '—';
@@ -545,21 +514,10 @@ function update(data) {
     netVersion.title = version ? `the chain network version this node reports (${version})` : '';
     netVersion.hidden = !version;
   }
-  $('connection').textContent = data.stale ? 'STALE' : data.online ? 'LIVE' : 'DEGRADED';
-  $('live-dot').className = `live-dot ${data.stale ? 'offline' : data.online ? 'online' : 'offline'}`;
-
-  // same source badge as the other two pages: the numbers come either from this
-  // node's own RPC or from the public fallback, and that changes how much to
-  // trust them
-  const sb = $('srcbadge');
-  if (sb) {
-    const local = data.source !== 'public';
-    sb.textContent = local ? 'local node' : 'public RPC';
-    sb.title = local
-      ? "reading this node's local Octra RPC"
-      : 'the local RPC did not answer, so these numbers come from the public RPC fallback';
-    sb.hidden = false;
-  }
+  // three states on this page (live / degraded / offline); the shared helper
+  // writes the label and the dot together so the two cannot disagree
+  renderConnection('connection', 'live-dot', data.stale ? 'offline' : data.online ? 'live' : 'degraded');
+  renderSourceBadge(data.source, "reading this node's local Octra RPC");
 }
 
 let inflight = null;
@@ -577,8 +535,7 @@ async function refresh() {
     update(await response.json());
   } catch (error) {
     if (error.name === 'AbortError') return;
-    $('connection').textContent = 'OFFLINE';
-    $('live-dot').className = 'live-dot offline';
+    renderConnection('connection', 'live-dot', 'offline');
   } finally {
     if (inflight === controller) inflight = null;
   }
@@ -591,44 +548,7 @@ $('copy').addEventListener('click', async () => {
   setTimeout(() => { $('copy').textContent = 'copy'; }, 1200);
 });
 
-function tick() {
-  if (document.hidden) return;
-  // the clock is split so phones can drop the seconds and the UTC suffix and
-  // keep the status box narrow; the full time is in the title
-  const iso = new Date().toISOString();
-  const hm = $('clock-hm');
-  const sec = $('clock-sec');
-  if (hm) {
-    hm.textContent = iso.slice(11, 16);
-    if (sec) sec.textContent = iso.slice(16, 19) + ' UTC';
-    const clock = $('clock');
-    if (clock) clock.title = `current UTC time · ${iso.slice(11, 19)}`;
-  } else {
-    $('clock').textContent = `${iso.slice(11, 19)} UTC`;
-  }
-}
-
-function renderRelease(release) {
-  if (!release) return;
-  if (release.repo) $('release-repo').textContent = release.repo;
-  if (release.repo_url) $('release-repo').href = release.repo_url;
-  if (release.branch) $('release-branch').textContent = release.branch;
-  $('release-commit').textContent = release.commit ? release.commit.slice(0, 12) : '—';
-  const at = $('release-commit-at');
-  if (release.commit_at) {
-    const when = new Date(release.commit_at);
-    if (!Number.isNaN(when.getTime())) {
-      at.dateTime = release.commit_at;
-      at.textContent = `${when.toISOString().slice(0, 16).replace('T', ' ')} utc`;
-    }
-  } else {
-    at.textContent = '—';
-  }
-}
-
 window.addEventListener('resize', () => drawCPUChart(cpuDisplay));
-tick();
-setInterval(tick, 1000);
 refresh();
 setInterval(refresh, REFRESH_MS);
 document.addEventListener('visibilitychange', () => {
