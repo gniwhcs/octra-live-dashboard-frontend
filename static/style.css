@@ -363,18 +363,6 @@ footer{padding-top:0}
 .validator-wallet b{font-weight:500;font-variant-numeric:tabular-nums}
 @media(max-width:680px){.validator-address-row{gap:8px}.validator-wallet{font-size:10px}}
 
-/* --- data-source badge next to the connection pill (local node vs public RPC),
-   matching the performance and decentralization pages --- */
-.badge{display:inline-block;padding:8px 10px;border:1px solid var(--muted);color:var(--muted);font:10px DM Mono,monospace;text-transform:lowercase;letter-spacing:.02em;white-space:nowrap}
-.badge.ok{border-color:var(--muted);color:var(--muted)}
-.badge[hidden]{display:none}
-#srcbadge{margin-left:0}
-#srcbadge .sbs{display:none}
-@media(max-width:680px){
-  #srcbadge{font-size:10px;padding:7px 6px}
-  #srcbadge .sbl{display:none}
-  #srcbadge .sbs{display:inline}
-}
 
 /* --- participation strip ---
    every unfilled box used to be alarm-red "missed", which read as a fault on a

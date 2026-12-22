@@ -241,7 +241,7 @@ footer b{color:var(--ink);font-weight:500}
 
 
 </style>
-<link rel="stylesheet" href="static/header.css?v=3">
+<link rel="stylesheet" href="static/header.css?v=4">
 </head>
 <body id="top">
 <main class="shell">
@@ -382,7 +382,7 @@ footer b{color:var(--ink);font-weight:500}
     <dl>
       <div><dt>voting weight</dt><dd>a validator's bond in raw units (1 OCT = 1,000,000 raw). The active set's weights come from <code>octra_validatorSetProof</code>; the sum is the total voting weight.</dd></div>
       <div><dt>bootstrap</dt><dd>opening validator set. These addresses are listed in <code>OCTRA_VALIDATORS</code> in the official node repository's <code>config/network.env</code> (the same set holds the state-sync exporter role), and the consensus pubkey on chain still matches the one the config names. It marks the chain's opening operators — it is not a claim about who owns them, and an address handed to another operator drops off once the key changes. They hold a majority of the voting weight, so the Nakamoto coefficients above are largely a count of them.</dd></div>
-      <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>the smallest number of validators whose combined voting weight exceeds that fraction of the total. Lower is more decentralised: ⅓ is the BFT safety threshold, ½ and ⅔ are majority / supermajority. It counts validator <b>addresses</b>, not operators — one operator can run several — so read it as a lower bound on concentration.</dd></div>
+      <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>the smallest number of validators whose combined voting weight exceeds that fraction of the total. <b>Higher is more decentralised</b>: 26 means you need 26 different validators to reach ⅓ of the stake, 1 means a single validator already holds it. ⅓ is the BFT safety threshold, ½ and ⅔ are majority / supermajority. It counts validator <b>addresses</b>, not operators — one operator can run several — so read it as a lower bound on concentration.</dd></div>
       <div><dt>hhi / hhi norm</dt><dd>Herfindahl–Hirschman index: sum of squared weight shares × 10,000, with a floor of 10,000 ÷ n for <i>n</i> validators. The market-share bands (1,500 / 2,500) do not apply to a validator set, so the page also shows <b>hhi norm</b> = (HHI − floor) ÷ (10,000 − floor): 0 means every validator has equal weight, 1 means one holds everything.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights, 0 = every validator equal, 1 = one holds everything.</dd></div>
       <div><dt>effective validators</dt><dd>1 ÷ sum of squared shares — the equivalent number of equally-sized validators for the same concentration (always ≤ n).</dd></div>
