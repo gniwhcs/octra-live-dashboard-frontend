@@ -121,8 +121,17 @@ function duration(seconds) {
 // voting weight, which is the only thing that makes the raw count readable.
 function renderProposedShare(performance, stakeSharePct) {
   const detail = $('epochs-proposed-detail');
-  const proposed = Number(performance.epochs_proposed);
-  const window = Number(performance.epochs_since_bonded);
+  const lifetime = Number(performance.epochs_proposed);
+  const lifetimeWindow = Number(performance.epochs_since_bonded);
+  // Prefer the recent window: the lifetime figure is averaged over ~76k epochs
+  // during which this validator's bond (and so its expected share of seals)
+  // changed several times, so it read "0.5x expected" while the last 2,000
+  // epochs - the window /performance ranks by - read "1.04x".
+  const recent = Number(performance.recent_sealed);
+  const recentWindow = Number(performance.recent_total);
+  const useRecent = Number.isFinite(recent) && Number.isFinite(recentWindow) && recentWindow > 0;
+  const proposed = useRecent ? recent : lifetime;
+  const window = useRecent ? recentWindow : lifetimeWindow;
   if (!Number.isFinite(proposed) || !Number.isFinite(window) || window <= 0) {
     detail.textContent = 'epochs this node sealed';
     detail.title = '';
@@ -135,10 +144,12 @@ function renderProposedShare(performance, stakeSharePct) {
   // validator's voting weight predicts. The long form lives in the tooltip.
   // The middot rides on the preceding word so a wrap never strands it alone.
   detail.textContent = efficiency
-    ? `${share.toFixed(2)}% of epochs\u00a0· ${efficiency.toFixed(2)}× expected`
-    : `${share.toFixed(2)}% of epochs since bonded`;
-  detail.title = `sealed ${num(proposed)} of ${num(window)} epochs since bonded`
-    + (expected ? ` · stake share is ${expected.toFixed(2)}%, so ${num(Math.round(window * expected / 100))} epochs expected (${efficiency.toFixed(2)}×)` : '');
+    ? `${share.toFixed(2)}% of last ${num(window)} epochs\u00a0· ${efficiency.toFixed(2)}× expected`
+    : `${share.toFixed(2)}% of last ${num(window)} epochs`;
+  detail.title = `sealed ${num(proposed)} of the last ${num(window)} epochs`
+    + (expected ? ` · stake share is ${expected.toFixed(2)}%, so ${num(Math.round(window * expected / 100))} epochs expected (${efficiency.toFixed(2)}×)` : '')
+    + (useRecent && Number.isFinite(lifetime) && Number.isFinite(lifetimeWindow)
+      ? ` · lifetime: ${num(lifetime)} of ${num(lifetimeWindow)} epochs since bonded (${(lifetime / lifetimeWindow * 100).toFixed(2)}%)` : '');
 }
 
 // The consensus card answers one question: are we finalizing, and is this node
@@ -194,9 +205,15 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
     // the epoch id is already the headline figure in the hero, so it is not
     // repeated here; this line carries only the vote tally for the current step.
     // Every sample is a snapshot of votes seen so far, so it only grows within
-    // a step, and the percentage is of quorum weight (not a headcount).
-    const pctText = quorumWeight > 0 && weight > 0
-      ? ` · ${num(Math.round((weight / quorumWeight) * 100))}% of quorum weight` : '';
+    // a step.
+    //
+    // The percentage used to be of quorum WEIGHT, which is 2/3 of the set's
+    // weight, so a full vote read "150% of quorum weight" and a routine one
+    // read "118%" - a share that cannot exceed 100% reading above it. It is
+    // now a share of the whole set's weight; quorum is the line the ring draws.
+    const setWeight = (validator.validators || []).reduce((sum, item) => sum + Number(item.weight || 0), 0);
+    const pctText = setWeight > 0 && weight > 0
+      ? ` · ${num(Math.round((weight / setWeight) * 100))}% of stake` : '';
     const roundText = round ? `round ${num(round)} · ` : '';
     $('head-lag').textContent = voters > 0
       ? `${roundText}${num(voters)} of ${num(setSize)} voted${pctText}`
@@ -285,6 +302,8 @@ function canvasContext(canvas) {
 // Top of the cpu axis: a constant, never recomputed from the window, so the
 // four guides (25/50/75/100% of it) stay where they are on every refresh.
 const CPU_AXIS_MAX = 100;
+// 61 samples at the backend's 1 s poll = 60 s
+const CPU_SAMPLES = 61;
 
 function drawCPUChart(series) {
   const canvas = $('cpu-chart');
@@ -319,7 +338,10 @@ function drawCPUChart(series) {
   context.textBaseline = 'alphabetic';
   if (series.length < 2) return;
 
-  const span = 30;
+  // the series now covers the 60 s the axis labels claim; span follows the
+  // buffer's capacity so a shorter series hugs the right edge instead of
+  // stretching to fill a window it does not cover
+  const span = Math.max(30, CPU_SAMPLES - 1);
   const plotWidth = width - gutter;
   context.beginPath();
   series.forEach((value, index) => {
@@ -423,13 +445,20 @@ function update(data) {
   if (serverHistory && serverHistory.length > 1) {
     // the node keeps its own rolling window, so the graph is full on first paint
     cpuHistory.length = 0;
-    cpuHistory.push(...serverHistory.slice(-31));
+    cpuHistory.push(...serverHistory.slice(-CPU_SAMPLES));
   } else {
     cpuHistory.push(cpu);
-    if (cpuHistory.length > 31) cpuHistory.shift();
+    if (cpuHistory.length > CPU_SAMPLES) cpuHistory.shift();
   }
   animateCPU();
   $('load').textContent = Number(host.load_1m || 0).toFixed(2);
+  // a load average means nothing without the core count it is divided by
+  const cores = Number(host.cpu_count || 0);
+  const coresNote = $('load-cores');
+  if (coresNote) {
+    coresNote.textContent = cores ? `of ${num(cores)} cores` : '';
+    coresNote.hidden = !cores;
+  }
   $('uptime').textContent = duration(performance.node_uptime_seconds ?? host.uptime_seconds);
   countTo('epochs-proposed', performance.epochs_proposed, v => num(Math.round(v)));
   renderProposedShare(performance, stakeShare);
@@ -441,8 +470,8 @@ function update(data) {
   if (price.updated_at) $('oct-price').title = `Updated ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`;
 
   renderRelease(data.release);
-  $('connection').textContent = data.online ? 'LIVE' : 'DEGRADED';
-  $('live-dot').className = `live-dot ${data.online ? 'online' : 'offline'}`;
+  $('connection').textContent = data.stale ? 'STALE' : data.online ? 'LIVE' : 'DEGRADED';
+  $('live-dot').className = `live-dot ${data.stale ? 'offline' : data.online ? 'online' : 'offline'}`;
 }
 
 let inflight = null;

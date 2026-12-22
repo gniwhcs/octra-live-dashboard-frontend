@@ -255,7 +255,9 @@ def cpu_sampler():
         with _cpu["lock"]:
             hist = _cpu["history"]
             hist.append(pct)
-            if len(hist) > 31:
+            # 61 samples at POLL_INTERVAL (1 s) = the 60-second window the page
+            # draws its axis for; 31 was half of it
+            if len(hist) > 61:
                 del hist[0]
         time.sleep(POLL_INTERVAL)
 
@@ -543,8 +545,16 @@ class EpochIndex:
             head = self.head
         reward_total_raw = 0
         epochs_proposed = 0
+        # the lifetime count is dominated by the validator's earliest, smallest
+        # bond; the last 2000 epochs is the comparable figure (and the same
+        # window the /performance page ranks by)
+        recent_sealed = 0
+        recent_total = 0
+        floor = head - 2000
         for eid in sorted(rows):
             row = rows[eid]
+            if eid > floor:
+                recent_total += 1
             recipients = row.get("reward_recipients") or []
             for rec in recipients:
                 if isinstance(rec, dict) and rec.get("address") == addr:
@@ -559,6 +569,8 @@ class EpochIndex:
             # the recipient role undercounted by exactly those epochs.
             if addr and row.get("finalized_by") == addr:
                 epochs_proposed += 1
+                if eid > floor:
+                    recent_sealed += 1
         marks = []
         if addr and rows:
             for eid in range(max(1, head - participation_total + 1), head + 1):
@@ -580,6 +592,8 @@ class EpochIndex:
             "reward_total_raw": reward_total_raw,
             "updated_at": self.updated_at,
             "epochs_proposed": epochs_proposed,
+            "recent_sealed": recent_sealed,
+            "recent_total": recent_total,
             "participation_marks": marks,
             "participation_low_epoch": (head - participation_total + 1) if head else None,
             "participation_high_epoch": head or None,
@@ -906,6 +920,7 @@ def build_snapshot():
             "cpu_used_pct": cpu,
             "cpu_history": cpu_history,
             "load_1m": read_load(),
+            "cpu_count": os.cpu_count() or 0,
             "uptime_seconds": host_uptime(),
         },
         "validator": validator_obj,
@@ -929,6 +944,10 @@ def build_snapshot():
         "performance": {
             "epochs_proposed": epoch["epochs_proposed"],
             "epochs_since_bonded": epochs_since_bonded,
+            # last-2000-epoch window, so the node page and the performance page
+            # quote the same efficiency instead of 0.5x vs 104%
+            "recent_sealed": epoch["recent_sealed"],
+            "recent_total": epoch["recent_total"],
             "node_uptime_seconds": node_uptime(),
         },
         "peers": peer_obj,

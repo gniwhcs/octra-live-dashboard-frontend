@@ -16,6 +16,8 @@
 .host-panel .panel-title{grid-column:1/-1}
 .host-panel .health-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:1px dotted var(--blue);align-items:stretch}.host-panel .gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;width:100%;padding:clamp(14px,2.2vh,26px) 16px}.host-panel .gauge>small{max-width:100%;line-height:1.35;text-align:center;white-space:pre-line}
 .host-panel .gauge-stats{display:grid;grid-template-rows:1fr 1fr;border-right:1px dotted var(--blue);min-width:0}.host-panel .gauge-stats span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:18px 10px;font:11px DM Mono,monospace;color:var(--ink);text-transform:lowercase;text-align:center}.host-panel .gauge-stats span+span{border-top:1px dotted var(--blue)}.host-panel .gauge-stats b{font:500 27px DM Mono,monospace;color:var(--blue)}
+.host-panel .gauge-stats i{display:block;font:9px DM Mono,monospace;font-style:normal;color:var(--muted);margin-top:4px}
+.host-panel .gauge-stats i[hidden]{display:none}
 /* The ring is pulled tight to whichever of the cell's width and height is
    shorter, so it fills the box instead of floating inside it. The cell is a
    size container on wide layouts (its height comes from the grid row, and size
