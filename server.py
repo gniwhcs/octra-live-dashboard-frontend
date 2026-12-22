@@ -940,7 +940,88 @@ def build_snapshot():
 # --------------------------------------------------------------- performance
 PERF_WINDOW = int(os.environ.get("OCTRA_DASH_PERF_WINDOW", "2000"))
 TX_PRIOR = 10.0   # seals of prior weight when shrinking a validator's tx rate
+SCORE_PRIOR = 10.0  # seals of prior weight when shrinking a validator's score
+LOW_CONFIDENCE = 0.75  # confidence below this = the score rests on a thin sample
 _PERF = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+PERF_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_PERF_HISTORY",
+    str(STATE_FILE.with_name("performance-history.json"))))
+PERF_HISTORY_BUCKET = 1800        # one point per 30 minutes
+PERF_HISTORY_KEEP = 7 * 86400     # one week of history
+_PERF_HISTORY = {"rows": None, "saved_at": 0.0, "lock": threading.Lock()}
+
+
+def _load_perf_history():
+    try:
+        blob = json.loads(PERF_HISTORY_FILE.read_text())
+        if isinstance(blob, list):
+            return [r for r in blob if isinstance(r, dict) and isinstance(r.get("t"), (int, float))]
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def _save_perf_history(rows):
+    try:
+        PERF_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PERF_HISTORY_FILE.with_suffix(PERF_HISTORY_FILE.suffix + ".tmp")
+        tmp.write_text(json.dumps(rows, separators=(",", ":")))
+        tmp.replace(PERF_HISTORY_FILE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def perf_history():
+    with _PERF_HISTORY["lock"]:
+        rows = _PERF_HISTORY["rows"]
+        if rows is None:
+            rows = _load_perf_history()
+            _PERF_HISTORY["rows"] = rows
+        return list(rows)
+
+
+def record_perf_history(point, active=None):
+    """Half-hourly series of the ranking: median score, top-5 seal share and
+    every validator's rank and score, so the page can show movement over time.
+
+    The file is rewritten at most once every two minutes: the sampler runs
+    every four seconds and the blob holds one entry per validator per sample."""
+    now = int(point["t"])
+    with _PERF_HISTORY["lock"]:
+        rows = _PERF_HISTORY["rows"]
+        if rows is None:
+            rows = _load_perf_history()
+        if rows and now - int(rows[-1]["t"]) < PERF_HISTORY_BUCKET:
+            rows[-1] = point
+        else:
+            rows.append(point)
+        cutoff = now - PERF_HISTORY_KEEP
+        rows[:] = [r for r in rows if int(r["t"]) >= cutoff]
+        if active is not None:
+            for r in rows:
+                for key in ("r", "s"):
+                    if isinstance(r.get(key), dict):
+                        for addr in list(r[key]):
+                            if addr not in active:
+                                del r[key][addr]
+        _PERF_HISTORY["rows"] = rows
+        if now - _PERF_HISTORY["saved_at"] >= 120:
+            _save_perf_history(rows)
+            _PERF_HISTORY["saved_at"] = now
+        return rows
+
+
+def perf_history_at(rows, seconds):
+    """The stored point closest to `seconds` ago, or None when the history
+    does not reach that far back yet."""
+    if not rows:
+        return None
+    newest = int(rows[-1]["t"])
+    target = newest - int(seconds)
+    older = [r for r in rows if int(r["t"]) <= target]
+    if not older:
+        return None
+    return older[-1]
 
 
 def _median(seq):
@@ -1104,15 +1185,21 @@ def build_performance():
                      does not buy a better score
       recency        exponential decay of the gap since the validator last
                      sealed an epoch, relative to its expected interval
-      consistency    share of inter-seal intervals within 2x the expected
-                     interval, normalised to its random baseline (1 - e^-2),
-                     so a healthy validator reads 1.0 regardless of how many
-                     seals it has
+      consistency    pass rate of inter-seal gaps <= 2x the expected interval,
+                     divided by the random baseline (1 - e^-2 ~ 0.865), so a
+                     healthy validator reads 1.0 regardless of how many seals
+                     it has
       throughput     transactions per sealed epoch vs the 90th percentile of
                      the set (only the top ~10 % reach 1.0)
 
+    The composite is then shrunk toward the field median with an empirical
+    Bayes step (score = min(raw, (sealed.raw + k.median) / (sealed + k)),
+    k = SCORE_PRIOR): a validator that reads 100 on 4 lucky seals is pulled
+    back toward the field, while a well-measured 100 is left alone.
+
     Equal scores are broken by `confidence` (sealed / (sealed + 10)), so
-    better-measured validators rank above lucky small samples.
+    better-measured validators rank above lucky small samples; rows whose
+    confidence is below LOW_CONFIDENCE are flagged `low_confidence`.
     """
     status, _ = try_rpc("node_status", timeout=1.5)
     source_url = RPC_URL
@@ -1262,10 +1349,10 @@ def build_performance():
         prior_rate = net_median_tx
         shrunk = ((txs[addr] + prior_rate * TX_PRIOR) / (sealed + TX_PRIOR)) if sealed else 0.0
         throughput = min(1.0, shrunk / tx_cap) if sealed else 0.0
-        score = 100 * (0.45 * availability + 0.20 * recency + 0.20 * consistency + 0.15 * throughput)
+        raw_score = 100 * (0.45 * availability + 0.20 * recency + 0.20 * consistency + 0.15 * throughput)
         # How much evidence backs the score: a validator with 250 seals has a
-        # well-measured record; one with 6 seals could be lucky. Used to break
-        # ties at equal score (and exposed so the UI can show it).
+        # well-measured record; one with 6 seals could be lucky. Used to shrink
+        # the score toward the field median, to break ties, and shown in the UI.
         confidence = sealed / (sealed + 10.0) if sealed else 0.0
         label = LABELS.get(addr) or (NODE_LABEL if addr == own_address else "")
         # opening validator set: address listed in the official node config, and
@@ -1300,8 +1387,19 @@ def build_performance():
             "throughput": round(throughput, 3),
             "consistency_baseline": round(consistency_baseline, 3),
             "confidence": round(confidence, 3),
-            "score": round(score, 1),
+            "raw_score": round(raw_score, 1),
+            "score": round(raw_score, 1),
         })
+    # Empirical-Bayes shrinkage of the composite toward the field median: a
+    # validator with 4 seals that happened to read 100 is evidence for "fine,
+    # maybe", not for "best in the set"; one with 250 seals is left alone.
+    # Both numbers are kept so the UI can show the raw measurement too.
+    field_median = _median([r["raw_score"] for r in out]) or 0.0
+    for r in out:
+        n = r["sealed"]
+        shrunk = ((n * r["raw_score"] + SCORE_PRIOR * field_median) / (n + SCORE_PRIOR)) if n else field_median
+        r["score"] = round(shrunk, 1)
+        r["low_confidence"] = r["confidence"] < LOW_CONFIDENCE
     # equal scores are broken by evidence strength (more seals = better
     # measured), so a 550k validator with 250 seals ranks above a 10k
     # validator with 6 seals that happened to hit the same score
@@ -1312,14 +1410,30 @@ def build_performance():
     effs = sorted(r["efficiency_pct"] for r in out)
     times = sorted(float(r["finalized_at"]) for r in window
                    if isinstance(r.get("finalized_at"), (int, float)))
-    cad = [b - a for a, b in zip(times, times[1:]) if b > a]
+    cad = sorted(b - a for a, b in zip(times, times[1:]) if b > a)
 
     def q(seq, p):
+        """Nearest-rank percentile of an already-sorted sequence: the smallest
+        element with at least p of the sample at or below it. The old version
+        indexed seq[int(p*(n-1))] assuming sorted input, so p95 on the unsorted
+        gap list picked an arbitrary element (and read below the median)."""
         if not seq:
             return None
-        return seq[min(len(seq) - 1, int(p * (len(seq) - 1)))]
+        k = math.ceil(p * len(seq)) - 1
+        return seq[max(0, min(len(seq) - 1, k))]
 
-    return {
+    window_seconds = None
+    if len(times) >= 2:
+        window_seconds = round(times[-1] - times[0], 1)
+    elif cad:
+        window_seconds = round(sum(cad), 1)
+    # seal share of the top five by weight, straight from the epoch index
+    by_weight = sorted(out, key=lambda r: -r["weight"])
+    top5_seals = sum(r["sealed"] for r in by_weight[:5])
+    attributed_now = attributed
+    top5_share_pct = round(top5_seals / attributed_now * 100, 1) if attributed_now else None
+
+    payload = {
         "generated_at": time.time(),
         "source": "local" if source_url == RPC_URL else "public",
         "head_epoch": head,
@@ -1343,6 +1457,8 @@ def build_performance():
             "epochs": epochs,
             "first": window[0]["epoch_id"],
             "last": window[-1]["epoch_id"],
+            "hours": round(window_seconds / 3600.0, 2) if window_seconds else None,
+            "seconds": window_seconds,
             "attributed_epochs": attributed,
             "cadence_median_seconds": round(_median(cad), 2) if cad else None,
             "cadence_p95_seconds": round(q(cad, 0.95), 2) if cad else None,
@@ -1363,9 +1479,59 @@ def build_performance():
             "stale": sum(1 for r in out if r["epochs_since"] > 2 * r["expected_gap"]),
             "new_validators": sum(1 for r in out if r["is_new"]),
             "established_validators": sum(1 for r in out if not r["is_new"]),
+            "low_confidence": sum(1 for r in out if r["low_confidence"]),
+            "top5_seal_share_pct": top5_share_pct,
+            "median_raw_score": round(field_median, 1) if out else None,
+            "share_distribution_seen": any(r["rewards_share_raw"] for r in out),
         },
         "validators": out,
     }
+    return _with_perf_history(payload)
+
+
+def _with_perf_history(payload):
+    """Attach the half-hourly ranking history + the deltas the page shows.
+
+    Kept in the same shape as the decentralisation history: one point per 30
+    minutes for a week, holding the set median score, the top-5 seal share and
+    each validator's rank/score so a validator's movement over time is visible.
+    """
+    if payload is None:
+        return None
+    rows_now = payload["validators"]
+    point = {
+        "t": int(time.time()),
+        "head": payload["head_epoch"],
+        "med": payload["summary"]["median_score"],
+        "top5": payload["summary"]["top5_seal_share_pct"],
+        "lowconf": payload["summary"]["low_confidence"],
+        "r": {r["address"]: r["rank"] for r in rows_now},
+        "s": {r["address"]: r["score"] for r in rows_now},
+    }
+    rows = record_perf_history(point, active=set(point["r"]))
+    keep = ("t", "med", "top5", "lowconf")
+    payload["history"] = [{k: r.get(k) for k in keep} for r in rows]
+    deltas = {}
+    for label, secs in (("day", 86400), ("week", 7 * 86400)):
+        back = perf_history_at(rows, secs)
+        if back is None:
+            deltas[label] = {k: None for k in ("med", "top5", "lowconf")}
+            continue
+        deltas[label] = {
+            k: (round((point[k] - back[k]), 2) if isinstance(point.get(k), (int, float))
+                and isinstance(back.get(k), (int, float)) else None)
+            for k in ("med", "top5", "lowconf")
+        }
+    payload["deltas"] = deltas
+    # per-validator history, only for addresses still in the set
+    hist = {}
+    for r in rows:
+        ranks = r.get("r") or {}
+        scores = r.get("s") or {}
+        for addr, rank in ranks.items():
+            hist.setdefault(addr, []).append([int(r["t"]), rank, scores.get(addr)])
+    payload["rank_history"] = hist
+    return payload
 
 
 def backfill_tx_counts(limit=None):
