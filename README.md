@@ -320,8 +320,9 @@ Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` 
 
   "window": {                          // the 2,000-epoch scoring window
     "epochs": 2000, "first": 2843110, "last": 2845109,
+    "hours": 2.52, "seconds": 9068.4,  // how much wall-clock time 2,000 epochs is
     "attributed_epochs": 1958,         // epochs whose finalizer is in the set
-    "cadence_median_seconds": 4.4, "cadence_p95_seconds": 3.31,
+    "cadence_median_seconds": 4.4, "cadence_p95_seconds": 12.9,  // nearest-rank over the sorted gap list
     "tx_per_epoch_mean": 10.78, "tx_per_epoch_median": 6.0,
     "tx_per_epoch_cap": 12.28,         // p90 of shrunk tx/seal, scales throughput
     "tx_total": 21558
@@ -331,7 +332,11 @@ Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` 
     "median_score": 93.6, "mean_score": 85.7, "p25_score": 86.2, "p75_score": 95.3,
     "median_efficiency_pct": 103.6,
     "healthy": 31, "degraded": 6, "at_risk": 3, "stale": 5,
-    "new_validators": 0, "established_validators": 40
+    "new_validators": 0, "established_validators": 40,
+    "low_confidence": 27,              // confidence < 0.75: the score rests on a thin sample
+    "top5_seal_share_pct": 50.4,       // share of attributed epochs sealed by the 5 heaviest
+    "median_raw_score": 90.8,          // field median before shrinkage
+    "share_distribution_seen": false   // false = no validator-share payout in this window
   },
 
   "validators": [                      // one row per active-set member
@@ -350,14 +355,28 @@ Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` 
       "consistency": 1.0, "throughput": 1.0,
       "consistency_baseline": 0.865,   // 1−e⁻², the random expectation
       "confidence": 0.908,             // sealed ÷ (sealed + 10)
-      "score": 100.0, "rank": 1
+      "low_confidence": false,         // confidence < 0.75
+      "raw_score": 100.0,              // the weighted components before shrinkage
+      "score": 99.7, "rank": 1
     }
   ]
 }
 ```
 
-`score` = 100 × (0.45·availability + 0.20·recency + 0.20·consistency +
-0.15·throughput). `expected` is integrated over the weight each validator
+`raw_score` = 100 × (0.45·availability + 0.20·recency + 0.20·consistency +
+0.15·throughput). `score` shrinks only the **optimistic excess** of `raw_score`
+over the field median, with `SCORE_PRIOR` = 25 seals of prior:
+
+    score = raw − (1 − sealed / (sealed + 25)) · max(0, raw − median(raw))
+
+so a validator with 4 seals that reads 100 loses most of its 9-point lead over
+the field (→ ~95.6), a 200-seal validator keeps ~89 % of its lead, and
+anything at or below the median is left exactly as measured (a validator with
+no seals still scores ~5 rather than being floated up to the median). Equal
+scores are broken by `confidence`. Rows with `confidence` < `LOW_CONFIDENCE`
+(0.75, i.e. under ~30 seals) are flagged `low_confidence`.
+
+`expected` is integrated over the weight each validator
 **actually held in each epoch** of the window: a bond or withdrawal mid-window
 changes the share only from that epoch onward, so a bond increase is not scored
 as missed seals while the window still contains older epochs (and a late joiner
@@ -365,6 +384,26 @@ is not penalised for epochs before it bonded). This needs a small bond history
 scanned from `octra_transactionsByEpoch` (`validator_bond` / `validator_withdraw`)
 and cached in the backend. `throughput` is tx/seal shrunk toward the network
 median and divided by the 90th percentile of the set, capped at 1.
+
+`consistency` is `pass_rate ÷ (1 − e⁻²)`: `pass_rate` is the share of
+inter-seal gaps within 2× the validator's expected gap, and dividing by 0.865
+(the value a validator sealing at random with its own weight would reach)
+makes it read 1.0 for a healthy validator at any sample size. `cadence_p95`
+and the score quartiles use a nearest-rank percentile over a **sorted** list.
+
+```jsonc
+  "history": [                          // one point per 30 min, kept 7 days
+    { "t": 1797961200, "med": 90.8, "top5": 50.4, "lowconf": 27 }
+  ],
+  "rank_history": {                     // per validator: [t, rank, score]
+    "oct…": [[1797961200, 1, 99.7], [1797963000, 1, 99.6]]
+  },
+  "deltas": {
+    "day":  { "med": 0.4, "top5": -0.7, "lowconf": 0 },
+    "week": { "med": null, "top5": null, "lowconf": null }   // null: no sample that old yet
+  }
+}
+```
 
 `rewards_raw` is **all** reward the validator received in the window, summed
 over every role in `epoch_summaries[].reward_recipients`: the once-a-day

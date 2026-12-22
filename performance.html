@@ -87,9 +87,9 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .crow .cname .tag{color:#1737f7}
 .crow .cname .chip{display:inline-block;margin-left:6px;padding:0 5px;border:1px dashed #1737f7;color:#1737f7;font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.05em}
 .crow .cname .chip.boot{border-color:#007834;color:#007834}
-.crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18)}
+.crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18);z-index:2;pointer-events:none}
 .crow .ctrack .thr{position:absolute;top:0;bottom:0;left:80%;border-left:1px dashed rgba(0,0,219,.55)}
-.crow .ctrack .seg{display:block;height:100%;float:left}
+.crow .ctrack .seg{display:block;height:100%;float:left;position:relative;z-index:1}
 .chartaxis{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr) 128px;grid-template-areas:"name ticks num";gap:10px;font:10px "DM Mono",monospace;color:var(--muted);margin-top:3px}
 .chartaxis .ticks{grid-area:ticks;display:flex;justify-content:space-between;border-top:1px dotted var(--blue);padding-top:4px}
 .chartlegend{font:10px "DM Mono",monospace;color:var(--muted);margin-top:6px;grid-area:num}
@@ -271,7 +271,7 @@ footer b{color:var(--ink);font-weight:500}
   <section class="panel">
     <div class="panel-title"><div><span>score components</span><small>normalised 0–100 per component, sorted by final rank · consistency = (share of inter-seal gaps within 2× the expected gap) ÷ (1−e⁻² ≈ 86.5 %), so the green segment fills exactly when 86.5 % of gaps are on time · throughput = tx per sealed epoch ÷ 90th percentile of the set, shrunk toward the network median (10-seal prior)</small></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15% (tx/seal ÷ p90, shrunk)</span><span id="baselegend"><i class="dash"></i>consistency baseline 1−e⁻² ≈ 86.5 % → reads 1.0</span></div>
+      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15% (tx/seal ÷ p90, shrunk)</span><span><i class="dash"></i><span id="baselegend">consistency baseline 1−e⁻² ≈ 86.5 % → reads 1.0</span></span></div>
       <div class="chart" id="comp" role="img" aria-label="Score components per validator"></div>
       <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score</span></div>
     </div>
