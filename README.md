@@ -395,8 +395,8 @@ and the score quartiles use a nearest-rank percentile over a **sorted** list.
   "history": [                          // one point per 30 min, kept 7 days
     { "t": 1797961200, "med": 90.8, "top5": 50.4, "lowconf": 27 }
   ],
-  "rank_history": {                     // per validator: [t, rank, score]
-    "oct…": [[1797961200, 1, 99.7], [1797963000, 1, 99.6]]
+  "rank_history": {                     // per validator: [t, rank], last 24 h of samples
+    "oct…": [[1797961200, 1], [1797963000, 1]]
   },
   "deltas": {
     "day":  { "med": 0.4, "top5": -0.7, "lowconf": 0 },

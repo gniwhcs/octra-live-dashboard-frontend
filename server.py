@@ -948,6 +948,7 @@ PERF_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_PERF_HISTORY",
     str(STATE_FILE.with_name("performance-history.json"))))
 PERF_HISTORY_BUCKET = 1800        # one point per 30 minutes
 PERF_HISTORY_KEEP = 7 * 86400     # one week of history
+RANK_HISTORY_POINTS = 48         # ranks shipped to the page: 24 h of samples
 _PERF_HISTORY = {"rows": None, "saved_at": 0.0, "lock": threading.Lock()}
 
 
@@ -999,11 +1000,10 @@ def record_perf_history(point, active=None):
         rows[:] = [r for r in rows if int(r["t"]) >= cutoff]
         if active is not None:
             for r in rows:
-                for key in ("r", "s"):
-                    if isinstance(r.get(key), dict):
-                        for addr in list(r[key]):
-                            if addr not in active:
-                                del r[key][addr]
+                if isinstance(r.get("r"), dict):
+                    for addr in list(r["r"]):
+                        if addr not in active:
+                            del r["r"][addr]
         _PERF_HISTORY["rows"] = rows
         if now - _PERF_HISTORY["saved_at"] >= 120:
             _save_perf_history(rows)
@@ -1519,7 +1519,6 @@ def _with_perf_history(payload):
         "top5": payload["summary"]["top5_seal_share_pct"],
         "lowconf": payload["summary"]["low_confidence"],
         "r": {r["address"]: r["rank"] for r in rows_now},
-        "s": {r["address"]: r["score"] for r in rows_now},
     }
     rows = record_perf_history(point, active=set(point["r"]))
     keep = ("t", "med", "top5", "lowconf")
@@ -1536,13 +1535,14 @@ def _with_perf_history(payload):
             for k in ("med", "top5", "lowconf")
         }
     payload["deltas"] = deltas
-    # per-validator history, only for addresses still in the set
+    # Per-validator rank history, for addresses still in the set. The page only
+    # needs a few hours of it (rank movement since a baseline sample), so the
+    # series is truncated to the last RANK_HISTORY_POINTS samples: the full
+    # week lives on disk but is not shipped on a 2 s poll.
     hist = {}
-    for r in rows:
-        ranks = r.get("r") or {}
-        scores = r.get("s") or {}
-        for addr, rank in ranks.items():
-            hist.setdefault(addr, []).append([int(r["t"]), rank, scores.get(addr)])
+    for r in rows[-RANK_HISTORY_POINTS:]:
+        for addr, rank in (r.get("r") or {}).items():
+            hist.setdefault(addr, []).append([int(r["t"]), rank])
     payload["rank_history"] = hist
     return payload
 
