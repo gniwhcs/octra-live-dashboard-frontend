@@ -2045,6 +2045,10 @@ def build_decentralization():
         "generated_at": time.time(),
         "source": "local" if source_url == RPC_URL else "public",
         "head_epoch": head,
+        # the same build stamp the node page's footer shows, so all three
+        # footers can print one identical node line
+        "release": read_release(),
+        "network_version": status.get("network_version"),
         "own_address": own_address,
         "own_label": NODE_LABEL,
         "validator_count": n,

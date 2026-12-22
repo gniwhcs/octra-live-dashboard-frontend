@@ -198,8 +198,8 @@ tr.newrow td.addr{color:var(--muted)}
 td .eff{display:inline-flex;align-items:center;gap:7px}
 td .eff i{display:inline-block;height:6px;border-radius:1px;background:var(--blue)}
 td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
-footer{display:flex;justify-content:space-between;gap:16px;padding:22px 0;font:10px DM Mono;color:var(--blue);text-transform:lowercase;flex-wrap:wrap}
-footer b{color:var(--ink);font-weight:500}
+
+
 @media(max-width:1050px){.shell{width:calc(100% - 48px)}.hero{grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:32px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(4n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+4){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .strip dl{grid-template-columns:repeat(6,minmax(0,1fr))}.statbox .strip dl>div{grid-column:span 2;border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(4),.statbox .strip dl>div:nth-child(5){grid-column:span 3;border-top:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}}
 @media(max-width:680px){
   .table-wrap{overflow-x:visible}
@@ -217,12 +217,12 @@ footer b{color:var(--ink);font-weight:500}
   tbody tr.own{border-left:3px solid #b35c00;background:#fff7e6;padding-left:0}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
-@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.hero{grid-template-columns:minmax(0,1fr);gap:18px;padding:40px 0 24px}.hero h2{font-size:52px;white-space:normal;overflow-wrap:anywhere}.epoch-row strong{font-size:38px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}.panel-body{padding:14px 16px 18px}footer{flex-direction:column;line-height:1.6}}
+@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.hero{grid-template-columns:minmax(0,1fr);gap:18px;padding:40px 0 24px}.hero h2{font-size:52px;white-space:normal;overflow-wrap:anywhere}.epoch-row strong{font-size:38px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}.panel-body{padding:14px 16px 18px}}
 @media (prefers-reduced-motion: reduce){.sync-ring{transition:none}}
 
 
 </style>
-<link rel="stylesheet" href="static/header.css?v=7">
+<link rel="stylesheet" href="static/header.css?v=8">
 </head>
 <body id="top">
 <main class="shell">
@@ -379,7 +379,7 @@ footer b{color:var(--ink);font-weight:500}
   </section>
 
   <footer>
-    <span>source: octra mainnet node — <code>octra_validatorSetProof</code> for weights and <code>epoch_summaries</code> for seals</span>
+    <span class="release">source: <a id="release-repo" href="https://github.com/octra-labs/lite_node" target="_blank" rel="noopener">octra-labs/lite_node</a> · <span id="release-branch">main</span> @ <b id="release-commit">—</b> · <time id="release-commit-at" datetime="">—</time> · <span id="net-version" hidden></span></span>
     <span>epoch <b id="foot-epoch">—</b> · <b id="foot-stale"></b> · refresh <b id="foot-refresh">—</b></span>
     <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
   </footer>
@@ -408,6 +408,36 @@ function octShort(value) {
 }
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+// Footer build stamp — the same three facts the node dashboard prints, so all
+// three pages end with one identical source line.
+function renderRelease(release, networkVersion) {
+  if (release) {
+    if (release.repo && $('release-repo')) $('release-repo').textContent = release.repo;
+    if (release.repo_url && $('release-repo')) $('release-repo').href = release.repo_url;
+    if (release.branch && $('release-branch')) $('release-branch').textContent = release.branch;
+    if ($('release-commit')) $('release-commit').textContent = release.commit ? release.commit.slice(0, 12) : '—';
+    const at = $('release-commit-at');
+    if (at) {
+      if (release.commit_at) {
+        const when = new Date(release.commit_at);
+        if (!Number.isNaN(when.getTime())) {
+          at.dateTime = release.commit_at;
+          at.textContent = when.toISOString().slice(0, 16).replace('T', ' ') + ' utc';
+        }
+      } else {
+        at.textContent = '—';
+      }
+    }
+  }
+  const nv = $('net-version');
+  if (nv) {
+    const version = networkVersion ? String(networkVersion) : '';
+    nv.textContent = version ? 'network ' + version : '';
+    nv.title = version ? 'the chain network version this node reports (' + version + ')' : '';
+    nv.hidden = !version;
+  }
+}
+
 function tick() {
   // split clock: phones drop the seconds + UTC suffix to keep the status box narrow
   const iso = new Date().toISOString();
@@ -474,6 +504,7 @@ function render(D) {
   $('gini').textContent = fmt(D.gini, 3);
   $('foot-epoch').textContent = Number(D.head_epoch).toLocaleString();
   $('foot-refresh').textContent = `${REFRESH_MS / 1000} s`;
+  renderRelease(D.release, D.network_version);
   $('foot-stale').textContent = D.stale ? 'cached' : 'live';
 
   // data source badge: local node, or the public RPC fallback
