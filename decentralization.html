@@ -345,7 +345,7 @@ footer b{color:var(--ink);font-weight:500}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>comparison with other chains</span><small>Nakamoto coefficient (validators needed for &gt;⅓ of stake) · only major proof-of-stake chains, privacy chains and Bitcoin (mining pools, PoW) · Octra highlighted · sources nakaflow.io, mempool.space</small></div></div>
+    <div class="panel-title"><div><span>comparison with other chains</span><small id="cmpsub">Nakamoto coefficient (validators needed for &gt;⅓ of stake — <b>higher = more decentralised</b>) · only major proof-of-stake chains, privacy chains and Bitcoin (mining pools, PoW) · Octra highlighted · sources nakaflow.io, mempool.space</small></div></div>
     <div class="panel-body">
       <div class="cmpsum" id="cmpsummary"></div>
       <div class="cmpsort"><span>sort:</span>
@@ -675,14 +675,23 @@ let LAST = null;
 const bootChip = (r, cls = '') => r.category === 'bootstrap'
   ? '<span class="chip boot' + cls + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
   : '';
-// dir 1 = ascending Nakamoto = most decentralised (fewest validators for ⅓) first
-const CMP_SORT = { dir: 1 };
+// HIGHER nakamoto coefficient = MORE decentralised: the coefficient is the
+// number of validators that together hold >1/3 of the weight. 26 means it
+// takes 26 of them to reach a third (spread out); 1 means one entity already
+// does (concentrated). So "most decentralised first" is DESCENDING nakamoto,
+// which is also the order the server ranks by (octra_rank 1 = most
+// decentralised, i.e. position in a descending list).
+//   order: 'most' -> b.nakamoto - a.nakamoto   (big coefficients at the top)
+//          'least' -> a.nakamoto - b.nakamoto  (small coefficients at the top)
+const CMP_SORT = { order: 'most' };
+const CMP_BUTTON_ORDER = { desc: 'most', asc: 'least' };
 
 function renderComparison() {
   const c = LAST.comparison;
   if (!c) return;
-  const list = [...c.chains].sort((a, b) =>
-    CMP_SORT.dir === 1 ? a.nakamoto - b.nakamoto : b.nakamoto - a.nakamoto);
+  const list = [...c.chains].sort((a, b) => CMP_SORT.order === 'most'
+    ? b.nakamoto - a.nakamoto
+    : a.nakamoto - b.nakamoto);
   const max = Math.max(...list.map(x => x.nakamoto), 1);
   $('cmp').innerHTML = list.map(x =>
     (() => {
@@ -712,17 +721,13 @@ function renderComparison() {
     + ' · the other ' + (c.total - 1) + ' sit at a median of <b>' + c.median_other + '</b>'
     + ' · Bitcoin\'s row counts mining pools, not validators';
   document.querySelectorAll('.cmpsort button').forEach(b => {
-    // the "desc" button is the one labelled "most decentralised first", which is
-    // the ascending-Nakamoto order
-    b.classList.toggle('on', b.dataset.cmp === 'desc' ? CMP_SORT.dir === 1 : CMP_SORT.dir === -1);
+    b.classList.toggle('on', CMP_BUTTON_ORDER[b.dataset.cmp] === CMP_SORT.order);
   });
 }
 
 document.querySelectorAll('.cmpsort button').forEach(btn => {
   btn.addEventListener('click', () => {
-    // data-cmp="desc" is the button labelled "most decentralised first": on the
-    // Nakamoto axis, most decentralised = smallest coefficient = ascending
-    CMP_SORT.dir = btn.dataset.cmp === 'desc' ? 1 : -1;
+    CMP_SORT.order = CMP_BUTTON_ORDER[btn.dataset.cmp];
     renderComparison();
   });
 });
