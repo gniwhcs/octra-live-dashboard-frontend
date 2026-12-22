@@ -33,10 +33,13 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .epoch-row{display:flex;align-items:baseline;gap:18px}
 .epoch-label{font:16px DM Mono,monospace;color:var(--blue)}
 .epoch-row strong{font:500 clamp(42px,5vw,76px) DM Mono,monospace;color:var(--ink);letter-spacing:-.07em}
-.cadence-row{display:flex;align-items:baseline;gap:10px;color:var(--muted);margin-top:13px;font-family:DM Mono,monospace}
-.cadence-row span{font-size:10px;text-transform:lowercase}
-.cadence-row strong{font-size:13px;font-weight:600;color:var(--blue)}
-.cadence-row small{font-size:10px;opacity:.8}
+/* the two rows (block cadence, scoring window) line up in columns: a fixed
+   label column keeps the values and the notes vertically aligned */
+.cadence-row{display:grid;grid-template-columns:96px 74px 1fr;align-items:baseline;gap:0 10px;color:var(--muted);margin-top:13px;font-family:DM Mono,monospace}
+.cadence-row span{font-size:10px;text-transform:lowercase;white-space:nowrap}
+.cadence-row strong{font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap}
+@media(max-width:420px){.cadence-row{grid-template-columns:1fr auto}.cadence-row small{grid-column:1/-1;margin-left:0}}
+.cadence-row small{font-size:10px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sync-card{min-height:clamp(268px,34vh,340px);background:var(--blue);color:#fff;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;padding:38px}
 .sync-ring{--pct:50;display:grid;place-content:center;width:130px;height:130px;border-radius:50%;background:conic-gradient(#fff calc(var(--pct)*1%),#3a3aed 0);position:relative;transition:--pct .9s cubic-bezier(.22,.7,.24,1)}
 .sync-ring:after{content:"";position:absolute;inset:10px;border-radius:50%;background:var(--blue)}
@@ -151,9 +154,11 @@ td .eff{display:inline-flex;align-items:center;gap:7px}
 td .eff i{display:inline-block;height:6px;border-radius:1px;background:var(--blue)}
 td .eff.over i{background:var(--good)} td .eff.under i{background:var(--bad)}
 /* data-source badge next to the connection pill (local node vs public RPC) */
-.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px;letter-spacing:.02em}
+.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px;letter-spacing:.02em;white-space:nowrap}
 .badge.ok{border-color:var(--muted);color:var(--muted)}
 .badge[hidden]{display:none}
+#srcbadge{margin-left:0}
+@media(max-width:680px){#srcbadge{font-size:9px;padding:6px 6px;margin-left:0}}
 /* low-confidence flag: the score rests on a thin sample */
 .chip.lowconf{border:1px dashed #c56700;color:#c56700;text-transform:lowercase}
 /* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
