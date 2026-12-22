@@ -4,6 +4,14 @@ Static frontend for the live Octra mainnet validator dashboard.
 
 **Live:** <https://schnode.exe.xyz/> (mainnet validator `octra schnode`)
 
+Three pages share one header and link to each other:
+
+| page | what it shows | data endpoint |
+| --- | --- | --- |
+| `/` | this validator node: stake, rewards, consensus, host health | `/api/snapshot` |
+| `/performance` | every validator in the active set, scored and ranked | `/api/performance` |
+| `/decentralization` | stake concentration, Lorenz curve, Nakamoto coefficient, cross-chain comparison | `/api/decentralization` |
+
 ![Octra](static/logo.svg)
 
 ## Included
@@ -15,6 +23,11 @@ Static frontend for the live Octra mainnet validator dashboard.
 - Live reward freshness state and deployed source revision metadata
 - Participating-epoch marks, cadence, validator quorum / set size
 - Official Octra SVG logo and favicon
+- Validator performance ranking (`performance.html`) — composite score, component
+  breakdown, efficiency and throughput, sortable table
+- Stake decentralisation view (`decentralization.html`) — Gini, HHI, effective
+  validators, cumulative/Lorenz charts, Nakamoto coefficient (⅓, ½, ⅔), plus a
+  comparison against other proof-of-stake chains and Bitcoin mining pools
 
 No validator keys, wallet files, databases, backend code, or node data are included.
 
@@ -22,6 +35,8 @@ No validator keys, wallet files, databases, backend code, or node data are inclu
 
 ```text
 index.html
+performance.html
+decentralization.html
 static/
   logo.svg
   script.js
@@ -30,14 +45,28 @@ static/
 ```
 
 `static/header.css` holds the shared topbar (brand lockup, page navigation, price
-ticker, status pill). The deployed site links the same file from
-`/performance` and `/decentralization` so all three headers are pixel-identical;
-`style.css` carries the dashboard-only rules.
+ticker, status pill). All three pages link the same file so their headers are
+pixel-identical; `style.css` carries the dashboard-only rules. The two sub-pages
+keep their own styles and scripts inline, since they do not share the dashboard's
+panels.
 
 ## Deployment
 
 The site is pure static files; serve this directory with any web server and put
-a backend at `/api/snapshot` on the same origin.
+a backend on the same origin at `/api/snapshot`, `/api/performance` and
+`/api/decentralization`.
+
+The two sub-pages are linked at extensionless paths (`/performance`,
+`/decentralization`), so the server must resolve those to the `.html` files.
+With nginx, either add the clean-URL rule or the two explicit locations:
+
+```nginx
+location / { try_files $uri $uri.html =404; }
+
+# or, explicitly
+location = /performance      { try_files /performance.html =404; }
+location = /decentralization { try_files /decentralization.html =404; }
+```
 
 ```sh
 # static-only preview (API calls will 404 until a backend is running)
@@ -57,6 +86,10 @@ The backend should expose **only** read-only, aggregated snapshot data:
   last good value per field so the UI cannot show a wrong epoch.
 - Do not serve wallet files, key material, environment files or node data
   directories.
+- Every value the pages interpolate into HTML is escaped in the browser, but the
+  backend should still treat third-party inputs (validator labels, chain names,
+  mining-pool names, registry addresses) as untrusted text and clamp them to
+  short plain strings.
 
 ## Data source
 
@@ -164,6 +197,115 @@ on that API.
   }
 }
 ```
+
+### Performance schema — `GET /api/performance`
+
+Served to `performance.html`; polled every 2 s with `cache: 'no-store'`.
+
+```jsonc
+{
+  "generated_at": 1797951948.82, "source": "local",
+  "head_epoch": 2843038,
+  "own_address": "oct…",               // highlighted row and ★ marker
+  "own_label": "SCHNODE",
+  "validator_count": 40, "quorum": 27, "f": 13,
+  "total_weight_oct": 5384979.9, "hhi": 783,
+
+  "window": {                          // the 2,000-epoch scoring window
+    "epochs": 2000, "first": 2841046, "last": 2843045,
+    "attributed_epochs": 1968,         // epochs whose finalizer is in the set
+    "cadence_median_seconds": 4.53, "cadence_p95_seconds": 8.5,
+    "tx_per_epoch_mean": 11.52, "tx_per_epoch_median": 7.0,
+    "tx_per_epoch_cap": 12.09,         // p90 of tx/seal used to scale throughput
+    "tx_total": 23040
+  },
+
+  "summary": {
+    "median_score": 94.2, "mean_score": 86.5, "p25_score": 85.4, "p75_score": 96.5,
+    "median_efficiency_pct": 99.0,
+    "healthy": 32, "degraded": 5, "at_risk": 3, "stale": 5,
+    "new_validators": 1, "established_validators": 39
+  },
+
+  "validators": [                      // one row per active-set member
+    {
+      "address": "oct…", "label": "",  // label is operator-set text, escaped client-side
+      "weight": 10000.0, "share_pct": 0.186,   // weight is OCT, share is % of the set
+      "bonded_epoch": 2783048, "epochs_in_window": 2000, "is_new": false,
+      "sealed": 4, "expected": 3.7, "efficiency_pct": 109.5,
+      "last_sealed_epoch": 2842970, "epochs_since": 75,
+      "max_gap": 658, "expected_gap": 538.5,
+      "tx": 109, "tx_per_epoch": 27.2, "tx_rate_shrunk": 12.79,
+      "rewards_raw": 944,              // raw units (1 OCT = 1e6)
+      "rewards_proposer_raw": 944, "rewards_share_raw": 0,
+      "availability": 1.0, "recency": 1.0,   // each 0..1, before weighting
+      "consistency": 1.0, "throughput": 1.0,
+      "consistency_baseline": 0.865,   // 1−e⁻², the random expectation
+      "confidence": 0.286,             // sealed ÷ (sealed + 10)
+      "score": 100.0, "rank": 1
+    }
+  ]
+}
+```
+
+`score` = 100 × (0.45·availability + 0.20·recency + 0.20·consistency +
+0.15·throughput). `expected` is the validator's seal count scaled by its stake
+share and by how long it has been bonded inside the window, so late joiners are
+not penalised. `throughput` is tx/seal shrunk toward the network median and
+divided by the 90th percentile of the set, capped at 1.
+
+### Decentralization schema — `GET /api/decentralization`
+
+Served to `decentralization.html`; polled every 6 s with `cache: 'no-store'`.
+
+```jsonc
+{
+  "generated_at": 1797951948.82, "source": "local",
+  "head_epoch": 2843038,
+  "validator_count": 40, "quorum": 27, "f": 13, "weighted": true,
+  "total_weight_oct": 5384979.9,
+
+  "nakamoto":      { "third": 4, "half": 5, "twothird": 7 },   // by voting weight
+  "nakamoto_seals": { "third": 4, "half": 5, "twothird": 7 },  // by epochs finalized
+  "hhi": 783, "hhi_min": 250.0,          // sum of squared shares ×10⁴
+  "gini": 0.6752,
+  "effective_validators": 12.8,          // 1 ÷ Σ share²
+  "top_shares": { "one": 10.21, "three": 30.64, "five": 51.07, "seven": 70.57,
+                  "ten": 82.08, "fifteen": 91.95, "twenty": 95.59 },
+
+  "owners": [                            // stake ranking, one row per validator
+    { "rank": 1, "address": "oct…", "weight": 550000.0, "share_pct": 10.21,
+      "cumulative_pct": 10.21, "bonded_epoch": 2632988,
+      "seals": 197, "seal_share_pct": 10.01 }
+  ],
+
+  "cumulative": [ { "k": 1, "pct": 10.207 } ],   // top-k cumulative weight %, chart
+  "lorenz":     [ { "x": 0.0, "y": 0.0 } ],      // bottom-x % of validators → weight %
+  "buckets":    [ { "label": "< 20k", "lo": 0, "hi": 20000, // stake-size histogram
+                    "count": 16, "share_pct": 3.04 } ],
+
+  "seals_window": { "epochs": 2000, "first": 2841048, "last": 2843047, "attributed": 1968 },
+  "new_validators": 1, "scheduled": { "activate_epoch": "2843054", "count": 40 },
+
+  "comparison": {                        // other-chain context, cached 30 min
+    "metric": "nakamoto 1/3",
+    "source": "nakaflow.io (Chainflow Nakamoto Coefficient Tracker)",
+    "chains": [ { "name": "Avalanche", "nakamoto": 25, "kind": "major" },
+                { "name": "Namada", "nakamoto": 4, "kind": "privacy" },
+                { "name": "Bitcoin", "nakamoto": 2, "kind": "pow",
+                  "note": "mining pools · 16 pools · 897 blocks" },
+                { "name": "Octra", "nakamoto": 4, "kind": "octra" } ],
+    "octra_rank": 17, "total": 23, "beats": 7, "median_other": 9
+  }
+}
+```
+
+`kind` is one of `major`, `privacy`, `pow` or `octra`; the page shows a chip for
+privacy and mining-pool rows. Chain names and pool notes are third-party text —
+keep them short and plain (they are escaped client-side, but they are the only
+externally-sourced strings on the site). Data comes from nakaflow.io, and
+Bitcoin's row from mempool.space `api/v1/mining/pools/1w`; both are cached 30
+minutes with a built-in fallback list so the panel still renders offline.
 
 ### Upstream RPC used by a compatible backend
 
