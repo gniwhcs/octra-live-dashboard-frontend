@@ -20,11 +20,24 @@ a.brand:hover h1{opacity:.75}
 .price-ticker strong{font-size:12px;font-weight:500}
 .price-ticker small.positive{color:var(--good)}
 .price-ticker small.negative{color:var(--bad)}
-.pill{font:11px DM Mono,monospace;text-transform:lowercase;border:1px solid var(--blue);padding:8px 12px;border-radius:0;color:var(--blue)}
+/* one box instead of three loose items: the connection state, the data source
+   and the clock are all "how am I reading this page right now", so they share a
+   single bordered pill with dotted dividers. Previously each was its own box
+   (or bare text), which read as three unrelated things and cost three gaps. */
+.statusbox{
+  display:inline-flex;align-items:center;gap:0;
+  border:1px solid var(--blue);color:var(--blue);
+  font:11px DM Mono,monospace;white-space:nowrap;
+}
+.statusbox>span{padding:8px 11px;line-height:1}
+.statusbox>span+span{border-left:1px dotted var(--blue)}
+.statusbox .status-live{display:inline-flex;align-items:center}
+.statusbox #srcbadge{color:var(--muted);text-transform:lowercase}
+.statusbox #srcbadge[hidden]{display:none}
+.statusbox .clock{font:11px DM Mono,monospace;color:var(--blue);padding-right:12px}
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:8px}
 .live-dot.online{background:var(--good)}
 .live-dot.offline{background:var(--bad)}
-.clock{font:11px DM Mono,monospace;color:var(--blue)}
 
 /* laptop-height screens: bar shrinks with the viewport so the board stays above the fold */
 @media(min-width:681px) and (min-height:700px){
@@ -51,11 +64,14 @@ a.brand:hover h1{opacity:.75}
 
 /* phones */
 @media(max-width:680px){
-  .brand p,.clock{display:none}
+  .brand p{display:none}
   .top-actions{gap:6px}
   .price-ticker{gap:5px;padding:7px 8px}
   .price-ticker small{display:none}
-  .pill{padding:8px 9px}
+  .statusbox{font-size:10px}
+  .statusbox>span{padding:7px 8px}
+  .statusbox #srcbadge{display:none}
+  .statusbox .clock{padding-right:9px;font-size:10px}
   .top-nav{gap:14px;padding:9px 0 0}
 }
 @media(max-width:400px){

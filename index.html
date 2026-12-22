@@ -24,9 +24,11 @@
       </nav>
       <div class="top-actions">
         <div class="price-ticker" title="OCT price in USD via CoinGecko"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
-        <div class="pill"><span class="live-dot" id="live-dot"></span><span id="connection">connecting</span></div>
-        <span class="badge ok" id="srcbadge" hidden title="which RPC this page is reading"></span>
-        <div class="clock" id="clock">--:--:-- UTC</div>
+        <div class="statusbox" id="statusbox">
+          <span class="status-live"><span class="live-dot" id="live-dot"></span><span id="connection">connecting</span></span>
+          <span id="srcbadge" hidden></span>
+          <span class="clock" id="clock">--:--:-- UTC</span>
+        </div>
       </div>
     </header>
 
