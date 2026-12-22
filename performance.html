@@ -488,7 +488,9 @@ function render(D) {
     + (w.hours != null ? ' ≈ ' + fmt(w.hours, 1) + ' h' : '');
   const kpis = [
     ['validators', D.validator_count, 'quorum ' + D.quorum + ' · f ' + (D.f ?? '—') + ' · ' + octShort(D.total_weight_oct) + ' voted'],
-    ['median score', fmt(med, 1), 'interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0) + ' · raw median ' + fmt(s.median_raw_score, 1)],
+    ['median score', fmt(med, 1), 'interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)
+      + ' · raw (unshrunk) median ' + fmt(s.median_raw_score, 1)
+      + (s.median_raw_score != null && Math.abs(s.median_raw_score - med) < 0.15 ? ' (same — the shrink only moves rows above it)' : '')],
     ['mean score', fmt(s.mean_score, 1), 'unweighted across the set'],
     ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs · short horizon'],
     ['epochs in window', Number(w.epochs).toLocaleString(), winLine + ' · ' + w.first + ' – ' + w.last],
