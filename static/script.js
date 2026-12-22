@@ -525,8 +525,11 @@ function update(data) {
 
   // footer: the epoch this snapshot is at, and the refresh cadence the poller
   // actually uses (one constant, so the printed number cannot go stale)
+  // same number the hero shows: the hero prints current_epoch, so the footer
+  // must too - it printed head_epoch (one behind) and the two disagreed inside
+  // the same page.
   const footEpoch = $('foot-epoch');
-  if (footEpoch) footEpoch.textContent = Number(status.head_epoch || status.current_epoch || 0).toLocaleString();
+  if (footEpoch) footEpoch.textContent = Number(status.current_epoch || status.head_epoch || 0).toLocaleString();
   const footRefresh = $('foot-refresh');
   if (footRefresh) footRefresh.textContent = `${REFRESH_MS / 1000} s`;
   const footStale = $('foot-stale');
