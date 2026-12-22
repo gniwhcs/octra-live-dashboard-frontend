@@ -50,3 +50,8 @@
   .top-nav{gap:12px}
   .top-nav a{font-size:10px}
 }
+
+/* footer: link to the public frontend repo */
+footer .repo-link{color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor}
+footer .repo-link:hover{opacity:.65}
+@media (prefers-reduced-motion: no-preference){footer .repo-link{transition:opacity .2s ease}}
