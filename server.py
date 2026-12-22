@@ -1,0 +1,1963 @@
+#!/usr/bin/env python3
+"""Octra live dashboard backend.
+
+Serves the static frontend from ./web and a live JSON snapshot at
+GET /api/snapshot (polled every 2 s by the UI). Data comes from:
+  - the local Octra node JSON-RPC (http://127.0.0.1:32010/rpc)
+  - host /proc metrics and disk usage
+  - CoinGecko for the OCT/USD ticker
+"""
+import concurrent.futures
+import copy
+import gzip
+import http.client
+import json
+import math
+import os
+import signal
+import statistics
+import time
+import threading
+import urllib.parse
+import urllib.request
+import urllib.error
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+WEB = BASE / "web"
+RPC_URL = os.environ.get("OCTRA_DASH_RPC", "http://127.0.0.1:32010/rpc")
+PUBLIC_RPC_FALLBACK = os.environ.get("OCTRA_DASH_FALLBACK_RPC", "")
+DATA_DIR = Path(os.environ.get("OCTRA_DASH_DATA", "/var/lib/octra/data"))
+RELEASE_DIR = Path(os.environ.get("OCTRA_DASH_RELEASE", "/var/lib/octra/release"))
+REPO_DIR = Path(os.environ.get("OCTRA_DASH_REPO", "/opt/octra/mainnet"))
+ADDR_FILE = Path(os.environ.get("OCTRA_DASH_WALLET", "/var/lib/octra/release/wallet.json"))
+NODE_LABEL = os.environ.get("OCTRA_DASH_NODE_LABEL", "")   # e.g. SCHNODE: label for this node's own row
+# extra address -> label pairs, e.g. OCTRA_DASH_LABELS="oct1...:SECOND,oct2...:THIRD"
+LABELS = {}
+for _pair in os.environ.get("OCTRA_DASH_LABELS", "").split(","):
+    if ":" in _pair:
+        _addr, _name = _pair.split(":", 1)
+        if _addr.strip() and _name.strip():
+            LABELS[_addr.strip()] = "".join(ch for ch in _name if ch.isprintable())[:32].strip()
+# The epoch index is rebuilt from the node on every start, which takes minutes
+# for a validator that has been bonded for ~17k epochs, so the derived rows are
+# cached here and reloaded at boot. Small: only the fields we aggregate.
+STATE_FILE = Path(os.environ.get("OCTRA_DASH_STATE", "/var/lib/octra-dashboard/epoch-index.json"))
+HOST_BIND = os.environ.get("OCTRA_DASH_BIND", "0.0.0.0")
+HOST_PORT = int(os.environ.get("OCTRA_DASH_PORT", "8000"))
+POLL_INTERVAL = 1.0
+
+RELEASE_REPO = "octra-labs/lite_node"
+RELEASE_REPO_URL = "https://github.com/octra-labs/lite_node"
+
+# The mainnet opening validator set, read straight from the official node
+# repository's config/network.env (OCTRA_VALIDATORS). These are the addresses
+# Octra Labs ships so a fresh node can join the chain at all - they hold the
+# state-sync exporter role too - so the performance page marks them as a
+# distinct category ("bootstrap") rather than as ordinary operators. The file
+# is the source of truth; if it is missing or the chain id is not mainnet we
+# simply mark nobody. See README for the provenance of this list.
+OPENING_ENV = Path(os.environ.get("OCTRA_DASH_OPENING_ENV", str(REPO_DIR / "config" / "network.env")))
+OPENING_LABEL = "bootstrap"
+_opening = {"value": None, "at": 0.0, "lock": threading.Lock()}
+OPENING_TTL = 300.0
+
+
+def _opening_from_env(path):
+    """Parse OCTRA_VALIDATORS from the node's network.env -> {address: pubkey}."""
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        return {}
+    fields = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        fields[k.strip()] = v.strip()
+    # only trust the file when it describes this chain
+    if fields.get("OCTRA_CHAIN_ID") not in (None, "", "octra-mainnet"):
+        return {}
+    out = {}
+    for entry in fields.get("OCTRA_VALIDATORS", "").split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        addr, _, pubkey = entry.partition(":")
+        if addr:
+            out[addr.strip()] = pubkey.strip()
+    return out
+
+
+def opening_set():
+    """Address -> consensus pubkey for the chain's opening validator set."""
+    now = time.monotonic()
+    with _opening["lock"]:
+        if _opening["value"] is not None and now - _opening["at"] < OPENING_TTL:
+            return dict(_opening["value"])
+    value = _opening_from_env(OPENING_ENV)
+    with _opening["lock"]:
+        _opening["value"] = value
+        _opening["at"] = now
+    return dict(value)
+
+
+# --------------------------------------------------------------------------- rpc
+# Result cache TTL per method (seconds). The local node is on loopback and
+# cheap to ask; the public endpoint is a shared, remote service, so we ask it
+# far less often. Nothing in the UI needs per-second resolution from it.
+RPC_TTL_LOCAL = {"node_status": 1.0, "octra_validatorSetProof": 5.0, "octra_balance": 5.0}
+RPC_TTL_PUBLIC = {"node_status": 3.0, "octra_validatorSetProof": 15.0, "octra_balance": 15.0}
+RPC_TTL_DEFAULT = 5.0
+_RPC_CACHE = {}  # (url, method, params-json) -> (expires_at, result)
+_RPC_CACHE_LOCK = threading.Lock()
+
+# Persistent HTTP(S) connections so repeated polls reuse one TLS session
+# instead of paying a new handshake per call.
+_HTTP_POOL = {}   # (scheme, host, port) -> (connection, lock)
+_POOL_LOCK = threading.Lock()
+
+
+def _pooled(url, timeout):
+    parts = urllib.parse.urlsplit(url)
+    scheme = parts.scheme or "http"
+    host = parts.hostname or "localhost"
+    port = parts.port or (443 if scheme == "https" else 80)
+    key = (scheme, host, port)
+    with _POOL_LOCK:
+        entry = _HTTP_POOL.get(key)
+        if entry is None:
+            cls = http.client.HTTPSConnection if scheme == "https" else http.client.HTTPConnection
+            conn = cls(host, port, timeout=timeout)
+            entry = (conn, threading.Lock())
+            _HTTP_POOL[key] = entry
+    return entry[0], entry[1], parts.path or "/"
+
+
+def _http_post(url, body, timeout):
+    for attempt in (0, 1):
+        conn, lock, path = _pooled(url, timeout)
+        try:
+            with lock:
+                conn.timeout = timeout
+                conn.request("POST", path, body=body,
+                             headers={"Content-Type": "application/json",
+                                      "Connection": "keep-alive"})
+                resp = conn.getresponse()
+                raw = resp.read()
+            return resp.status, raw
+        except Exception:  # noqa: BLE001
+            # drop the (probably dead) connection and retry once on a new one
+            with _POOL_LOCK:
+                _HTTP_POOL.pop((urllib.parse.urlsplit(url).scheme or "http",
+                                urllib.parse.urlsplit(url).hostname or "localhost",
+                                urllib.parse.urlsplit(url).port or
+                                (443 if urllib.parse.urlsplit(url).scheme == "https" else 80)), None)
+            if attempt:
+                raise
+    raise RuntimeError("unreachable")
+
+
+def _cache_get(key):
+    with _RPC_CACHE_LOCK:
+        hit = _RPC_CACHE.get(key)
+    if hit and hit[0] > time.monotonic():
+        return hit[1]
+    return None
+
+
+def _cache_put(key, value, ttl):
+    with _RPC_CACHE_LOCK:
+        _RPC_CACHE[key] = (time.monotonic() + ttl, value)
+        if len(_RPC_CACHE) > 512:
+            now = time.monotonic()
+            for k in [k for k, v in _RPC_CACHE.items() if v[0] <= now]:
+                _RPC_CACHE.pop(k, None)
+
+
+def rpc(method, params=None, url=None, timeout=3.0):
+    payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or []}).encode()
+    status, raw = _http_post(url or RPC_URL, payload, timeout)
+    if status != 200:
+        raise RuntimeError("rpc http %d" % status)
+    body = json.loads(raw.decode("utf-8", "replace"))
+    if isinstance(body, dict) and "error" in body:
+        err = body["error"]
+        raise RuntimeError(err.get("message", "rpc error") if isinstance(err, dict) else str(err))
+    return body.get("result")
+
+
+def try_rpc(method, params=None, url=None, timeout=3.0):
+    target = url or RPC_URL
+    key = (target, method, json.dumps(params or [], sort_keys=True))
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached, None
+    try:
+        value = rpc(method, params, url=target, timeout=timeout)
+    except Exception as exc:  # noqa: BLE001
+        return None, str(exc)
+    if value is not None:
+        table = RPC_TTL_LOCAL if target == RPC_URL else RPC_TTL_PUBLIC
+        _cache_put(key, value, table.get(method, RPC_TTL_DEFAULT))
+    return value, None
+
+
+# ------------------------------------------------------------------------ wallet
+def load_address():
+    for path in (DATA_DIR / "wallet.json", ADDR_FILE, RELEASE_DIR / "wallet.json"):
+        try:
+            data = json.loads(path.read_text())
+            if isinstance(data, dict) and isinstance(data.get("address"), str):
+                return data["address"]
+        except Exception:  # noqa: BLE001
+            continue
+    return ""
+
+
+# ------------------------------------------------------------------- host stats
+_cpu = {"prev_idle": None, "prev_total": None, "history": [0.0], "lock": threading.Lock()}
+
+
+def read_cpu():
+    try:
+        with open("/proc/stat") as fh:
+            parts = [int(x) for x in fh.readline().split()[1:]]
+    except Exception:  # noqa: BLE001
+        return 0.0
+    idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
+    total = sum(parts)
+    with _cpu["lock"]:
+        pi, pt = _cpu["prev_idle"], _cpu["prev_total"]
+        _cpu["prev_idle"], _cpu["prev_total"] = idle, total
+        if pi is None:
+            return 0.0
+        dt = total - pt
+        di = idle - pi
+        if dt <= 0:
+            return 0.0
+        return max(0.0, min(100.0, 100.0 * (dt - di) / dt))
+
+
+def cpu_sampler():
+    while True:
+        pct = read_cpu()
+        with _cpu["lock"]:
+            hist = _cpu["history"]
+            hist.append(pct)
+            if len(hist) > 31:
+                del hist[0]
+        time.sleep(POLL_INTERVAL)
+
+
+def read_mem():
+    info = {}
+    try:
+        with open("/proc/meminfo") as fh:
+            for line in fh:
+                key, _, rest = line.partition(":")
+                info[key.strip()] = int(rest.split()[0]) * 1024
+    except Exception:  # noqa: BLE001
+        return 0, 0, 0.0
+    total = info.get("MemTotal", 0)
+    avail = info.get("MemAvailable", info.get("MemFree", 0))
+    used = max(0, total - avail)
+    return total, used, (100.0 * used / total if total else 0.0)
+
+
+def read_disk():
+    try:
+        st = os.statvfs(str(DATA_DIR if DATA_DIR.exists() else "/"))
+        total = st.f_blocks * st.f_frsize
+        free = st.f_bavail * st.f_frsize
+        used = total - free
+        return total, used, (100.0 * used / total if total else 0.0)
+    except Exception:  # noqa: BLE001
+        return 0, 0, 0.0
+
+
+def read_load():
+    try:
+        return float(open("/proc/loadavg").read().split()[0])
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def host_uptime():
+    try:
+        return float(open("/proc/uptime").read().split()[0])
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+# ------------------------------------------------------------------ release info
+def read_release():
+    """Report the deployed build: the binary source commit (SOURCE_COMMIT file),
+    matching what the node binary reports in octra_runtimeVersion."""
+    commit = branch = commit_at = ""
+    try:
+        branch = (REPO_DIR / ".git" / "HEAD").read_text().strip().split(":", 1)[1].strip().rsplit("/", 1)[-1]
+    except Exception:  # noqa: BLE001
+        branch = "mainnet"
+    try:
+        commit = (REPO_DIR / "SOURCE_COMMIT").read_text().strip()
+        mtime = (REPO_DIR / "SOURCE_COMMIT").stat().st_mtime
+        commit_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mtime))
+    except Exception:  # noqa: BLE001
+        pass
+    # Prefer the node's own report when the local node answers.
+    try:
+        rv, _ = try_rpc("octra_runtimeVersion", timeout=1.5)
+        if isinstance(rv, dict) and isinstance(rv.get("source_commit"), str) and rv["source_commit"]:
+            commit = rv["source_commit"]
+    except Exception:  # noqa: BLE001
+        pass
+    return {
+        "repo": RELEASE_REPO,
+        "repo_url": RELEASE_REPO_URL,
+        "branch": branch or "mainnet",
+        "commit": commit,
+        "commit_at": commit_at,
+    }
+
+
+# ----------------------------------------------------------------- price ticker
+_price = {"value": {"usd": None, "change_24h": None, "updated_at": None}, "at": 0.0, "lock": threading.Lock()}
+
+
+def price_sampler():
+    url = ("https://api.coingecko.com/api/v3/simple/price"
+           "?ids=octra&vs_currencies=usd&include_24hr_change=true")
+    while True:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "octra-dashboard/1.0"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode())
+            octra = data.get("octra") or {}
+            with _price["lock"]:
+                _price["value"] = {
+                    "usd": octra.get("usd"),
+                    "change_24h": octra.get("usd_24h_change"),
+                    "updated_at": int(time.time()),
+                }
+                _price["at"] = time.monotonic()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(60)
+
+
+def read_price():
+    with _price["lock"]:
+        value = dict(_price["value"])
+    if value.get("usd") is None:
+        value = {"usd": None, "change_24h": None, "updated_at": None}
+    return value
+
+
+# ----------------------------------------------------------- epoch reward index
+# Only these per-epoch fields are ever used by the aggregates below; keeping the
+# slim rows (rather than the whole epoch_summaries payload) makes the on-disk
+# cache ~10x smaller.
+def _slim_row(row):
+    if not isinstance(row, dict):
+        return None
+    eid = row.get("epoch_id")
+    if not isinstance(eid, int):
+        return None
+    recipients = []
+    for rec in (row.get("reward_recipients") or []):
+        if not isinstance(rec, dict):
+            continue
+        try:
+            amount = int(rec.get("amount") or 0)
+        except (TypeError, ValueError):
+            amount = 0
+        recipients.append({"address": rec.get("address"), "role": rec.get("role"), "amount": amount})
+    try:
+        tx_count = int(row.get("tx_count") or 0)
+    except (TypeError, ValueError):
+        tx_count = 0
+    return {
+        "epoch_id": eid,
+        "finalized_by": row.get("finalized_by"),
+        "finalized_at": row.get("finalized_at"),
+        "tx_count": tx_count,
+        "reward_recipients": recipients,
+    }
+
+
+class EpochIndex:
+    """Caches epoch summaries and maintains rewards/participation for our address."""
+
+    def __init__(self, state_file=None):
+        self.lock = threading.Lock()
+        self.rows = {}  # epoch_id -> slim dict
+        self.address = ""
+        self.updated_at = None
+        self.head = 0
+        self._scanned_floor = None
+        self._last_scan = 0.0
+        self._last_save = 0.0
+        self._gaps = set()  # epochs requested but not returned; retried each pass
+        self.state_file = state_file
+
+    def load(self):
+        """Restore cached rows, so a restart does not re-scan the chain."""
+        if not self.state_file:
+            return
+        try:
+            blob = json.loads(self.state_file.read_text())
+        except Exception:  # noqa: BLE001
+            return
+        rows = {}
+        for item in blob.get("rows", []) if isinstance(blob, dict) else []:
+            row = _slim_row(item)
+            if row is not None:
+                rows[row["epoch_id"]] = row
+        with self.lock:
+            # never shrink an index that a concurrent scan already filled
+            if len(rows) > len(self.rows):
+                self.rows = rows
+            floor = blob.get("scanned_floor") if isinstance(blob, dict) else None
+            if isinstance(floor, int) and (self._scanned_floor is None or floor < self._scanned_floor):
+                self._scanned_floor = floor
+            if isinstance(blob, dict) and blob.get("updated_at"):
+                self.updated_at = max(self.updated_at or 0.0, float(blob["updated_at"]))
+            self.head = max(self.head, int(blob.get("head") or 0) if isinstance(blob, dict) else 0)
+            # gaps saved explicitly, plus any hole inside the range we hold
+            # (older builds advanced the frontier over a failed batch)
+            gaps = blob.get("gaps") if isinstance(blob, dict) else None
+            for item in gaps if isinstance(gaps, list) else []:
+                if isinstance(item, int) and item not in self.rows:
+                    self._gaps.add(item)
+            if self.rows:
+                ids = self.rows.keys()
+                low, high = min(ids), max(ids)
+                self._gaps.update(e for e in range(low, high + 1) if e not in self.rows)
+
+    def save(self, force=False):
+        """Persist the slim index; throttled, and only when it changed."""
+        if not self.state_file:
+            return
+        now = time.time()
+        with self.lock:
+            if not force and now - self._last_save < 30.0:
+                return
+            self._last_save = now
+            rows = list(self.rows.values())
+            payload = {
+                "head": self.head,
+                "updated_at": self.updated_at,
+                "scanned_floor": self._scanned_floor,
+                "gaps": sorted(self._gaps)[:20000],
+                "rows": rows,
+            }
+        try:
+            self.state_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.state_file.with_suffix(self.state_file.suffix + ".tmp")
+            tmp.write_text(json.dumps(payload, separators=(",", ":")))
+            tmp.replace(self.state_file)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def scanned_floor(self):
+        with self.lock:
+            return self._scanned_floor
+
+    def set_address(self, address):
+        # keep cached rows: they are keyed by epoch, not by address, so the
+        # rewards/participation are simply recomputed for the new address
+        if address and address != self.address:
+            with self.lock:
+                self.address = address
+
+    def _fetch(self, ids, url=None, attempts=3):
+        # The node occasionally answers a valid batch with an empty list, so a
+        # short retry here saves a whole 5-second scan cycle (and, before the
+        # gap tracking, lost those epochs for good).
+        for attempt in range(attempts):
+            try:
+                result = rpc("epoch_summaries", [ids], url=url, timeout=8.0)
+            except Exception:  # noqa: BLE001
+                result = None
+            if isinstance(result, list) and result:
+                return result
+            if attempt + 1 < attempts:
+                time.sleep(0.4)
+        return []
+
+    def scan(self, head, window=96, deep=0, url=None):
+        # (deep) is how many epochs below the current floor to backfill this pass
+        """Fetch epoch summaries without holding the lock across network I/O."""
+        if head <= 0:
+            return
+        with self.lock:
+            if self._scanned_floor is None:
+                self._scanned_floor = head
+            missing = [e for e in range(head - window + 1, head + 1) if e not in self.rows and e > 0]
+            if deep:
+                low = max(1, self._scanned_floor - deep)
+                missing.extend(e for e in range(low, self._scanned_floor) if e not in self.rows)
+                self._scanned_floor = low
+            # retry holes from earlier passes first, newest first, but capped so
+            # an unreachable node cannot turn one pass into a full re-scan
+            missing.extend(sorted(self._gaps, reverse=True)[:300])
+            if head - window + 1 > 0 and self._scanned_floor > head - window + 1:
+                self._scanned_floor = head - window + 1
+            requested = set(missing)
+        fetched = []
+        for start in range(0, len(missing), 100):
+            chunk = sorted(missing[start:start + 100], reverse=True)
+            fetched.extend(self._fetch(chunk, url=url))
+        got = set()
+        with self.lock:
+            for row in fetched:
+                slim = _slim_row(row)
+                if slim is not None:
+                    self.rows[slim["epoch_id"]] = slim
+                    got.add(slim["epoch_id"])
+            if got:
+                self.updated_at = time.time()
+            # anything we asked for and did not get is a hole to retry; the
+            # frontier must never advance over epochs we never stored
+            self._gaps.update(requested - got)
+            self._gaps.difference_update(got)
+            self.head = max(self.head, head)
+        if got:
+            self.save()
+
+    def summary(self, participation_total=32):
+        with self.lock:
+            addr = self.address
+            rows = self.rows
+            head = self.head
+        reward_total_raw = 0
+        epochs_proposed = 0
+        for eid in sorted(rows):
+            row = rows[eid]
+            recipients = row.get("reward_recipients") or []
+            for rec in recipients:
+                if isinstance(rec, dict) and rec.get("address") == addr:
+                    try:
+                        reward_total_raw += int(rec.get("amount") or 0)
+                    except Exception:  # noqa: BLE001
+                        pass
+            # One counter, not two. `finalized_by` is the node that sealed the
+            # epoch, and it is also the proposer reward recipient whenever a
+            # record is written at all - empty (zero-tx) epochs pay no fee, so
+            # they have no proposer record but still have a finalizer. Counting
+            # the recipient role undercounted by exactly those epochs.
+            if addr and row.get("finalized_by") == addr:
+                epochs_proposed += 1
+        marks = []
+        if addr and rows:
+            for eid in range(max(1, head - participation_total + 1), head + 1):
+                row = rows.get(eid)
+                if not row:
+                    continue
+                recipients = row.get("reward_recipients") or []
+                ours = any(isinstance(r, dict) and r.get("address") == addr for r in recipients)
+                if ours or row.get("finalized_by") == addr:
+                    marks.append(eid)
+        cadence = None
+        recent = [rows[e] for e in sorted(rows, reverse=True)[:24] if isinstance(rows.get(e), dict)]
+        times = [float(r["finalized_at"]) for r in recent if isinstance(r.get("finalized_at"), (int, float))]
+        times = sorted(times, reverse=True)
+        diffs = [a - b for a, b in zip(times, times[1:]) if a > b]
+        if diffs:
+            cadence = statistics.median(diffs)
+        return {
+            "reward_total_raw": reward_total_raw,
+            "updated_at": self.updated_at,
+            "epochs_proposed": epochs_proposed,
+            "participation_marks": marks,
+            "participation_low_epoch": (head - participation_total + 1) if head else None,
+            "participation_high_epoch": head or None,
+            "participation_total": participation_total,
+            "participation_count": len(marks),
+            "recent_cadence_seconds": cadence,
+        }
+
+
+EPOCHS = EpochIndex(STATE_FILE)
+EPOCHS.load()
+
+
+
+def epoch_sampler():
+    """Refresh the epoch reward index.
+
+    The validator can only be paid from its bonded epoch onward, so backfill
+    from there (bounded) rather than from a fixed offset below the head; the
+    head moves every few seconds and a fixed window misses our own early
+    epochs once they fall out of it."""
+    deep_left = None
+    while True:
+        try:
+            addr = load_address()
+            if addr:
+                EPOCHS.set_address(addr)
+            status, err = try_rpc("node_status", timeout=4.0)
+            url = None
+            if status is None and PUBLIC_RPC_FALLBACK:
+                status, err = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=6.0)
+                url = PUBLIC_RPC_FALLBACK if status is not None else None
+            head = 0
+            if isinstance(status, dict):
+                head = status.get("head_epoch") or status.get("epoch") or 0
+            if head:
+                if deep_left is None:
+                    floor = 0
+                    enrollment, _ = try_rpc("octra_validatorEnrollment",
+                                            url=url or RPC_URL, timeout=3.0)
+                    if isinstance(enrollment, dict):
+                        try:
+                            bonded = int(enrollment.get("bonded_epoch"))
+                            floor = max(1, min(head, bonded))
+                        except (TypeError, ValueError):
+                            floor = 0
+                    # a restored index may already cover most of the range, so
+                    # only backfill below what is actually on disk
+                    cached_floor = EPOCHS.scanned_floor()
+                    if cached_floor is not None:
+                        deep_left = max(0, cached_floor - floor)
+                    else:
+                        deep_left = max(0, int(head) - floor)
+                step = min(deep_left, 256) if deep_left > 0 else 0
+                EPOCHS.scan(int(head), deep=step, url=url)
+                deep_left = max(0, deep_left - step)
+            else:
+                time.sleep(5)
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(5)
+
+
+# --------------------------------------------------------------- snapshot header
+_manifest = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+
+def node_uptime():
+    try:
+        out = os.popen("systemctl show -p ActiveEnterTimestampMonotonic --value octra-node.service 2>/dev/null").read().strip()
+        mono = int(out)
+        if mono <= 0:
+            return 0.0
+        boot = time.clock_gettime(time.CLOCK_BOOTTIME)
+        return max(0.0, boot - mono / 1_000_000)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+# Fields that must never regress to "empty" because one RPC call failed:
+# every entry here keeps its last good value from the previous second.
+_STICKY = {
+    "status": {"validator": "", "current_epoch": 0, "head_epoch": 0, "state_root": None,
+               "timestamp": None, "wallet_duty": None, "network_version": None, "epoch": 0},
+    "validator": {},
+    "wallet": {},
+    "enrollment": {},
+    "peers": {"voting": False, "p2p_diagnostics": {"connected": 0, "known": 0}},
+}
+
+_LAST = copy.deepcopy(_STICKY)  # last successful values
+_SNAP = {"value": None, "at": 0.0, "lock": threading.Lock()}
+_RPC_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=6, thread_name_prefix="rpc")
+
+
+def call_all(calls, timeout=2.0):
+    """Run independent RPC calls concurrently; return {name: result_or_None}."""
+    futures = {}
+    for name, fn in calls.items():
+        futures[name] = _RPC_POOL.submit(fn)
+    out = {}
+    deadline = time.monotonic() + timeout
+    for name, fut in futures.items():
+        try:
+            out[name] = fut.result(timeout=max(0.05, deadline - time.monotonic()))
+        except Exception:  # noqa: BLE001
+            out[name] = None
+    return out
+
+
+def _sticky(key, value):
+    """Remember the newest good value; return the fallback if value is empty."""
+    if value:
+        _LAST[key] = value
+        return value
+    return copy.deepcopy(_LAST.get(key) or _STICKY[key])
+
+
+def _node_status(url):
+    def fn():
+        return try_rpc("node_status", url=url, timeout=2.0)[0]
+    return fn
+
+
+def build_snapshot():
+    now = time.time()
+    address = load_address()
+
+    # --- node RPCs: probe local first, fall back to the public endpoint ---
+    status, _ = try_rpc("node_status", timeout=1.2)
+    source_url = RPC_URL
+    if not isinstance(status, dict) and PUBLIC_RPC_FALLBACK:
+        status, _ = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=2.5)
+        if isinstance(status, dict):
+            source_url = PUBLIC_RPC_FALLBACK
+    online = isinstance(status, dict)
+
+    local = source_url == RPC_URL
+    calls = {
+        "validator": lambda: try_rpc("octra_validatorSetProof", url=source_url, timeout=2.0)[0],
+    }
+    if online:
+        if local:
+            calls["enrollment"] = lambda: try_rpc("octra_validatorEnrollment", timeout=2.0)[0]
+            calls["peers"] = lambda: try_rpc("octra_consensusPeerStates", timeout=2.0)[0]
+        if address:
+            calls["wallet"] = lambda: try_rpc("octra_balance", [address], url=source_url, timeout=2.0)[0]
+    results = call_all(calls) if calls else {}
+    validator = results.get("validator")
+    enrollment = results.get("enrollment")
+    peers = results.get("peers")
+    bal = results.get("wallet")
+
+    # Fallback: if the validator set proof failed on the functioning endpoint,
+    # try the other one (once) so a single slow node never blanks the UI.
+    if not isinstance(validator, dict):
+        alt = RPC_URL if source_url != RPC_URL else PUBLIC_RPC_FALLBACK
+        if alt:
+            validator = try_rpc("octra_validatorSetProof", url=alt, timeout=2.5)[0]
+
+    status = status if isinstance(status, dict) else {}
+
+    # --- carry forward last good values for anything that failed this second ---
+    if status:
+        head_epoch = status.get("head_epoch") or status.get("epoch") or 0
+        current_epoch = status.get("current_epoch") or status.get("epoch") or head_epoch
+        status_obj = {
+            "validator": address or status.get("validator") or "",
+            "current_epoch": current_epoch,
+            "head_epoch": head_epoch,
+            "state_root": status.get("state_root"),
+            "timestamp": status.get("timestamp"),
+            "wallet_duty": status.get("wallet_duty"),
+            "network_version": status.get("network_version"),
+        }
+        _LAST["status"] = status_obj
+        status_obj = dict(status_obj)
+    else:
+        # transient RPC failure: serve the previous second's status instead of zeros
+        status_obj = dict(_LAST["status"])
+        status_obj["stale"] = True
+    if not status_obj.get("validator") and address:
+        status_obj["validator"] = address
+
+    validator_obj = {}
+    if isinstance(validator, dict):
+        validators = [v for v in (validator.get("validators") or []) if isinstance(v, dict)]
+        validator_obj = {
+            "validators": validators,
+            "n": validator.get("n"),
+            "f": validator.get("f"),
+            "quorum": validator.get("quorum"),
+            "validator_set_hash": validator.get("validator_set_hash"),
+            "scheduled": validator.get("scheduled"),
+        }
+    validator_obj = _sticky("validator", validator_obj)
+
+    wallet = {}
+    if isinstance(bal, dict):
+        try:
+            wallet = {
+                "balance": float(int(bal.get("balance_raw") or "0")) / 1e6,
+                "nonce": bal.get("nonce"),
+            }
+        except Exception:  # noqa: BLE001
+            wallet = {}
+    wallet = _sticky("wallet", wallet)
+
+    if isinstance(peers, dict):
+        peer_diag = peers.get("p2p_diagnostics") or {}
+        # Which members of the active set this node has heard from recently.
+        # `connected` counts P2P sockets - a different population from the
+        # validator set, and routinely above quorum - so the UI uses this for
+        # its "reachable validators" ring instead. Live peers answer an epoch
+        # root query about every 40s; a 2-minute window keeps them in and the
+        # genuinely stale ones (20+ minutes) out, with nothing in between.
+        PEER_FRESH_SECONDS = 120.0
+        set_addrs = {v.get("address") for v in (validator_obj.get("validators") or [])
+                     if isinstance(v, dict)}
+        peer_rows = [p for p in (peers.get("peers") or []) if isinstance(p, dict)]
+        reachable = 0
+        for row in peer_rows:
+            if row.get("responder_addr") not in set_addrs:
+                continue
+            age = row.get("age_sec")
+            if isinstance(age, (int, float)) and age <= PEER_FRESH_SECONDS:
+                reachable += 1
+        # the node's peer list never includes itself; count it when it is in the
+        # active set, since it is by definition reachable to itself
+        if address and address in set_addrs:
+            reachable += 1
+        votes = peers.get("round_votes") or {}
+        def _tally(rows):
+            best = None
+            for row in rows if isinstance(rows, list) else []:
+                if not isinstance(row, dict):
+                    continue
+                try:
+                    weight = int(row.get("weight") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if best is None or weight > best[1]:
+                    best = (int(row.get("voters") or 0), weight)
+            return {"voters": best[0], "weight": best[1]} if best else None
+        peer_obj = {
+            "voting": bool(peers.get("voting")),
+            "voting_reason": peers.get("voting_reason"),
+            "round_state": peers.get("round_state") or {},
+            "round_peers": peers.get("round_peers") or [],
+            "round_peer_count": len(peers.get("round_peers") or []),
+            "round_agreed": bool(peers.get("round_agreed")),
+            "round_votes": {
+                "quorum": votes.get("quorum"),
+                "quorum_weight": votes.get("quorum_weight"),
+                "prevotes": _tally(votes.get("prevotes")),
+                "precommits": _tally(votes.get("precommits")),
+            },
+            "reachable_validators": reachable,
+            "peer_states_known": len(peer_rows),
+            "p2p_diagnostics": {
+                "connected": int(peer_diag.get("connected") or 0) if isinstance(peer_diag, dict) else 0,
+                "known": int(peer_diag.get("known") or 0) if isinstance(peer_diag, dict) else 0,
+            },
+        }
+    else:
+        peer_obj = {}
+    peer_obj = _sticky("peers", peer_obj)
+
+    enrollment_obj = {}
+    if isinstance(enrollment, dict):
+        state = enrollment.get("state")
+        bond = enrollment.get("bond")
+        enrollment_obj = {
+            "state": state,
+            "bond": int(bond) if isinstance(bond, str) and bond.isdigit() else bond,
+            "bonded_epoch": enrollment.get("bonded_epoch"),
+            "ready_epoch": enrollment.get("ready_epoch"),
+            "exit_epoch": enrollment.get("exit_epoch"),
+            "withdraw_epoch": enrollment.get("withdraw_epoch"),
+            "duty": enrollment.get("duty"),
+        }
+    if local:
+        enrollment_obj = _sticky("enrollment", enrollment_obj)
+    else:
+        enrollment_obj = copy.deepcopy(_LAST.get("enrollment") or {})
+
+    # --- host metrics (cheap, local) ---
+    mem_total, mem_used, mem_pct = read_mem()
+    disk_total, disk_used, disk_pct = read_disk()
+    with _cpu["lock"]:
+        cpu_history = list(_cpu["history"])
+    cpu = cpu_history[-1] if cpu_history else 0.0
+
+    epoch = EPOCHS.summary()
+    head_epoch = status_obj.get("head_epoch") or 0
+    current_epoch = status_obj.get("current_epoch") or head_epoch
+    # Epochs this validator could have been picked to seal: everything from the
+    # epoch it bonded in up to the head. The proposal share is only meaningful
+    # against this denominator.
+    epochs_since_bonded = 0
+    try:
+        bonded_epoch = int(enrollment_obj.get("bonded_epoch"))
+        if bonded_epoch > 0 and head_epoch >= bonded_epoch:
+            epochs_since_bonded = head_epoch - bonded_epoch + 1
+    except (TypeError, ValueError):
+        epochs_since_bonded = 0
+
+    release = read_release()
+
+    snapshot = {
+        "online": online or bool(status_obj.get("head_epoch")),
+        "source": "local" if source_url == RPC_URL else "public",
+        "generated_at": now,
+        "status": status_obj,
+        "root": {"validator": status_obj.get("validator") or address, "epoch": current_epoch},
+        "metrics": {},
+        "host": {
+            "memory_total_bytes": mem_total,
+            "memory_used_bytes": mem_used,
+            "memory_used_pct": mem_pct,
+            "disk_total_bytes": disk_total,
+            "disk_used_bytes": disk_used,
+            "disk_used_pct": disk_pct,
+            "cpu_used_pct": cpu,
+            "cpu_history": cpu_history,
+            "load_1m": read_load(),
+            "uptime_seconds": host_uptime(),
+        },
+        "validator": validator_obj,
+        "enrollment": enrollment_obj,
+        "wallet": wallet,
+        "rewards": {
+            "total": epoch["reward_total_raw"] / 1e6 if epoch["reward_total_raw"] else 0,
+            "total_raw": epoch["reward_total_raw"],
+            "total_oct": f"{epoch['reward_total_raw'] / 1e6:.6f}",
+            "updated_at": epoch["updated_at"] * 1000 if epoch["updated_at"] else None,
+        },
+        "price": read_price(),
+        "network": {
+            "recent_cadence_seconds": epoch["recent_cadence_seconds"],
+            "participation_low_epoch": epoch["participation_low_epoch"],
+            "participation_high_epoch": epoch["participation_high_epoch"],
+            "participation_marks": epoch["participation_marks"],
+            "participation_total": epoch["participation_total"],
+            "participation_count": epoch["participation_count"],
+        },
+        "performance": {
+            "epochs_proposed": epoch["epochs_proposed"],
+            "epochs_since_bonded": epochs_since_bonded,
+            "node_uptime_seconds": node_uptime(),
+        },
+        "peers": peer_obj,
+        "release": release,
+    }
+    return snapshot
+
+
+# --------------------------------------------------------------- performance
+PERF_WINDOW = int(os.environ.get("OCTRA_DASH_PERF_WINDOW", "2000"))
+TX_PRIOR = 10.0   # seals of prior weight when shrinking a validator's tx rate
+_PERF = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+
+def _median(seq):
+    if not seq:
+        return None
+    seq = sorted(seq)
+    mid = len(seq) // 2
+    return seq[mid] if len(seq) % 2 else (seq[mid - 1] + seq[mid]) / 2
+
+
+BONDED_EPOCH_URL = os.environ.get("OCTRA_DASH_BONDED_FEED", "https://octrascan.io/net_state.json")
+_BONDED = {"value": {}, "at": 0.0, "lock": threading.Lock()}
+
+
+def bonded_epochs():
+    """validator address -> bonded epoch (registration age), from the public
+    octrascan network feed. The node's own RPC does not expose the registry,
+    and a validator's expected seals should only count epochs it has actually
+    been in the set for, so newer validators need this to be comparable."""
+    now = time.monotonic()
+    with _BONDED["lock"]:
+        if _BONDED["value"] and now - _BONDED["at"] < 300:
+            return _BONDED["value"]
+    values = {}
+    try:
+        req = urllib.request.Request(BONDED_EPOCH_URL, headers={"User-Agent": "octra-dashboard/1.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            feed = json.loads(resp.read().decode("utf-8", "replace"))
+        for row in ((feed.get("registry") or {}).get("candidates") or []):
+            if not isinstance(row, dict):
+                continue
+            addr = row.get("address")
+            try:
+                bonded = int(row.get("bonded_epoch"))
+            except (TypeError, ValueError):
+                continue
+            if isinstance(addr, str) and bonded > 0:
+                values[addr] = bonded
+    except Exception:  # noqa: BLE001
+        values = {}
+    if values:
+        with _BONDED["lock"]:
+            _BONDED["value"] = values
+            _BONDED["at"] = now
+        return values
+    with _BONDED["lock"]:
+        return _BONDED["value"]
+
+
+WEIGHT_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_WEIGHT_HISTORY",
+    str(STATE_FILE.with_name("weight-history.json"))))
+_WEIGHT_HISTORY = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+
+def _load_bond_history():
+    try:
+        blob = json.loads(WEIGHT_HISTORY_FILE.read_text())
+        if isinstance(blob, dict) and isinstance(blob.get("bonds"), list):
+            return blob
+    except Exception:  # noqa: BLE001
+        pass
+    return {"scanned_to": 0, "bonds": []}
+
+
+def _save_bond_history(blob):
+    try:
+        WEIGHT_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = WEIGHT_HISTORY_FILE.with_suffix(WEIGHT_HISTORY_FILE.suffix + ".tmp")
+        tmp.write_text(json.dumps(blob, separators=(",", ":")))
+        tmp.replace(WEIGHT_HISTORY_FILE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def bond_history(head):
+    """Every validator_bond transaction up to `head`, scanned once and extended
+    incrementally. Lets us reconstruct a validator's weight at any past epoch:
+    weight_at(e) = current weight minus the bonds that happened after e.
+
+    Without this, `expected` applied today's weight across the whole 2,000-epoch
+    window, so a bond increase looked like missed seals (availability fell until
+    the window rolled over) and a bond decrease looked like over-performance."""
+    now = time.monotonic()
+    with _WEIGHT_HISTORY["lock"]:
+        cached = _WEIGHT_HISTORY["value"]
+        if cached is not None and cached.get("scanned_to") == int(head) and now - _WEIGHT_HISTORY["at"] < 30:
+            return cached
+    blob = _load_bond_history()
+    scanned = int(blob.get("scanned_to") or 0)
+    from_epoch = max(scanned + 1, int(head) - PERF_WINDOW - 50)
+    if from_epoch <= int(head):
+        found = []
+        for e in range(from_epoch, int(head) + 1):
+            try:
+                page = rpc("octra_transactionsByEpoch", [e], timeout=4.0)
+            except Exception:  # noqa: BLE001
+                continue
+            for tx in ((page or {}).get("transactions") or []):
+                if tx.get("op_type") not in ("validator_bond", "validator_withdraw"):
+                    continue
+                try:
+                    amt = int(tx.get("amount") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if amt > 0 and isinstance(tx.get("from"), str):
+                    found.append([e, tx["from"], amt, tx.get("op_type")])
+        blob["bonds"] = (blob.get("bonds") or []) + found
+        blob["scanned_to"] = int(head)
+        _save_bond_history(blob)
+    with _WEIGHT_HISTORY["lock"]:
+        _WEIGHT_HISTORY["value"] = blob
+        _WEIGHT_HISTORY["at"] = time.monotonic()
+    return blob
+
+
+def expected_over_window(bonds, current_weights, epochs, first_epoch, last_epoch):
+    """Integrate each validator's share of the total weight over the window,
+    using the weight it actually held in each epoch (current weight adjusted by
+    bonds after that epoch, and by unbonded withdrawals after it).
+
+    Returns {address: expected_seals} where expected sums to the number of
+    epochs that were actually sealed in the window."""
+    if not bonds:
+        total = sum(current_weights.values()) or 1
+        return {a: epochs * w / total for a, w in current_weights.items()}
+    # bucket the window by bond-change boundaries: most epochs share one weight map
+    boundaries = sorted({b[0] for b in bonds if first_epoch <= b[0] <= last_epoch})
+    segments = []
+    start = first_epoch
+    for b in boundaries:
+        if b > start:
+            segments.append((start, b - 1))
+        start = b
+    segments.append((start, last_epoch))
+    out = {a: 0.0 for a in current_weights}
+    for lo, hi in segments:
+        span = hi - lo + 1
+        if span <= 0:
+            continue
+        weights = dict(current_weights)
+        for be, addr, amt, op in bonds:
+            if be > lo and addr in weights:
+                if op == "validator_withdraw":
+                    weights[addr] = weights[addr] + amt  # withdrawn after this point
+                else:
+                    weights[addr] = max(0, weights[addr] - amt)
+        total = sum(weights.values()) or 1
+        for a, w in weights.items():
+            out[a] += span * w / total
+    return out
+
+
+def build_performance():
+    """Set-wide validator performance ranking from the epoch index.
+
+    Four independent signals, each normalised to 0..1 and combined into a
+    0..100 score:
+
+      availability   sealed epochs / expected epochs (expected = sealed-total
+                     x voting-weight share) - capped at 1 so over-proposing
+                     does not buy a better score
+      recency        exponential decay of the gap since the validator last
+                     sealed an epoch, relative to its expected interval
+      consistency    share of inter-seal intervals within 2x the expected
+                     interval, normalised to its random baseline (1 - e^-2),
+                     so a healthy validator reads 1.0 regardless of how many
+                     seals it has
+      throughput     transactions per sealed epoch vs the 90th percentile of
+                     the set (only the top ~10 % reach 1.0)
+
+    Equal scores are broken by `confidence` (sealed / (sealed + 10)), so
+    better-measured validators rank above lucky small samples.
+    """
+    status, _ = try_rpc("node_status", timeout=1.5)
+    source_url = RPC_URL
+    if not isinstance(status, dict) and PUBLIC_RPC_FALLBACK:
+        status, _ = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=2.5)
+        if isinstance(status, dict):
+            source_url = PUBLIC_RPC_FALLBACK
+    status = status if isinstance(status, dict) else {}
+    head = status.get("head_epoch") or status.get("epoch") or 0
+    proof = try_rpc("octra_validatorSetProof", url=source_url, timeout=2.0)[0]
+    if not isinstance(proof, dict) or not head:
+        return None
+    own_address = load_address()
+    weights = {}
+    pubkeys = {}
+    for v in (proof.get("validators") or []):
+        if not isinstance(v, dict):
+            continue
+        try:
+            weights[str(v.get("address"))] = int(v.get("weight") or 0)
+        except (TypeError, ValueError):
+            continue
+        pk = v.get("pubkey")
+        if isinstance(pk, str):
+            pubkeys[str(v.get("address"))] = pk
+    total = sum(weights.values())
+    if not weights or total <= 0:
+        return None
+    with EPOCHS.lock:
+        rows = dict(EPOCHS.rows)
+    window = []
+    cursor = int(head)
+    missing = 0
+    while len(window) < PERF_WINDOW and cursor > 0:
+        row = rows.get(cursor)
+        if row is None:
+            missing += 1
+            if missing > 200:
+                break
+        else:
+            missing = 0
+            window.append(row)
+        cursor -= 1
+    window.reverse()
+    if not window:
+        return None
+    epochs = len(window)
+    sealed_at = {a: [] for a in weights}
+    txs = {a: 0 for a in weights}
+    rewards = {a: 0 for a in weights}
+    rewards_proposer = {a: 0 for a in weights}
+    rewards_share = {a: 0 for a in weights}
+    network_tx = []
+    for row in window:
+        fb = row.get("finalized_by")
+        if fb in sealed_at:
+            sealed_at[fb].append(row["epoch_id"])
+            txs[fb] += int(row.get("tx_count") or 0)
+        network_tx.append(int(row.get("tx_count") or 0))
+        for rec in (row.get("reward_recipients") or []):
+            addr = rec.get("address")
+            if addr not in rewards:
+                continue
+            try:
+                amount = int(rec.get("amount") or 0)
+            except (TypeError, ValueError):
+                continue
+            # all roles count toward lifetime rewards in the window: proposer
+            # fees paid every sealed epoch, plus validator-share distributions
+            # (a once-a-day settlement paying out the reward pool pro-rata)
+            rewards[addr] += amount
+            if rec.get("role") == "proposer":
+                rewards_proposer[addr] += amount
+            else:
+                rewards_share[addr] += amount
+    net_median_tx = _median(network_tx) or 1.0
+    # Throughput is scored per-validator (tx per sealed epoch) against the 90th
+    # percentile of the set, not the network median: most validators clear the
+    # median, so capping there would read as a constant full-width block. Each
+    # rate is first shrunk toward the network median (prior weight TX_PRIOR
+    # seals) so a validator with 5-6 seals cannot set the top of the scale on
+    # luck. Only the top ~10 % then reach 1.0.
+    shrunk_all = []
+    for _addr in weights:
+        _n = len(sealed_at[_addr])
+        if _n:
+            shrunk_all.append((txs[_addr] + net_median_tx * TX_PRIOR) / (_n + TX_PRIOR))
+    shrunk_all.sort()
+    tx_cap = shrunk_all[int(len(shrunk_all) * 0.9)] if shrunk_all else net_median_tx
+    tx_cap = max(1.0, tx_cap)
+    bonded = bonded_epochs()
+    opening = opening_set()
+    first_epoch = window[0]["epoch_id"]
+    last_epoch = window[-1]["epoch_id"]
+    bonds = bond_history(head).get("bonds") or []
+    expected_map = expected_over_window(bonds, weights, epochs, first_epoch, last_epoch)
+    out = []
+    for addr, w in weights.items():
+        share = w / total
+        # only count epochs this validator could have sealed (it may have
+        # bonded part-way through the window)
+        since_epoch = bonded.get(addr)
+        start = max(first_epoch, since_epoch) if since_epoch else first_epoch
+        exposed = max(0, window[-1]["epoch_id"] - start + 1)
+        if exposed <= 0:
+            exposed = 1
+        # attributed (epochs sealed by current members) scaled to this
+        # validator's exposure so newer validators are compared fairly
+        attributed = sum(len(v) for v in sealed_at.values()) or epochs
+        attribution_ratio = attributed / epochs if epochs else 1.0
+        # expected seals integrated over the weight this validator actually held
+        # in each epoch of the window (bond changes mid-window are accounted for,
+        # so a bond increase does not read as missed seals) - scaled down to the
+        # exposure window if the validator joined part-way through
+        # expected_over_window already accounts for the validator's bond timing
+        # (weight 0 before it bonded), so only the attribution ratio is applied:
+        # it normalises to the epochs actually sealed by current members
+        exp_full = expected_map.get(addr, exposed * share)
+        exp = exp_full * attribution_ratio
+        sealed = len(sealed_at[addr])
+        egap = (1.0 / share) if share > 0 else epochs
+        eps = sealed_at[addr]
+        gaps = [b - a for a, b in zip(eps, eps[1:])]
+        if len(eps) < 2 and exposed < epochs:
+            # too new to judge consistency: don't penalise the missing history
+            gaps = []
+        since = (int(head) - eps[-1]) if eps else exposed
+        maxgap = max(gaps) if gaps else (since if eps else exposed)
+        availability = min(1.0, sealed / exp) if exp > 0 else 0.0
+        recency = math.exp(-max(0.0, since - egap) / (2 * egap)) if egap > 0 else 0.0
+        # Gaps between seals are geometric with mean `egap`, so even a perfect
+        # validator has P(gap > 2*egap) = e^-2 (~13.5 %) of its gaps long.
+        # Score consistency against that random baseline, not against 1.0:
+        # a validator at (or better than) expected randomness reads 1.0, and
+        # sample size no longer changes how hard the test is.
+        consistency_baseline = 1.0 - math.exp(-2.0)
+        if gaps:
+            passed = sum(1 for g in gaps if g <= 2 * egap) / len(gaps)
+            consistency = min(1.0, passed / consistency_baseline)
+        elif exposed < epochs and sealed >= 1:
+            consistency = 1.0          # too new to judge; neutral weight
+        else:
+            consistency = 1.0 if sealed >= exp else 0.0
+        my_tx = (txs[addr] / sealed) if sealed else 0.0
+        # shrink the per-validator rate toward the network mean (prior weight 10
+        # seals) so a lucky handful of seals cannot set the throughput scale
+        prior_rate = net_median_tx
+        shrunk = ((txs[addr] + prior_rate * TX_PRIOR) / (sealed + TX_PRIOR)) if sealed else 0.0
+        throughput = min(1.0, shrunk / tx_cap) if sealed else 0.0
+        score = 100 * (0.45 * availability + 0.20 * recency + 0.20 * consistency + 0.15 * throughput)
+        # How much evidence backs the score: a validator with 250 seals has a
+        # well-measured record; one with 6 seals could be lucky. Used to break
+        # ties at equal score (and exposed so the UI can show it).
+        confidence = sealed / (sealed + 10.0) if sealed else 0.0
+        label = LABELS.get(addr) or (NODE_LABEL if addr == own_address else "")
+        # opening validator set: address listed in the official node config, and
+        # the key still on chain matches the one the config names (so an address
+        # handed to a different operator no longer counts)
+        in_opening = addr in opening and (not opening[addr] or pubkeys.get(addr) == opening[addr])
+        out.append({
+            "address": addr,
+            "label": label,
+            "category": OPENING_LABEL if in_opening else "",
+            "weight": round(w / 1e6, 2),
+            "share_pct": round(share * 100, 3),
+            "bonded_epoch": bonded.get(addr),
+            "epochs_in_window": exposed,
+            "is_new": exposed < epochs,
+            "sealed": sealed,
+            "expected": round(exp, 1),
+            "efficiency_pct": round(sealed / exp * 100, 1) if exp > 0 else 0.0,
+            "last_sealed_epoch": eps[-1] if eps else None,
+            "epochs_since": since,
+            "max_gap": maxgap,
+            "expected_gap": round(egap, 1),
+            "tx": txs[addr],
+            "tx_per_epoch": round(my_tx, 1),
+            "tx_rate_shrunk": round(shrunk, 2),
+            "rewards_raw": rewards[addr],
+            "rewards_proposer_raw": rewards_proposer[addr],
+            "rewards_share_raw": rewards_share[addr],
+            "availability": round(availability, 3),
+            "recency": round(recency, 3),
+            "consistency": round(consistency, 3),
+            "throughput": round(throughput, 3),
+            "consistency_baseline": round(consistency_baseline, 3),
+            "confidence": round(confidence, 3),
+            "score": round(score, 1),
+        })
+    # equal scores are broken by evidence strength (more seals = better
+    # measured), so a 550k validator with 250 seals ranks above a 10k
+    # validator with 6 seals that happened to hit the same score
+    out.sort(key=lambda r: (-r["score"], -r["confidence"], -r["sealed"], r["address"]))
+    for i, r in enumerate(out, 1):
+        r["rank"] = i
+    scores = sorted(r["score"] for r in out)
+    effs = sorted(r["efficiency_pct"] for r in out)
+    times = sorted(float(r["finalized_at"]) for r in window
+                   if isinstance(r.get("finalized_at"), (int, float)))
+    cad = [b - a for a, b in zip(times, times[1:]) if b > a]
+
+    def q(seq, p):
+        if not seq:
+            return None
+        return seq[min(len(seq) - 1, int(p * (len(seq) - 1)))]
+
+    return {
+        "generated_at": time.time(),
+        "source": "local" if source_url == RPC_URL else "public",
+        "head_epoch": head,
+        "own_address": own_address,
+        "own_label": NODE_LABEL,
+        "validator_count": len(out),
+        "quorum": proof.get("quorum"),
+        "f": proof.get("f"),
+        "total_weight_oct": round(total / 1e6, 2),
+        "hhi": round(sum((w / total) ** 2 for w in weights.values()) * 10000),
+        "opening": {
+            "label": OPENING_LABEL,
+            "count": sum(1 for r in out if r["category"] == OPENING_LABEL),
+            "stake_oct": round(sum(weights[r["address"]] for r in out
+                                   if r["category"] == OPENING_LABEL) / 1e6, 2),
+            "share_pct": round(sum(weights[r["address"]] for r in out
+                                   if r["category"] == OPENING_LABEL) / total * 100, 1),
+            "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS",
+        },
+        "window": {
+            "epochs": epochs,
+            "first": window[0]["epoch_id"],
+            "last": window[-1]["epoch_id"],
+            "attributed_epochs": attributed,
+            "cadence_median_seconds": round(_median(cad), 2) if cad else None,
+            "cadence_p95_seconds": round(q(cad, 0.95), 2) if cad else None,
+            "tx_per_epoch_mean": round(sum(network_tx) / len(network_tx), 2) if network_tx else None,
+            "tx_per_epoch_median": net_median_tx,
+            "tx_per_epoch_cap": round(tx_cap, 2),
+            "tx_total": sum(network_tx),
+        },
+        "summary": {
+            "median_score": round(_median(scores), 1) if scores else None,
+            "mean_score": round(sum(scores) / len(scores), 1) if scores else None,
+            "p25_score": round(q(scores, 0.25), 1) if scores else None,
+            "p75_score": round(q(scores, 0.75), 1) if scores else None,
+            "median_efficiency_pct": round(_median(effs), 1) if effs else None,
+            "healthy": sum(1 for r in out if r["score"] >= 80),
+            "degraded": sum(1 for r in out if 60 <= r["score"] < 80),
+            "at_risk": sum(1 for r in out if r["score"] < 60),
+            "stale": sum(1 for r in out if r["epochs_since"] > 2 * r["expected_gap"]),
+            "new_validators": sum(1 for r in out if r["is_new"]),
+            "established_validators": sum(1 for r in out if not r["is_new"]),
+        },
+        "validators": out,
+    }
+
+
+def backfill_tx_counts(limit=None):
+    """Rows written before tx_count was part of the slim index have tx_count 0.
+
+    Fetch the raw summaries for the most recent rows that lack it (bounded to
+    the performance window) and merge the counts back into the index."""
+    with EPOCHS.lock:
+        head = EPOCHS.head
+        rows = EPOCHS.rows
+    if not head:
+        return 0
+    limit = limit or PERF_WINDOW
+    need = [e for e in range(max(1, int(head) - limit + 1), int(head) + 1)
+            if e not in rows or not rows[e].get("tx_count")]
+    if not need:
+        return 0
+    filled = 0
+    for start in range(0, len(need), 100):
+        chunk = sorted(need[start:start + 100])
+        try:
+            raw = rpc("epoch_summaries", [chunk], timeout=10.0)
+        except Exception:  # noqa: BLE001
+            raw = None
+        if not isinstance(raw, list) or not raw:
+            continue
+        with EPOCHS.lock:
+            for item in raw:
+                slim = _slim_row(item)
+                if slim is None:
+                    continue
+                prev = EPOCHS.rows.get(slim["epoch_id"])
+                if prev is not None:
+                    prev = dict(prev)
+                    prev["tx_count"] = slim["tx_count"]
+                    EPOCHS.rows[slim["epoch_id"]] = prev
+                else:
+                    EPOCHS.rows[slim["epoch_id"]] = slim
+                filled += 1
+    if filled:
+        EPOCHS.save(force=True)
+    return filled
+
+
+def performance_sampler():
+    while True:
+        try:
+            value = build_performance()
+            if value is not None:
+                with _PERF["lock"]:
+                    _PERF["value"] = value
+                    _PERF["at"] = time.monotonic()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(4.0)
+
+
+def cached_performance():
+    with _PERF["lock"]:
+        value = _PERF["value"]
+        at = _PERF["at"]
+    if value is None:
+        return {"error": "warming up"}
+    if time.monotonic() - at > 60:
+        value = dict(value, stale=True)
+    return value
+
+
+# ----------------------------------------------------------- decentralization
+_DEC = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+
+def _gini(weights):
+    vals = sorted(weights)
+    n = len(vals)
+    total = sum(vals)
+    if n == 0 or total <= 0:
+        return None
+    return sum((2 * (i + 1) - n - 1) * w for i, w in enumerate(vals)) / (n * total)
+
+
+COMPARISON_URL = os.environ.get("OCTRA_DASH_NAKAFLOW_URL", "https://nakaflow.io/")
+_COMPARE = {"value": None, "at": 0.0, "lock": threading.Lock()}
+# Fallback snapshot (nakaflow.io, Chainflow tracker) used if the page cannot be
+# fetched: Nakamoto coefficient (validators needed for >1/3 of stake).
+_COMPARE_FALLBACK = [
+    ("Avalanche", 26), ("Thorchain", 25), ("Monad", 17), ("Sui", 17), ("Cardano", 14),
+    ("Aptos", 13), ("MultiversX", 13), ("Algorand", 12), ("Hedera", 10), ("Near", 9),
+    ("Sei", 9), ("Binance", 7), ("Celestia", 6), ("Solana", 5), ("Polygon", 4),
+    ("Namada", 4), ("Cosmos", 3), ("Hyperliquid", 3), ("Osmosis", 2), ("Base", 1),
+]
+
+# Only major PoS chains and privacy chains are shown in the comparison. Names are
+# matched case-insensitively against the nakaflow chain names.
+def _clean_text(value, limit=64):
+    """Third-party text (chain names, mining-pool names, labels) is untrusted:
+    keep it short, single-line and printable before it reaches the browser."""
+    if not isinstance(value, str):
+        return ""
+    text = "".join(ch for ch in value if ch.isprintable())[:limit].strip()
+    return text
+
+
+_COMPARE_MAJORS = {
+    "avalanche", "cardano", "solana", "polygon", "cosmos", "near", "sui", "aptos",
+    "algorand", "hedera", "binance", "bnb", "celestia", "monad", "thorchain",
+    "hyperliquid", "base", "osmosis", "sei", "multiversx", "avail",
+}
+_COMPARE_PRIVACY = {"namada", "penumbra", "secret network", "aztec", "aleo", "monero", "zcash"}
+
+
+def _compare_kind(name):
+    key = (name or "").strip().lower()
+    if key in _COMPARE_PRIVACY:
+        return "privacy"
+    if key in _COMPARE_MAJORS:
+        return "major"
+    return None
+
+
+BTC_POOLS_URL = os.environ.get("OCTRA_DASH_BTC_POOLS_URL", "https://mempool.space/api/v1/mining/pools/1w")
+_BTC = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+
+def bitcoin_row():
+    """Bitcoin's Nakamoto coefficient by mining pool (mempool.space, 1 week of
+    blocks). Counted in pools, not validators - labelled kind "pow"."""
+    now = time.monotonic()
+    with _BTC["lock"]:
+        if _BTC["value"] and now - _BTC["at"] < 1800:
+            return _BTC["value"]
+    row = None
+    try:
+        req = urllib.request.Request(BTC_POOLS_URL, headers={"User-Agent": "octra-dashboard/1.0"})
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8", "replace"))
+        pools = sorted(((p.get("blockCount") or 0, p.get("name") or "?")
+                        for p in (data.get("pools") or [])), reverse=True)
+        total = sum(c for c, _ in pools)
+        if total > 0:
+            def k(f):
+                acc = 0
+                for i, (c, _) in enumerate(pools, 1):
+                    acc += c
+                    if acc > total * f:
+                        return i
+                return len(pools)
+            row = {"name": "Bitcoin", "nakamoto": k(1 / 3), "kind": "pow",
+                   "note": _clean_text("mining pools · " + str(len(pools)) + " pools · " + str(total) + " blocks", 80)}
+    except Exception:  # noqa: BLE001
+        row = None
+    with _BTC["lock"]:
+        _BTC["value"] = row
+        _BTC["at"] = now
+    return row
+
+
+def other_chains():
+    """Nakamoto coefficients for other PoS chains, from nakaflow.io (cached 30 min)."""
+    now = time.monotonic()
+    with _COMPARE["lock"]:
+        if _COMPARE["value"] and now - _COMPARE["at"] < 1800:
+            return _COMPARE["value"]
+    rows = []
+    try:
+        req = urllib.request.Request(COMPARISON_URL, headers={"User-Agent": "octra-dashboard/1.0"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            html = resp.read().decode("utf-8", "replace")
+        start = html.find('"chains":[')
+        if start >= 0:
+            j = start + len('"chains":')
+            depth = 0
+            end = None
+            for k in range(j, len(html)):
+                ch = html[k]
+                if ch == "[":
+                    depth += 1
+                elif ch == "]":
+                    depth -= 1
+                    if depth == 0:
+                        end = k
+                        break
+            if end is not None:
+                for c in json.loads(html[j:end + 1]):
+                    r = c.get("results") or {}
+                    name = r.get("name") or (r.get("metadata") or {}).get("blockchain")
+                    val = r.get("currVal")
+                    if isinstance(name, str) and isinstance(val, (int, float)) and val > 0:
+                        clean = _clean_text(name, 64)
+                        if clean:
+                            rows.append({"name": clean, "nakamoto": int(val)})
+    except Exception:  # noqa: BLE001
+        rows = []
+    if not rows:
+        rows = [{"name": n, "nakamoto": v} for n, v in _COMPARE_FALLBACK]
+    # keep only majors and privacy chains
+    rows = [r for r in rows if _compare_kind(r["name"])]
+    for r in rows:
+        r["kind"] = _compare_kind(r["name"])
+    rows.sort(key=lambda r: (-r["nakamoto"], r["name"]))
+    with _COMPARE["lock"]:
+        _COMPARE["value"] = rows
+        _COMPARE["at"] = now
+    return rows
+
+
+def build_decentralization():
+    """Concentration / decentralization metrics for the active validator set."""
+    status, _ = try_rpc("node_status", timeout=1.5)
+    source_url = RPC_URL
+    if not isinstance(status, dict) and PUBLIC_RPC_FALLBACK:
+        status, _ = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=2.5)
+        if isinstance(status, dict):
+            source_url = PUBLIC_RPC_FALLBACK
+    status = status if isinstance(status, dict) else {}
+    head = status.get("head_epoch") or status.get("epoch") or 0
+    proof = try_rpc("octra_validatorSetProof", url=source_url, timeout=2.0)[0]
+    if not isinstance(proof, dict) or not head:
+        return None
+    rows = []
+    pubkeys = {}
+    for v in (proof.get("validators") or []):
+        if not isinstance(v, dict):
+            continue
+        try:
+            w = int(v.get("weight") or 0)
+        except (TypeError, ValueError):
+            continue
+        if w <= 0:
+            continue
+        rows.append({"address": str(v.get("address")), "weight": w})
+        if isinstance(v.get("pubkey"), str):
+            pubkeys[str(v.get("address"))] = v["pubkey"]
+    if not rows:
+        return None
+    rows.sort(key=lambda r: -r["weight"])
+    total = sum(r["weight"] for r in rows)
+    n = len(rows)
+    shares = [r["weight"] / total for r in rows]
+
+    def nakamoto(fraction):
+        acc = 0.0
+        for i, sh in enumerate(shares, 1):
+            acc += sh
+            if acc > fraction:
+                return i
+        return n
+
+    cumulative = []
+    acc = 0.0
+    for i, sh in enumerate(shares, 1):
+        acc += sh
+        cumulative.append({"k": i, "pct": round(acc * 100, 3)})
+
+    # Lorenz curve (share of weight held by bottom x % of validators)
+    asc = list(reversed(shares))
+    acc = 0.0
+    lorenz = [{"x": 0.0, "y": 0.0}]
+    for i, sh in enumerate(asc, 1):
+        acc += sh
+        lorenz.append({"x": round(i / n * 100, 2), "y": round(acc * 100, 2)})
+
+    buckets = [
+        {"label": "< 20k", "lo": 0, "hi": 20_000},
+        {"label": "20k – 50k", "lo": 20_000, "hi": 50_000},
+        {"label": "50k – 150k", "lo": 50_000, "hi": 150_000},
+        {"label": "150k – 300k", "lo": 150_000, "hi": 300_000},
+        {"label": "300k+", "lo": 300_000, "hi": None},
+    ]
+    for b in buckets:
+        members = [r for r in rows if r["weight"] / 1e6 >= b["lo"] and (b["hi"] is None or r["weight"] / 1e6 < b["hi"])]
+        b["count"] = len(members)
+        b["share_pct"] = round(sum(r["weight"] for r in members) / total * 100, 2)
+
+    bonded = bonded_epochs()
+    with EPOCHS.lock:
+        idx = dict(EPOCHS.rows)
+    window = []
+    cursor = int(head)
+    missing = 0
+    while len(window) < PERF_WINDOW and cursor > 0:
+        row = idx.get(cursor)
+        if row is None:
+            missing += 1
+            if missing > 200:
+                break
+        else:
+            missing = 0
+            window.append(row)
+        cursor -= 1
+    window.reverse()
+    seals = {r["address"]: 0 for r in rows}
+    for row in window:
+        fb = row.get("finalized_by")
+        if fb in seals:
+            seals[fb] += 1
+    sealed_total = sum(seals.values()) or 1
+    seal_rows = sorted(((seals[r["address"]], r["address"]) for r in rows), reverse=True)
+    seal_shares = [c / sealed_total for c, _ in seal_rows]
+
+    def seal_nakamoto(fraction):
+        acc = 0.0
+        for i, sh in enumerate(seal_shares, 1):
+            acc += sh
+            if acc > fraction:
+                return i
+        return n
+
+    opening = opening_set()
+    owners = []
+    for i, r in enumerate(rows, 1):
+        assigned = bonded.get(r["address"])
+        owner_addr = r["address"]
+        in_opening = owner_addr in opening and (
+            not opening[owner_addr] or pubkeys.get(owner_addr) == opening[owner_addr])
+        owners.append({
+            "rank": i,
+            "address": owner_addr,
+            "category": OPENING_LABEL if in_opening else "",
+            "weight": round(r["weight"] / 1e6, 2),
+            "share_pct": round(r["weight"] / total * 100, 2),
+            "cumulative_pct": round(sum(x["weight"] for x in rows[:i]) / total * 100, 2),
+            "bonded_epoch": assigned,
+            "seals": seals.get(r["address"], 0),
+            "seal_share_pct": round(seals.get(r["address"], 0) / sealed_total * 100, 2),
+        })
+
+    # same pubkey-verified test the owners loop used, so count and stake agree
+    marked_opening = {o["address"] for o in owners if o["category"] == OPENING_LABEL}
+
+    top = lambda count: round(sum(shares[:count]) * 100, 2)
+    others = other_chains()
+    btc = bitcoin_row()
+    if btc:
+        others = others + [btc]
+    mine = nakamoto(1 / 3)
+    combined = sorted(others + [{"name": "Octra", "nakamoto": mine, "octra": True, "kind": "octra"}],
+                      key=lambda r: (-r["nakamoto"], r["name"]))
+    better = sum(1 for r in others if r["nakamoto"] <= mine)
+    return {
+        "comparison": {
+            "metric": "nakamoto 1/3",
+            "source": "nakaflow.io (Chainflow Nakamoto Coefficient Tracker)",
+            "chains": combined,
+            "octra_rank": next(i for i, r in enumerate(combined, 1) if r.get("octra")),
+            "total": len(combined),
+            "beats": better,
+            "median_other": sorted(r["nakamoto"] for r in others)[len(others) // 2] if others else None,
+        },
+        "generated_at": time.time(),
+        "source": "local" if source_url == RPC_URL else "public",
+        "head_epoch": head,
+        "validator_count": n,
+        "quorum": proof.get("quorum"),
+        "f": proof.get("f"),
+        "weighted": bool(proof.get("weighted")),
+        "total_weight_oct": round(total / 1e6, 2),
+        "opening": {
+            "label": OPENING_LABEL,
+            "count": sum(1 for o in owners if o["category"] == OPENING_LABEL),
+            "stake_oct": round(sum(r["weight"] for r in rows if r["address"] in marked_opening) / 1e6, 2),
+            "share_pct": round(sum(r["weight"] for r in rows if r["address"] in marked_opening) / total * 100, 1),
+            "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS",
+        },
+        "scheduled": {"activate_epoch": (proof.get("scheduled") or {}).get("activate_epoch"),
+                       "count": len((proof.get("scheduled") or {}).get("validators") or [])},
+        "nakamoto": {"third": nakamoto(1 / 3), "half": nakamoto(1 / 2), "twothird": nakamoto(2 / 3)},
+        "nakamoto_seals": {"third": seal_nakamoto(1 / 3), "half": seal_nakamoto(1 / 2), "twothird": seal_nakamoto(2 / 3)},
+        "hhi": round(sum(sh * sh for sh in shares) * 10000),
+        "hhi_min": round(10000 / n, 1),
+        "gini": round(_gini(shares), 4),
+        "top_shares": {
+            "one": top(1), "three": top(3), "five": top(5), "seven": top(7),
+            "ten": top(10), "fifteen": top(15), "twenty": top(20),
+        },
+        "effective_validators": round(1 / sum(sh * sh for sh in shares), 1),
+        "cumulative": cumulative,
+        "lorenz": lorenz,
+        "buckets": buckets,
+        "owners": owners,
+        "seals_window": {"epochs": len(window), "first": window[0]["epoch_id"] if window else None,
+                          "last": window[-1]["epoch_id"] if window else None,
+                          "attributed": sealed_total},
+        "new_validators": sum(1 for r in rows if bonded.get(r["address"]) and window and bonded[r["address"]] > window[0]["epoch_id"]),
+    }
+
+
+def decentralization_sampler():
+    while True:
+        try:
+            value = build_decentralization()
+            if value is not None:
+                with _DEC["lock"]:
+                    _DEC["value"] = value
+                    _DEC["at"] = time.monotonic()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(6.0)
+
+
+def cached_decentralization():
+    with _DEC["lock"]:
+        value = _DEC["value"]
+        at = _DEC["at"]
+    if value is None:
+        return {"error": "warming up"}
+    if time.monotonic() - at > 90:
+        value = dict(value, stale=True)
+    return value
+
+
+def snapshot_sampler():
+    """Build the snapshot once per second in the background so requests are instant."""
+    last_good = None
+    while True:
+        try:
+            value = build_snapshot()
+            with _SNAP["lock"]:
+                _SNAP["value"] = value
+                _SNAP["at"] = time.monotonic()
+            last_good = value
+        except Exception as exc:  # noqa: BLE001
+            with _SNAP["lock"]:
+                if _SNAP["value"] is None:
+                    _SNAP["value"] = snapshot_stub(str(exc))
+                else:
+                    _SNAP["value"] = dict(_SNAP["value"], stale=True)
+        time.sleep(0.9)
+
+
+def snapshot_stub(reason):
+    return {
+        "online": False, "source": "none", "generated_at": time.time(),
+        "status": {"validator": "", "current_epoch": 0, "head_epoch": 0},
+        "root": {"validator": "", "epoch": 0}, "metrics": {},
+        "host": {}, "validator": {}, "enrollment": {}, "wallet": {},
+        "rewards": {"total": 0, "updated_at": None},
+        "price": read_price(),
+        "network": {}, "performance": {}, "peers": {},
+        "release": read_release(), "error": reason,
+    }
+
+
+def cached_snapshot():
+    with _SNAP["lock"]:
+        value = _SNAP["value"]
+        at = _SNAP["at"]
+    if value is None:
+        return snapshot_stub("warming up")
+    if time.monotonic() - at > 15:
+        # background sampler stalled; flag rather than serve zeros
+        value = dict(value, stale=True)
+    return value
+
+
+# ------------------------------------------------------------------------ server
+MIME = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/svg+xml",
+    ".json": "application/json",
+}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "octra-dashboard/1.0"
+
+    def log_message(self, fmt, *args):  # quiet
+        pass
+
+    def _send(self, code, body=b"", ctype="application/json", extra=None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        if extra:
+            for k, v in extra.items():
+                self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/api/snapshot":
+            try:
+                body = json.dumps(cached_snapshot(), separators=(",", ":")).encode()
+            except Exception:  # noqa: BLE001
+                self._send(500, json.dumps({"error": "internal error"}).encode())
+                return
+            self._send(200, body, "application/json")
+            return
+        if path in ("/api/performance", "/api/efficiency"):
+            try:
+                body = json.dumps(cached_performance(), separators=(",", ":")).encode()
+            except Exception:  # noqa: BLE001
+                self._send(500, json.dumps({"error": "internal error"}).encode())
+                return
+            self._send(200, body, "application/json")
+            return
+        if path == "/rpc":
+            # The node RPC is private; only the curated /api/snapshot is public.
+            self._send(404, b"not found", "text/plain")
+            return
+        if path in ("/api/decentralization",):
+            try:
+                body = json.dumps(cached_decentralization(), separators=(",", ":")).encode()
+            except Exception:  # noqa: BLE001
+                self._send(500, json.dumps({"error": "internal error"}).encode())
+                return
+            self._send(200, body, "application/json")
+            return
+        if path in ("/decentralization", "/decentralization/", "/decentralization.html"):
+            target = WEB / "decentralization.html"
+            if not target.is_file():
+                self._send(404, b"not found", "text/plain")
+                return
+            self._send(200, target.read_bytes(), MIME[".html"])
+            return
+        if path in ("/performance", "/performance/", "/performance.html"):
+            target = WEB / "performance.html"
+            if not target.is_file():
+                self._send(404, b"not found", "text/plain")
+                return
+            self._send(200, target.read_bytes(), MIME[".html"])
+            return
+        if path in ("/validator", "/validator/", "/validator.html"):
+            # old URL: redirect to the renamed page
+            self.send_response(302)
+            self.send_header("Location", "/performance")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path in ("/", "/index.html") or path == "":
+            path = "/index.html"
+        rel = path.lstrip("/")
+        if ".." in rel or "\\" in rel or rel.startswith("/"):
+            self._send(403, b"forbidden", "text/plain")
+            return
+        target = (WEB / rel).resolve()
+        try:
+            target.relative_to(WEB.resolve())
+        except ValueError:
+            self._send(403, b"forbidden", "text/plain")
+            return
+        if not target.is_file():
+            if path == "/favicon.ico":
+                target = WEB / "static" / "logo.svg"
+            else:
+                self._send(404, b"not found", "text/plain")
+                return
+        try:
+            data = target.read_bytes()
+        except Exception:  # noqa: BLE001
+            self._send(404, b"not found", "text/plain")
+            return
+        self._send(200, data, MIME.get(target.suffix, "application/octet-stream"))
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        # No write/passthrough endpoints are exposed publicly.
+        self._send(405, b'{"error":"method not allowed"}', "application/json")
+
+
+def main():
+    try:
+        filled = backfill_tx_counts()
+        if filled:
+            print("backfilled tx_count for %d epoch rows" % filled, flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print("tx_count backfill failed: %s" % exc, flush=True)
+    threading.Thread(target=cpu_sampler, daemon=True).start()
+    threading.Thread(target=price_sampler, daemon=True).start()
+    threading.Thread(target=epoch_sampler, daemon=True).start()
+    threading.Thread(target=snapshot_sampler, daemon=True).start()
+    threading.Thread(target=performance_sampler, daemon=True).start()
+    threading.Thread(target=decentralization_sampler, daemon=True).start()
+    server = ThreadingHTTPServer((HOST_BIND, HOST_PORT), Handler)
+    server.daemon_threads = True
+
+    def _stop(signum, _frame):
+        # flush the epoch index so the next start does not re-scan the chain
+        EPOCHS.save(force=True)
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    print("octra-dashboard listening on %s:%d" % (HOST_BIND, HOST_PORT), flush=True)
+    try:
+        server.serve_forever()
+    finally:
+        EPOCHS.save(force=True)
+
+
+if __name__ == "__main__":
+    main()

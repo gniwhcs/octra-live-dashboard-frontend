@@ -1,0 +1,37 @@
+[Unit]
+Description=Octra live dashboard (static UI + /api/snapshot backend)
+After=network-online.target octra-node.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=octra
+Group=octra
+# 0.0.0.0 so the exe.dev HTTPS proxy can reach it. If you put a TLS-terminating
+# reverse proxy on the same host, bind 127.0.0.1 instead and let the proxy
+# connect over loopback. The backend serves read-only public data, but it must
+# never be exposed directly to the internet without a proxy in front.
+Environment=OCTRA_DASH_BIND=0.0.0.0
+Environment=OCTRA_DASH_PORT=8000
+Environment=OCTRA_DASH_RPC=http://127.0.0.1:32010/rpc
+Environment=OCTRA_DASH_FALLBACK_RPC=https://octra.network/rpc
+Environment=OCTRA_DASH_DATA=/var/lib/octra/data
+Environment=OCTRA_DASH_RELEASE=/var/lib/octra/release
+Environment=OCTRA_DASH_REPO=/opt/octra/mainnet
+Environment=OCTRA_DASH_WALLET=/var/lib/octra/release/wallet.json
+Environment=OCTRA_DASH_STATE=/var/lib/octra-dashboard/epoch-index.json
+ExecStart=/usr/bin/python3 -u /opt/octra-dashboard/server.py
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=read-only
+ReadOnlyPaths=/opt/octra-dashboard /opt/octra/mainnet /var/lib/octra
+PrivateTmp=yes
+# writable state for the epoch index cache (survives restarts)
+StateDirectory=octra-dashboard
+StateDirectoryMode=0700
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

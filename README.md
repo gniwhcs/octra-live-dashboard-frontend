@@ -30,7 +30,9 @@ Three pages share one header and link to each other:
   comparison against other proof-of-stake chains and Bitcoin mining pools, and a
   sortable validator weight table
 
-No validator keys, wallet files, databases, backend code, or node data are included.
+No validator keys, wallet files, databases or node data are included. The
+reference backend (`server.py`) is included; it reads everything from the local
+node's RPC and stores only public aggregate caches (see *Reference backend*).
 
 ## Files
 
@@ -43,6 +45,8 @@ static/
   script.js
   style.css
   header.css
+server.py                     # reference backend (all three /api/* endpoints)
+deploy/octra-dashboard.service # systemd unit that runs server.py
 ```
 
 `static/header.css` holds the shared topbar (brand lockup, page navigation, price
@@ -92,6 +96,74 @@ The backend should expose **only** read-only, aggregated snapshot data:
   mining-pool names, registry addresses) as untrusted text and clamp them to
   short plain strings.
 
+## Reference backend
+
+`server.py` is the backend serving the live deployment. It is a single Python 3
+file with no third-party dependencies (stdlib only), read-only and public-data
+only.
+
+```sh
+OCTRA_DASH_RPC=http://127.0.0.1:32010/rpc \
+OCTRA_DASH_FALLBACK_RPC=https://octra.network/rpc \
+OCTRA_DASH_DATA=/var/lib/octra/data \
+OCTRA_DASH_RELEASE=/var/lib/octra/release \
+OCTRA_DASH_REPO=/opt/octra/mainnet \
+OCTRA_DASH_WALLET=/var/lib/octra/release/wallet.json \
+OCTRA_DASH_STATE=/var/lib/octra-dashboard/epoch-index.json \
+OCTRA_DASH_NODE_LABEL=SCHNODE \
+python3 -u server.py
+```
+
+Then serve it behind a TLS-terminating reverse proxy (the exe.dev HTTPS proxy
+on port 8000, or nginx) — see `deploy/octra-dashboard.service`. Bind
+`OCTRA_DASH_BIND=127.0.0.1` when a proxy runs on the same host.
+
+**Environment**
+
+| variable | default | meaning |
+| --- | --- | --- |
+| `OCTRA_DASH_BIND` / `OCTRA_DASH_PORT` | `0.0.0.0` / `8000` | HTTP listen address |
+| `OCTRA_DASH_RPC` | `http://127.0.0.1:32010/rpc` | local node RPC |
+| `OCTRA_DASH_FALLBACK_RPC` | (none) | public RPC used when the local node is down (read methods only) |
+| `OCTRA_DASH_DATA` / `_RELEASE` / `_REPO` | `/var/lib/octra/{data,release}`, `/opt/octra/mainnet` | node paths (read-only) |
+| `OCTRA_DASH_WALLET` | `/var/lib/octra/release/wallet.json` | operator wallet (address only, for the `★` row) |
+| `OCTRA_DASH_STATE` | `/var/lib/octra-dashboard/epoch-index.json` | epoch cache; the weight history lives beside it as `weight-history.json` |
+| `OCTRA_DASH_OPENING_ENV` | `<repo>/config/network.env` | source of the `bootstrap` set |
+| `OCTRA_DASH_NODE_LABEL` | (empty) | text shown for this node's own row, e.g. `SCHNODE` |
+| `OCTRA_DASH_LABELS` | (empty) | `address:NAME,address:NAME` for other rows |
+| `OCTRA_DASH_PERF_WINDOW` | `2000` | scoring window in epochs |
+| `OCTRA_DASH_BONDED_FEED` | `https://octrascan.io/net_state.json` | registry feed for `bonded_epoch` |
+| `OCTRA_DASH_NAKAFLOW_URL` | `https://nakaflow.io/` | cross-chain comparison source |
+| `OCTRA_DASH_BTC_POOLS_URL` | `https://mempool.space/api/v1/mining/pools/1w` | Bitcoin mining-pool row |
+
+**Endpoints** — `GET /`, `/performance`, `/decentralization` (static pages),
+`GET /api/snapshot`, `/api/performance`, `/api/decentralization` (JSON, rebuilt
+in background threads: 1 s / 4 s / 6 s and served from memory, so a request
+never waits on upstream RPC). No POST, no passthrough: `/rpc` is 404 and every
+POST is 405. `OPTIONS`/`HEAD` are not special-cased.
+
+**Security notes**
+
+- Serves only read-only public data. It never reads a private key; it reads
+  `wallet.json` for the address only and never returns it except through
+  `own_address`/`status.validator` (already public on chain).
+- Response headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin`, `Cache-Control: no-store`.
+- Static file paths are resolved and required to stay inside `web/`; `..`,
+  backslashes and absolute paths are rejected.
+- Error responses never echo exception text (paths, upstream URLs) — only
+  `{"error":"internal error"}`.
+- Third-party text (chain names, mining-pool names, `OCTRA_DASH_LABELS`) is
+  clamped to short printable strings in the backend and HTML-escaped again in
+  the browser (`esc()`), because it is the only externally sourced text on the
+  site.
+- Outbound requests are fixed URLs only (CoinGecko, nakaflow.io,
+  mempool.space, octrascan.io, and the configured RPC). No user input reaches
+  a URL, a file path, or a subprocess argument.
+- Run it as an unprivileged user; the shipped unit sets `NoNewPrivileges=yes`,
+  `ProtectSystem=full`, `ProtectHome=read-only`, `PrivateTmp=yes` and a private
+  `StateDirectory`.
+
 ## Data source
 
 `static/script.js` requests `GET /api/snapshot` from the same origin every two
@@ -135,56 +207,57 @@ lives elsewhere.
 ```jsonc
 {
   "online": true,                       // drives the LIVE / DEGRADED / OFFLINE pill
-  "generated_at": 1797623995.24,        // unix seconds (informational)
+  "generated_at": 1797963098.86,        // unix seconds (informational)
   "source": "local",                    // "local" node RPC or "public" fallback
 
   "status": {
     "validator": "oct…",                // operator address shown under the hero
-    "current_epoch": 2769590,           // chain epoch (top-left counter)
-    "head_epoch": 2769589,              // committed head epoch (lag = current - head)
+    "current_epoch": 2845124,           // chain epoch (top-left counter)
+    "head_epoch": 2845123,              // committed head epoch (lag = current - head)
     "state_root": "…64 hex…",
-    "timestamp": 1797623995.66,
+    "timestamp": 1797963098.86,
     "wallet_duty": "waiting",
     "network_version": "v3.0.0-irmin"
   },
 
-  "wallet": { "balance": 0, "nonce": 0 },            // OCT, operator wallet
+  "wallet": { "balance": 55.28, "nonce": 15801 },    // OCT, operator wallet
 
   "validator": {                        // octra_validatorSetProof
     "validators": [                     // sorted client-side by weight
       { "address": "oct…", "pubkey": "base64", "weight": "250000000000" }
     ],
-    "n": 21, "f": 6, "quorum": 15,      // quorum / set shown in the consensus card
+    "n": 40, "f": 13, "quorum": 27,     // quorum / set shown in the consensus card
     "validator_set_hash": "…",
     "scheduled": { "activate_epoch": "…", "validators": [ … ] }   // optional
   },
 
   "enrollment": {                       // octra_validatorEnrollment
-    "state": "absent|bonded|ready|exiting",
-    "bond": 10000000000,                // raw units (1 OCT = 1e6)
-    "bonded_epoch": "…", "ready_epoch": "…",
+    "state": "ready",                  // absent | bonded | ready | exiting
+    "bond": 300000000000,               // raw units (1 OCT = 1e6)
+    "bonded_epoch": "2771773", "ready_epoch": "2772036",
     "exit_epoch": "…", "withdraw_epoch": "…",
     "duty": { "automatic": true, "last_pulse": "…", "max_gap": "8", "required_span": "64" }
   },
 
   "rewards": {
-    "total": 0,                         // lifetime rewards, OCT
-    "updated_at": 1797623995029         // unix milliseconds (fresh < 15 s → "live")
+    "total": 46.865112,                 // lifetime rewards, OCT
+    "total_raw": 46865112, "total_oct": "46.865112",  // exact raw units
+    "updated_at": 1797963096265         // unix milliseconds (fresh < 15 s → "live")
   },
 
   "network": {
-    "recent_cadence_seconds": 3.77,     // median epoch spacing, seconds
-    "participation_low_epoch": 2769559,
-    "participation_high_epoch": 2769590,
-    "participation_marks": [2769601],   // epochs signed/finalized by this identity
+    "recent_cadence_seconds": 5.51,     // median epoch spacing, seconds
+    "participation_low_epoch": 2845092,
+    "participation_high_epoch": 2845123,
+    "participation_marks": [2845108],   // epochs finalized by this identity
     "participation_total": 32,
-    "participation_count": 0
+    "participation_count": 6
   },
 
   "performance": {
-    "epochs_proposed": 0,              // epochs sealed by this identity (finalized_by == identity)
-    "epochs_since_bonded": 0,          // eligible epochs: bonded_epoch .. head
-    "node_uptime_seconds": 0
+    "epochs_proposed": 1989,           // epochs sealed by this identity (finalized_by == identity)
+    "epochs_since_bonded": 73351,      // eligible epochs: bonded_epoch .. head
+    "node_uptime_seconds": 330302
   },
 
   "peers": {                            // octra_consensusPeerStates
@@ -215,7 +288,7 @@ lives elsewhere.
   },
 
   "price": {                            // CoinGecko OCT/USD, cached 60 s
-    "usd": 0.01358, "change_24h": 1.78, "updated_at": 1797623867
+    "usd": 0.01565, "change_24h": -5.21, "updated_at": 1797963056
   },
 
   "release": {
@@ -231,12 +304,12 @@ Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` 
 
 ```jsonc
 {
-  "generated_at": 1797951948.82, "source": "local",
-  "head_epoch": 2843038,
-  "own_address": "oct…",               // highlighted row and ★ marker
-  "own_label": "SCHNODE",
+  "generated_at": 1797963100.12, "source": "local",
+  "head_epoch": 2845109,
+  "own_address": "oct…",               // highlighted row and ★ marker (from wallet.json)
+  "own_label": "SCHNODE",              // OCTRA_DASH_NODE_LABEL, "" if unset
   "validator_count": 40, "quorum": 27, "f": 13,
-  "total_weight_oct": 5384979.9, "hhi": 783,
+  "total_weight_oct": 5505118.9, "hhi": 766,
 
   "opening": {                          // the chain's opening validator set
     "label": "bootstrap", "count": 7,   // addresses from the official node config
@@ -245,37 +318,37 @@ Served to `performance.html`; the page polls every 2 s with `cache: 'no-store'` 
   },
 
   "window": {                          // the 2,000-epoch scoring window
-    "epochs": 2000, "first": 2841046, "last": 2843045,
-    "attributed_epochs": 1968,         // epochs whose finalizer is in the set
-    "cadence_median_seconds": 4.53, "cadence_p95_seconds": 8.5,
-    "tx_per_epoch_mean": 11.52, "tx_per_epoch_median": 7.0,
-    "tx_per_epoch_cap": 12.09,         // p90 of tx/seal used to scale throughput
-    "tx_total": 23040
+    "epochs": 2000, "first": 2843110, "last": 2845109,
+    "attributed_epochs": 1958,         // epochs whose finalizer is in the set
+    "cadence_median_seconds": 4.4, "cadence_p95_seconds": 3.31,
+    "tx_per_epoch_mean": 10.78, "tx_per_epoch_median": 6.0,
+    "tx_per_epoch_cap": 12.28,         // p90 of shrunk tx/seal, scales throughput
+    "tx_total": 21558
   },
 
   "summary": {
-    "median_score": 94.2, "mean_score": 86.5, "p25_score": 85.4, "p75_score": 96.5,
-    "median_efficiency_pct": 99.0,
-    "healthy": 32, "degraded": 5, "at_risk": 3, "stale": 5,
-    "new_validators": 1, "established_validators": 39
+    "median_score": 93.6, "mean_score": 85.7, "p25_score": 86.2, "p75_score": 95.3,
+    "median_efficiency_pct": 103.6,
+    "healthy": 31, "degraded": 6, "at_risk": 3, "stale": 5,
+    "new_validators": 0, "established_validators": 40
   },
 
   "validators": [                      // one row per active-set member
     {
       "address": "oct…", "label": "",  // label is operator-set text, escaped client-side
       "category": "",                  // "bootstrap" for the opening set, else ""
-      "weight": 10000.0, "share_pct": 0.186,   // weight is OCT, share is % of the set
-      "bonded_epoch": 2783048, "epochs_in_window": 2000, "is_new": false,
-      "sealed": 4, "expected": 3.7, "efficiency_pct": 109.5,
-      "last_sealed_epoch": 2842970, "epochs_since": 75,
-      "max_gap": 658, "expected_gap": 538.5,
-      "tx": 109, "tx_per_epoch": 27.2, "tx_rate_shrunk": 12.79,
-      "rewards_raw": 944,              // raw units (1 OCT = 1e6)
-      "rewards_proposer_raw": 944, "rewards_share_raw": 0,
+      "weight": 270000.0, "share_pct": 4.905,   // weight is OCT, share is % of the set
+      "bonded_epoch": 2793149, "epochs_in_window": 2000, "is_new": false,
+      "sealed": 99, "expected": 97.6, "efficiency_pct": 101.5,
+      "last_sealed_epoch": 2845094, "epochs_since": 15,
+      "max_gap": 99, "expected_gap": 20.4,
+      "tx": 1278, "tx_per_epoch": 12.9, "tx_rate_shrunk": 12.28,
+      "rewards_raw": 10536,            // raw units (1 OCT = 1e6), all roles
+      "rewards_proposer_raw": 10536, "rewards_share_raw": 0,
       "availability": 1.0, "recency": 1.0,   // each 0..1, before weighting
       "consistency": 1.0, "throughput": 1.0,
       "consistency_baseline": 0.865,   // 1−e⁻², the random expectation
-      "confidence": 0.286,             // sealed ÷ (sealed + 10)
+      "confidence": 0.908,             // sealed ÷ (sealed + 10)
       "score": 100.0, "rank": 1
     }
   ]
@@ -304,10 +377,10 @@ Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-sto
 
 ```jsonc
 {
-  "generated_at": 1797951948.82, "source": "local",
-  "head_epoch": 2843038,
+  "generated_at": 1797963100.12, "source": "local",
+  "head_epoch": 2845109,
   "validator_count": 40, "quorum": 27, "f": 13, "weighted": true,
-  "total_weight_oct": 5384979.9,
+  "total_weight_oct": 5505118.9,
 
   "opening": {                           // the chain's opening validator set
     "label": "bootstrap", "count": 7,    // addresses from the official node config
@@ -315,28 +388,28 @@ Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-sto
     "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS"
   },
 
-  "nakamoto":      { "third": 4, "half": 5, "twothird": 7 },   // by voting weight
+  "nakamoto":      { "third": 4, "half": 6, "twothird": 7 },   // by voting weight
   "nakamoto_seals": { "third": 4, "half": 5, "twothird": 7 },  // by epochs finalized
-  "hhi": 783, "hhi_min": 250.0,          // sum of squared shares ×10⁴
-  "gini": 0.6752,
-  "effective_validators": 12.8,          // 1 ÷ Σ share²
-  "top_shares": { "one": 10.21, "three": 30.64, "five": 51.07, "seven": 70.57,
-                  "ten": 82.08, "fifteen": 91.95, "twenty": 95.59 },
+  "hhi": 766, "hhi_min": 250.0,          // sum of squared shares ×10⁴
+  "gini": 0.6708,
+  "effective_validators": 13.1,          // 1 ÷ Σ share²
+  "top_shares": { "one": 9.99, "three": 29.97, "five": 49.95, "seven": 69.03,
+                  "ten": 82.11, "fifteen": 91.76, "twenty": 95.36 },
 
   "owners": [                            // stake ranking, one row per validator
     { "rank": 1, "address": "oct…", "category": "bootstrap",   // "" unless in the opening set
-      "weight": 550000.0, "share_pct": 10.21,
-      "cumulative_pct": 10.21, "bonded_epoch": 2632988,
-      "seals": 197, "seal_share_pct": 10.01 }
+      "weight": 550000.0, "share_pct": 9.99,
+      "cumulative_pct": 9.99, "bonded_epoch": 2632988,   // from the registry feed; not a table column
+      "seals": 187, "seal_share_pct": 9.55 }
   ],
 
-  "cumulative": [ { "k": 1, "pct": 10.207 } ],   // top-k cumulative weight %, chart
-  "lorenz":     [ { "x": 0.0, "y": 0.0 } ],      // bottom-x % of validators → weight %
+  "cumulative": [ { "k": 1, "pct": 9.991 } ],   // top-k cumulative weight %, chart
+  "lorenz":     [ { "x": 0.0, "y": 0.0 } ],    // bottom-x % of validators → weight %
   "buckets":    [ { "label": "< 20k", "lo": 0, "hi": 20000, // stake-size histogram
-                    "count": 16, "share_pct": 3.04 } ],
+                    "count": 16, "share_pct": 2.97 } ],
 
-  "seals_window": { "epochs": 2000, "first": 2841048, "last": 2843047, "attributed": 1968 },
-  "new_validators": 1, "scheduled": { "activate_epoch": "2843054", "count": 40 },
+  "seals_window": { "epochs": 2000, "first": 2843110, "last": 2845109, "attributed": 1958 },
+  "new_validators": 0, "scheduled": { "activate_epoch": "2845110", "count": 40 },
 
   "comparison": {                        // other-chain context, cached 30 min
     "metric": "nakamoto 1/3",
@@ -344,7 +417,7 @@ Served to `decentralization.html`; the page polls every 3 s with `cache: 'no-sto
     "chains": [ { "name": "Avalanche", "nakamoto": 25, "kind": "major" },
                 { "name": "Namada", "nakamoto": 4, "kind": "privacy" },
                 { "name": "Bitcoin", "nakamoto": 2, "kind": "pow",
-                  "note": "mining pools · 16 pools · 897 blocks" },
+                  "note": "mining pools · 16 pools · 895 blocks" },
                 { "name": "Octra", "nakamoto": 4, "kind": "octra" } ],
     "octra_rank": 17, "total": 23, "beats": 7, "median_other": 9
   }
