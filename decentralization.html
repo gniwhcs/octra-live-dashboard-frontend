@@ -778,21 +778,31 @@ function renderTrend(D) {
   const nkMin = Math.min(...nakVals), nkMax = Math.max(...nakVals);
   const ysn = v => T + ch * (1 - (nkMax === nkMin ? 0.5 : (v - nkMin) / (nkMax - nkMin)));
 
+  // Nakamoto is a count of validators, not a measurement: show it as an
+  // integer, and never print the same tick value twice. With a flat series
+  // (nkMin === nkMax, the normal case over a few samples) the old fixed-scale
+  // axis printed "4.0" on all four gridlines.
+  const nakLabel = v => String(Math.round(v));
   let svg = '';
+  let lastTop = null, lastNak = null;
   for (let i = 0; i <= 3; i++) {
     const y = T + ch * i / 3;
     svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
-    const vTop = yMax - (yMax - yMin) * i / 3;
-    svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + fmt(vTop, 1) + '%</text>';
-    const vNak = nkMax - (nkMax - nkMin) * i / 3;
-    svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + fmt(vNak, 1) + '</text>';
+    const vTop = fmt(yMax - (yMax - yMin) * i / 3, 1) + '%';
+    if (vTop !== lastTop) { svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + vTop + '</text>'; lastTop = vTop; }
+    const vNak = nakLabel(nkMax - (nkMax - nkMin) * i / 3);
+    if (vNak !== lastNak) { svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + vNak + '</text>'; lastNak = vNak; }
   }
   const pathTop = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ys(r.top5).toFixed(1)).join(' ');
   const pathNak = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ysn(r.nakamoto).toFixed(1)).join(' ');
   svg += '<path d="' + pathTop + '" fill="none" stroke="#0000db" stroke-width="2"/>';
   svg += '<path d="' + pathNak + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
-  const spanH = (t1 - t0) / 3600;
-  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + (rows.length > 1 ? Math.round(spanH) + ' h ago' : 'first sample') + '</text>';
+  // the series is 30 min per point, so a fresh store spans minutes: say "12 min
+  // ago" rather than rounding it to "0 h ago"
+  const spanS = t1 - t0;
+  const spanLbl = spanS >= 3600 ? Math.round(spanS / 3600) + ' h ago'
+    : spanS >= 60 ? Math.round(spanS / 60) + ' min ago' : 'just now';
+  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + spanLbl + '</text>';
   svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
   $('trend').innerHTML = svg;
 }

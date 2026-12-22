@@ -459,18 +459,23 @@ function renderTrend(D) {
   const tMin = Math.min(...topVals) - 2, tMax = Math.max(...topVals) + 2;
   const yt = v => T + ch * (1 - (v - tMin) / Math.max(0.5, tMax - tMin));
   let svg = '';
+  let lastMed = null, lastTop = null;
   for (let i = 0; i <= 3; i++) {
     const y = T + ch * i / 3;
     svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
-    svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + fmt(mMax - (mMax - mMin) * i / 3, 1) + '</text>';
-    svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + fmt(tMax - (tMax - tMin) * i / 3, 1) + '%</text>';
+    const vMed = fmt(mMax - (mMax - mMin) * i / 3, 1);
+    if (vMed !== lastMed) { svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + vMed + '</text>'; lastMed = vMed; }
+    const vTop = fmt(tMax - (tMax - tMin) * i / 3, 1) + '%';
+    if (vTop !== lastTop) { svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + vTop + '</text>'; lastTop = vTop; }
   }
   const path = (key, yfn) => rows.filter(r => Number.isFinite(r[key]))
     .map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + yfn(r[key]).toFixed(1)).join(' ');
   svg += '<path d="' + path('med', ys) + '" fill="none" stroke="#0000db" stroke-width="2"/>';
   svg += '<path d="' + path('top5', yt) + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
-  const spanH = (t1 - t0) / 3600;
-  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + fmt(spanH, 1) + ' h ago</text>';
+  const spanS = t1 - t0;
+  const spanLbl = spanS >= 3600 ? fmt(spanS / 3600, 1) + ' h ago'
+    : spanS >= 60 ? Math.round(spanS / 60) + ' min ago' : 'just now';
+  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + spanLbl + '</text>';
   svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
   svgEl.innerHTML = svg;
   const d = D.deltas || {};
@@ -480,7 +485,7 @@ function renderTrend(D) {
   };
   cap.textContent = [part('day', 'med', ' score', 1), part('day', 'top5', ' pp top-5', 1),
     part('week', 'med', ' score', 1)].filter(Boolean).join(' · ')
-    || 'no 24 h comparison yet — the line above already shows the last 30 min';
+    || 'no 24 h comparison yet — the line above covers what this dashboard has sampled so far';
 }
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending
