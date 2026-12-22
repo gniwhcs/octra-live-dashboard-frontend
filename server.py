@@ -1974,6 +1974,12 @@ def build_decentralization():
                 for name, w in entity_rows[:10]],
     }
 
+    # median gap between consecutive epochs in the window (falls back to the
+    # mainnet ~4.4 s cadence when the window holds no timestamps yet)
+    _times = sorted(float(r["finalized_at"]) for r in window
+                    if isinstance(r.get("finalized_at"), (int, float)))
+    cadence_seconds = round(_median([b - a for a, b in zip(_times, _times[1:]) if b > a]) or 4.4, 2)
+
     top = lambda count: round(sum(shares[:count]) * 100, 2)
     others = other_chains()
     btc = bitcoin_row()
@@ -2012,6 +2018,9 @@ def build_decentralization():
         },
         "scheduled": {"activate_epoch": (proof.get("scheduled") or {}).get("activate_epoch"),
                        "count": len((proof.get("scheduled") or {}).get("validators") or [])},
+        # epoch cadence over the same 2,000-epoch window, so an epoch ETA (the
+        # scheduled set change) can be shown in seconds instead of bare epochs
+        "cadence_seconds": cadence_seconds,
         "nakamoto": {"third": nakamoto(1 / 3), "half": nakamoto(1 / 2), "twothird": nakamoto(2 / 3)},
         "nakamoto_seals": {"third": seal_nakamoto(1 / 3), "half": seal_nakamoto(1 / 2), "twothird": seal_nakamoto(2 / 3)},
         "hhi": round(sum(sh * sh for sh in shares) * 10000),
