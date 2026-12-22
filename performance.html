@@ -68,13 +68,13 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .statbox .strip dd{font:500 clamp(15px,2vw,24px) DM Mono,monospace;letter-spacing:-.035em;margin:6px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .statbox .strip dl small{display:block;font:10px DM Mono,monospace;margin-top:5px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.statbox .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.statbox .cell{padding:22px 24px;min-height:140px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
-.statbox .cell:nth-child(4n+1){border-left:0}
-.statbox .cell:nth-child(-n+4){border-top:0}
-/* the ninth tile is alone in its row: span it so the row's top rule and the
-   panel's bottom edge do not frame an empty block */
-.statbox .cell:last-child:nth-child(4n+1){grid-column:1/-1}
+/* nine KPIs, three columns: every row is full, so the dotted rules form an
+   unbroken grid (a fourth column left the ninth tile alone in a bordered
+   half-empty row) */
+.statbox .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.statbox .cell{padding:22px 24px;min-height:132px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
+.statbox .cell:nth-child(3n+1){border-left:0}
+.statbox .cell:nth-child(-n+3){border-top:0}
 .statbox .cell .k{display:flex;justify-content:space-between;font:11px DM Mono;color:var(--blue);text-transform:lowercase}
 .statbox .cell strong{display:block;font:500 32px DM Mono;margin:18px 0 8px;color:var(--ink)}
 .statbox .cell small{font:11px DM Mono;color:var(--muted)}
@@ -164,9 +164,10 @@ td .xbtn{display:inline-block;border:1px solid var(--blue);background:var(--surf
 td .xbtn:hover{background:var(--blue);color:#fff}
 tr.openrow td{background:var(--soft)}
 /* note line under a panel */
-.panel-note{font:10px/1.5 "DM Mono",monospace;color:var(--muted);padding:10px 24px 0}
+.panel-note{font:10px/1.5 "DM Mono",monospace;color:var(--muted);padding:10px 24px 12px;border-bottom:1px dotted var(--blue)}
 .panel-note b{color:var(--ink);font-weight:500}
 .panel-note[hidden]{display:none}
+.trendfoot{font:10px/1.5 "DM Mono",monospace;color:var(--muted);margin-top:8px}
 .glossary{border:1px solid var(--blue);border-radius:0;margin:0 0 18px;padding:0}
 .glossary h4{margin:0;padding:14px 20px;border-bottom:1px dotted var(--blue);font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase;font-weight:500;letter-spacing:.04em}
 .glossary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));margin:0}
@@ -183,7 +184,7 @@ tr.openrow td{background:var(--soft)}
 @media(max-width:680px){.glossary dl{grid-template-columns:1fr}.glossary dl>div{border-right:0}.glossary dl>div:nth-child(-n+3){border-top:1px dotted rgba(0,0,255,.25)}.glossary dl>div:first-child{border-top:0}}
 footer{display:flex;justify-content:space-between;gap:16px;padding:22px 0;font:10px DM Mono;color:var(--blue);text-transform:lowercase;flex-wrap:wrap}
 footer b{color:var(--ink);font-weight:500}
-@media(max-width:1050px){.shell{width:calc(100% - 48px)}.hero{grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:32px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(4n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+4){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(3,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}.statbox .strip dl>div:nth-child(n+4){border-top:1px dotted currentColor}}
+@media(max-width:1050px){.shell{width:calc(100% - 48px)}.hero{grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:32px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(3n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+3){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(3,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}.statbox .strip dl>div:nth-child(n+4){border-top:1px dotted currentColor}}
 @media(max-width:680px){
   /* the expanded detail row is a single <td> block: lay the grid out in two
      columns instead of stretching its label column */
@@ -205,7 +206,7 @@ footer b{color:var(--ink);font-weight:500}
   tbody tr.own{border-left:3px solid #b35c00;background:#fff7e6;padding-left:0}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
-@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.hero{grid-template-columns:minmax(0,1fr);gap:18px;padding:40px 0 24px}.hero h2{font-size:52px;white-space:normal;overflow-wrap:anywhere}.epoch-row strong{font-size:38px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}.panel-body{padding:14px 16px 18px}footer{flex-direction:column;line-height:1.6}}
+@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.hero{grid-template-columns:minmax(0,1fr);gap:18px;padding:40px 0 24px}.hero h2{font-size:52px;white-space:normal;overflow-wrap:anywhere}.epoch-row strong{font-size:38px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}.panel-body{padding:14px 16px 18px}.panel-note{padding:10px 16px 12px}footer{flex-direction:column;line-height:1.6}}
 @media (prefers-reduced-motion: reduce){.sync-ring{transition:none}}
 
 </style>
@@ -289,7 +290,7 @@ footer b{color:var(--ink);font-weight:500}
     <div class="panel-body">
       <div class="legend"><span><i></i>median score (left)</span><span><i style="background:#b35c00"></i>top-5 seal share, dashed (right)</span></div>
       <svg id="trend" viewBox="0 0 1000 200"></svg>
-      <div class="panel-note" id="trendlegend" style="padding:6px 0 0"></div>
+      <div class="trendfoot" id="trendlegend"></div>
     </div>
   </section>
 
@@ -502,8 +503,7 @@ function render(D) {
   const kpis = [
     ['validators', D.validator_count, 'quorum ' + D.quorum + ' · f ' + (D.f ?? '—') + ' · ' + octShort(D.total_weight_oct) + ' voted'],
     ['median score', fmt(med, 1), 'interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)
-      + ' · raw (unshrunk) median ' + fmt(s.median_raw_score, 1)
-      + (s.median_raw_score != null && Math.abs(s.median_raw_score - med) < 0.15 ? ' (same — the shrink only moves rows above it)' : '')],
+      + ' · unshrunk median ' + fmt(s.median_raw_score, 1)],
     ['mean score', fmt(s.mean_score, 1), 'unweighted across the set'],
     ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs · short horizon'],
     ['epochs in window', Number(w.epochs).toLocaleString(), winLine + ' · ' + w.first + ' – ' + w.last],
