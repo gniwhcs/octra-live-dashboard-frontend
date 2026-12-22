@@ -396,10 +396,15 @@ function renderTrend(D) {
   const rows = (D.history || []).filter(r => Number.isFinite(r.med) || Number.isFinite(r.top5));
   if (!panel) return;
   if (rows.length < 2) {
-    panel.hidden = true;
+    // the panel still shows: readers should know the trend exists and when the
+    // first line appears, rather than wondering why it is missing
+    panel.hidden = false;
+    svgEl.style.display = 'none';
+    cap.textContent = 'first snapshot recorded — the line appears at the second sample (one every 30 min, kept 7 days)';
     return;
   }
   cap.textContent = '';
+  svgEl.style.display = '';
   panel.hidden = false;
   const W = 1000, H = 200, L = 44, R = 46, T = 14, B = 28;
   const cw = W - L - R, ch = H - T - B;
