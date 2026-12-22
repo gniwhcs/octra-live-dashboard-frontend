@@ -1,3 +1,6 @@
+// one refresh cadence for all three pages; the footer prints this same value so
+// the label can never drift from what the poller actually does
+const REFRESH_MS = 4000;
 const elements = new Map();
 const $ = id => {
   let element = elements.get(id);
@@ -429,7 +432,8 @@ function update(data) {
   const weightRank = activeMember ? activeSet.indexOf(activeMember) + 1 : 0;
   const weight = (activeMember || {}).weight;
 
-  $('role-label').textContent = `${validatorState === 'observer' ? 'observer' : `${validatorState} validator`} / mainnet`;
+  // same shape as the other two pages: mainnet, then what this page is about
+  $('role-label').textContent = `mainnet \u00b7 ${validatorState === 'observer' ? 'observer' : `${validatorState} validator`}`;
   $('validator-status').textContent = activeMember ? 'active consensus validator'
     : scheduledMember ? `scheduled for epoch ${num(scheduledSet.activate_epoch)}` : 'observer node';
   $('validator-strip').className = `validator-strip ${validatorState}`;
@@ -518,6 +522,15 @@ function update(data) {
   $('price-change').textContent = Number.isFinite(change) ? `${change >= 0 ? '+' : ''}${fixed(change)}%` : '—';
   $('price-change').className = Number.isFinite(change) ? (change >= 0 ? 'positive' : 'negative') : '';
   if (price.updated_at) $('oct-price').title = `Updated ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`;
+
+  // footer: the epoch this snapshot is at, and the refresh cadence the poller
+  // actually uses (one constant, so the printed number cannot go stale)
+  const footEpoch = $('foot-epoch');
+  if (footEpoch) footEpoch.textContent = Number(status.head_epoch || status.current_epoch || 0).toLocaleString();
+  const footRefresh = $('foot-refresh');
+  if (footRefresh) footRefresh.textContent = `${REFRESH_MS / 1000} s`;
+  const footStale = $('foot-stale');
+  if (footStale) footStale.textContent = data.stale ? 'cached' : 'live';
 
   renderRelease(data.release);
   // the chain software version was in the payload from the start and never
@@ -614,7 +627,7 @@ window.addEventListener('resize', () => drawCPUChart(cpuDisplay));
 tick();
 setInterval(tick, 1000);
 refresh();
-setInterval(refresh, 2000);
+setInterval(refresh, REFRESH_MS);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh();
 });

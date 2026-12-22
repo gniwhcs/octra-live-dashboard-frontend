@@ -81,6 +81,41 @@ a.brand:hover h1{opacity:.75}
   .top-nav a::after{content:"";position:absolute;left:0;right:0;bottom:2px;border-bottom:1px dotted currentColor}
   .top-nav a.here::after{border-bottom-style:solid}
 }
+/* hero meta strip — the one line under the epoch number on every page. It was
+   three separate implementations (.cadence-row as a flex in style.css, as a grid
+   in decentralization, .hero-meta on performance), so the same kind of fact sat
+   at a different x-position and rendered differently per page. One strip, one
+   set of rules: items divided by a dotted rule, labels small, values blue. */
+.hero-meta{display:flex;flex-wrap:wrap;align-items:baseline;row-gap:8px;margin-top:13px;font-family:DM Mono,monospace;color:var(--muted)}
+.meta-item{display:flex;align-items:baseline;gap:9px;padding:0 18px;border-left:1px dotted #c4c4e8}
+.meta-item:first-child{padding-left:0;border-left:0}
+.meta-item span{font-size:10px;text-transform:lowercase;white-space:nowrap}
+.meta-item strong{font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap}
+.meta-item small{font-size:10px;opacity:.8;white-space:nowrap}
+@media(max-width:680px){
+  .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
+  .meta-item{padding:0;border-left:0}
+  /* with the dotted rule gone on phones, the labels become the column that
+     aligns the values */
+  .meta-item span{min-width:88px}
+}
+
+/* glossary — shared by all three pages so a legend looks the same everywhere */
+.glossary{border:1px solid var(--blue);border-radius:0;margin:0 0 18px;padding:0}
+.glossary h4{margin:0;padding:14px 20px;border-bottom:1px dotted var(--blue);font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase;font-weight:500;letter-spacing:.04em}
+.glossary dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+/* dividers: top rule on every entry except the first row, right rule on every
+   entry except the last column. Written this way so a ragged final row (an
+   entry count that is not a multiple of the column count) still has a
+   continuous horizontal rule instead of a gap. */
+.glossary dl>div{padding:12px 20px;border-top:1px dotted rgba(0,0,255,.25);border-right:1px dotted rgba(0,0,255,.25);min-width:0}
+.glossary dl>div:nth-child(-n+3){border-top:0}
+.glossary dl>div:nth-child(3n){border-right:0}
+.glossary dl>div:last-child:nth-child(3n+1){border-right:0}
+.glossary dt{font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase}
+.glossary dd{margin:4px 0 0;font:11px/1.5 DM Mono,monospace;color:var(--muted)}
+@media(max-width:680px){.glossary dl{grid-template-columns:1fr}.glossary dl>div{border-right:0}.glossary dl>div:nth-child(-n+3){border-top:1px dotted rgba(0,0,255,.25)}.glossary dl>div:first-child{border-top:0}}
+
 /* footer: link to the public frontend repo */
 footer .repo-link{color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor}
 footer .repo-link:hover{opacity:.65}
