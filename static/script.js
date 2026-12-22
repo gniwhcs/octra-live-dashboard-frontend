@@ -239,7 +239,13 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
   }
 }
 
-function renderParticipation(network) {
+// The strip answers "did this node seal the epochs it was expected to seal?".
+// It used to draw every epoch without a seal as red "missed", which on a 5.5%
+// stake validator meant ~30 red boxes out of 32: sealing one epoch in 18 is the
+// design, not a fault. So: blue where it sealed, neutral where it simply was
+// not its turn, red only where its expected interval has already elapsed
+// without a seal (a real stall, which is what the operator cares about).
+function renderParticipation(network, stakeSharePct) {
   const container = $('participation-marks');
   const low = Number(network.participation_low_epoch);
   const high = Number(network.participation_high_epoch);
@@ -248,8 +254,22 @@ function renderParticipation(network) {
   const count = Number(network.participation_count);
   const countText = Number.isFinite(count) ? `${num(count)} / ${num(total)}` : `— / ${num(total)}`;
   $('participation-count').textContent = countText;
-  $('participation-count').title = `signed ${countText} most recent epochs`;
-  $('participation-marks').title = `participation marks for the last ${num(total)} epochs · signed ${countText}`;
+  $('participation-count').title = `sealed ${countText} most recent epochs`;
+  const hint = $('participation-hint');
+  // at this stake share, how many of the window's epochs should this node seal
+  const share = Number(stakeSharePct);
+  const expected = Number.isFinite(share) && share > 0 && Number.isFinite(total) ? (total * share) / 100 : null;
+  if (hint) {
+    hint.textContent = expected
+      ? `expected ≈ ${expected < 1 ? expected.toFixed(1) : num(Math.round(expected))} at ${share.toFixed(2)}% of stake`
+      : '';
+    hint.title = expected
+      ? `at ${share.toFixed(2)}% of the voting weight this node seals ${expected.toFixed(1)} of every ${num(total)} epochs on average;`
+        + ' the empty boxes are the epochs it was not selected for'
+      : '';
+  }
+  container.title = `epochs sealed in the last ${num(total)} · ${countText}`
+    + (expected ? ` · about ${expected.toFixed(1)} expected at this stake` : '');
   container.replaceChildren();
   if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) {
     for (let index = 0; index < total; index++) {
@@ -259,12 +279,19 @@ function renderParticipation(network) {
     }
     return;
   }
+  // the expected gap between seals; a dry run longer than ~2x that is overdue
+  const expectedGap = expected && expected >= 0.2 ? total / expected : null;
+  let dryRun = 0;
   for (let epoch = low; epoch <= high; epoch++) {
     const mark = document.createElement('i');
     const participated = marks.has(epoch);
-    mark.className = participated ? 'marked' : 'missed';
-    mark.title = `Epoch ${num(epoch)} · ${participated ? 'participated' : 'no committed mark'}`;
+    const overdue = !participated && expectedGap !== null && dryRun >= expectedGap * 2;
+    mark.className = participated ? 'marked' : overdue ? 'missed overdue' : 'missed';
+    mark.title = `Epoch ${num(epoch)} · ${participated ? 'sealed by this node'
+      : overdue ? 'past the expected interval without a seal'
+      : 'not selected'}`;
     container.append(mark);
+    dryRun = participated ? 0 : dryRun + 1;
   }
 }
 
@@ -423,7 +450,7 @@ function update(data) {
   countTo('epoch', status.current_epoch || root.epoch, v => num(Math.round(v)));
   const cadence = Number(network.recent_cadence_seconds);
   $('recent-cadence').textContent = Number.isFinite(cadence) && cadence > 0 ? `${cadence.toFixed(1)} s` : '—';
-  renderParticipation(network);
+  renderParticipation(network, stakeShare);
 
   const lag = Math.max(0, Number(status.current_epoch || 0) - Number(status.head_epoch || 0));
   renderConsensusCard({ validator, consensus, round, stage, roundState, lag, activeMember, scheduledMember });
@@ -472,6 +499,21 @@ function update(data) {
   renderRelease(data.release);
   $('connection').textContent = data.stale ? 'STALE' : data.online ? 'LIVE' : 'DEGRADED';
   $('live-dot').className = `live-dot ${data.stale ? 'offline' : data.online ? 'online' : 'offline'}`;
+
+  // same source badge as the other two pages: the numbers come either from this
+  // node's own RPC or from the public fallback, and that changes how much to
+  // trust them
+  const sb = $('srcbadge');
+  if (sb) {
+    const local = data.source !== 'public';
+    sb.innerHTML = '<span class="sbl">' + (local ? 'local node' : 'public RPC') + '</span>'
+      + '<span class="sbs">' + (local ? 'local' : 'rpc') + '</span>';
+    sb.className = 'badge' + (local ? ' ok' : '');
+    sb.title = local
+      ? "reading this node's local Octra RPC"
+      : 'the local RPC did not answer, so these numbers come from the public RPC fallback';
+    sb.hidden = false;
+  }
 }
 
 let inflight = null;

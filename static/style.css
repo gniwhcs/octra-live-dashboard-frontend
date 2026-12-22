@@ -359,3 +359,25 @@ footer .rpc-link:hover{opacity:.65}
 .validator-wallet{display:flex;align-items:baseline;gap:5px;font:10px DM Mono,monospace;opacity:.8;white-space:nowrap}
 .validator-wallet b{font-weight:500;font-variant-numeric:tabular-nums}
 @media(max-width:680px){.validator-address-row{gap:8px}.validator-wallet{font-size:10px}}
+
+/* --- data-source badge next to the connection pill (local node vs public RPC),
+   matching the performance and decentralization pages --- */
+.badge{display:inline-block;padding:8px 10px;border:1px solid var(--muted);color:var(--muted);font:10px DM Mono,monospace;text-transform:lowercase;letter-spacing:.02em;white-space:nowrap}
+.badge.ok{border-color:var(--muted);color:var(--muted)}
+.badge[hidden]{display:none}
+#srcbadge{margin-left:0}
+#srcbadge .sbs{display:none}
+@media(max-width:680px){
+  #srcbadge{font-size:9px;padding:7px 6px}
+  #srcbadge .sbl{display:none}
+  #srcbadge .sbs{display:inline}
+}
+
+/* --- participation strip ---
+   every unfilled box used to be alarm-red "missed", which read as a fault on a
+   validator that is only selected to seal ~1.8 of 32 epochs at its stake.
+   Not being picked is the normal outcome, so those boxes are neutral; red is
+   kept for a genuine miss (see participation_expected in script.js). */
+.participation-marks i.missed{border-color:#d2d2ee;background:#fff}
+.participation-marks i.missed.overdue{border-color:#d999a1}
+.participation-hint{display:block;font:9px DM Mono,monospace;font-style:normal;color:var(--muted);margin-top:7px;overflow-wrap:anywhere}

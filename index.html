@@ -24,6 +24,7 @@
       <div class="top-actions">
         <div class="price-ticker" title="OCT price in USD via CoinGecko"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="pill"><span class="live-dot" id="live-dot"></span><span id="connection">connecting</span></div>
+        <span class="badge ok" id="srcbadge" hidden title="which RPC this page is reading"></span>
         <div class="clock" id="clock">--:--:-- UTC</div>
       </div>
     </header>
@@ -61,8 +62,9 @@
         <div class="panel-title">
           <div><span>HOST HEALTH</span><small>octra-node</small></div>
           <div class="participation-row host-participation">
-            <div><span>participation marks</span><strong id="participation-count">— / 32</strong></div>
-            <div class="participation-marks" id="participation-marks" aria-label="Recent validator participation marks"></div>
+            <div><span>epochs sealed</span><strong id="participation-count">— / 32</strong></div>
+            <div class="participation-marks" id="participation-marks" role="img" aria-label="Which of the last 32 epochs this node sealed"></div>
+            <i class="participation-hint" id="participation-hint"></i>
           </div>
         </div>
         <div class="health-gauges">
