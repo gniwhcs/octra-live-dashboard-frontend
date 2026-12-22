@@ -225,11 +225,16 @@ lives elsewhere.
 
   "validator": {                        // octra_validatorSetProof
     "validators": [                     // sorted client-side by weight
-      { "address": "oct…", "pubkey": "base64", "weight": "250000000000" }
+      // address + weight only: the page sorts the set, sums it and looks up its
+      // own address. `pubkey` (~1.9 KB of base64) was never rendered.
+      { "address": "oct…", "weight": "250000000000" }
     ],
     "n": 40, "f": 13, "quorum": 27,     // quorum / set shown in the consensus card
     "validator_set_hash": "…",
-    "scheduled": { "activate_epoch": "…", "validators": [ … ] }   // optional
+    // the next set, reduced to what the page uses: is our address in it, and
+    // when does it take over. A second full copy of the 40 rows was ~6 KB.
+    "scheduled": { "activate_epoch": "…", "weighted": true, "count": 40,
+                   "addresses": [ "oct…", … ] }   // optional
   },
 
   "enrollment": {                       // octra_validatorEnrollment
@@ -267,7 +272,7 @@ lives elsewhere.
     "voting": true,
     "voting_reason": null,
     "round_state": { "epoch_id": "…", "round": 0, "step": "propose|prevote|precommit" },
-    "round_peers": [ … ],
+    // round_peers (38 rows, ~4.7 KB per poll) is served only as a count
     "round_peer_count": 0,
     "round_agreed": false,
     "round_votes": {
