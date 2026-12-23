@@ -116,11 +116,16 @@ th .arrow{white-space:nowrap}
        while the cell needs ~183px. The floor of 180px is the measured width of
        an address plus a "bootstrap" chip at 10px mono, so the cap never bites
        below the content at any width the table fits in.
+     - max-width is IGNORED on a table cell under table-layout:auto, so the cap
+       is declared as width too (it was there before and did nothing; the
+       column simply took whatever the auto layout handed it, 352px at 1280px).
+       width is a suggestion the auto layout may grow, which is what we want:
+       it is the floor, not a ceiling, when the content is wider.
      - overflow:hidden zeroes a table cell's min-content contribution, so the
-       table will happily shrink this column to nothing. Because the cap now
-       sits above the content, the ellipsis only appears once the cap is really
-       reached, and the cell keeps its natural width at every width we fit. */
-td.addr{max-width:clamp(180px,22vw,260px);overflow:hidden;text-overflow:ellipsis}
+       table would otherwise shrink this column to nothing. The 180px floor is
+       the measured width of an address plus a "bootstrap" chip, so the ellipsis
+       only appears if the content really does outgrow the column. */
+td.addr{width:clamp(180px,18vw,240px);max-width:clamp(180px,18vw,240px);overflow:hidden;text-overflow:ellipsis}
 td{font:11px DM Mono;color:var(--ink)}
 td.n,th.n{text-align:right}
 td.addr{color:var(--muted)}
