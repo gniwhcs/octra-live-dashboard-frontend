@@ -231,6 +231,28 @@ wrapping, not by shrinking the font. Measured overflow is 0 at 681, 700, 740,
 pages. Under 680px the tables switch to the existing card layout (each cell
 labelled by its `data-label`), which is a block layout and cannot overflow.
 
+### Glossary
+
+Each page's glossary is a legend for the numbers that page prints: a term
+belongs there only when the value behind it is on screen, and the wording is
+checked against the code that computes it. A scan of the index and
+performance glossaries found two such mismatches:
+
+* `/performance` `hhi` read "0 = even, 10,000 = one holder". The index is
+  `sum(share²) × 10,000` over shares that sum to 1, so an even split sits at
+  10,000 ÷ n (244 with the current 41 validators), never 0. It now reads
+  "floored at 10,000 ÷ n; an even split sits at that floor, one holder at
+  10,000" — the wording `/decentralization` already used.
+* the node page's `quorum / f` described `f` (the BFT fault bound) although
+  that page prints only the quorum count (`28 / 41` in the hero). The entry
+  is now `quorum` and describes just that count. `quorum / f` stays on
+  `/performance` and `/decentralization`, where the `validators` KPI does
+  print both (`quorum 30 · f 14`).
+
+Keep a description the same length as its neighbours: the glossary is one
+3-column grid and each row's height is its tallest entry, so a sentence that
+wraps to a third line makes that row 93px against 76px for the rest.
+
 `static/common.js` holds the helpers all three pages used to define separately:
 `$`, `REFRESH_MS`, `fmt`, `esc`, `octShort`/`octCompact`, `usdPrice`,
 `renderPrice`, `refreshPrice`, `renderRelease`, `tick`, `renderSourceBadge` and
