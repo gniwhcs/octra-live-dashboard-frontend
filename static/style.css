@@ -260,21 +260,19 @@
    leftover collect in one place above the footer - eyes read a single margin
    as deliberate, four identical bands as a broken layout. */
 
-.dashboard-grid{flex:1 1 auto}
+.dashboard-grid{flex:0 0 auto}
 
-.dashboard-grid>.host-panel{flex:1 1 auto;height:auto}
+.dashboard-grid>.host-panel{flex:0 0 auto;height:auto}
 
 .host-panel{grid-template-rows:auto minmax(0,1fr);align-content:start}
 
-/* only the wide three-column panel has room to grow; the tablet layout has
-   two rows and a cap there would cut it off.
-   Raising the cap on tall screens was tried and rejected: the gauges are sized
-   off their container (container-type:size), so a taller panel inflates the
-   rings to 140px, which looks absurd next to a 2.7 KB plot. The panel keeps its
-   natural height at every viewport and the leftover collects above the footer. */
-@media(min-width:1000px) and (min-height:700px){
-  .dashboard-grid{max-height:clamp(290px,30vh,360px)}
-}
+/* the host health row used to be the flexible region (flex:1 1 auto), which
+   inflated the panel on tall windows; the last attempt to stop that capped it
+   with max-height:clamp(290px,30vh,360px), which is BELOW the panel's natural
+   height (317px at 1280x900) for every window shorter than ~1080px — so the
+   bottom of the gauge-stats column was cut off: the uptime macro line sat on
+   the panel border. flex:0 0 auto keeps the natural height at every viewport;
+   the leftover collects above the footer (footer has margin-top:auto). */
 
 /* --- one section rhythm ---
    the space between blocks came from three different places (the hero's own
