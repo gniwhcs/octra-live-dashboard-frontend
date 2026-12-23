@@ -8,10 +8,11 @@
 <title>octra network — validator performance</title>
 <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
 <link rel="stylesheet" href="static/shared.css?v=1">
-<style>.statbox .strip dl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:0}
-/* nine KPIs, three columns: every row is full, so the dotted rules form an
-   unbroken grid (a fourth column left the ninth tile alone in a bordered
-   half-empty row) */
+<style>.statbox .strip dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+/* six tiles, three columns: two full rows, so the dotted rules form an
+   unbroken grid. The figures the hero row above already prints (median score,
+   validator set, window length) are folded into these tiles as subtext
+   instead of repeating them as their own cells. */
 .statbox .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .statbox .cell{padding:22px 24px;min-height:132px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
 .statbox .cell:nth-child(3n+1){border-left:0}
@@ -49,7 +50,7 @@ tr.openrow td{background:var(--soft)}
 .panel-note{font:10px/1.5 "DM Mono",monospace;color:var(--muted);padding:10px 24px 12px;border-bottom:1px dotted var(--blue)}
 .panel-note b{color:var(--ink);font-weight:500}
 .panel-note[hidden]{display:none}
-@media(max-width:1050px){.shell{width:calc(100% - 48px)}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(3n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+3){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(3,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}.statbox .strip dl>div:nth-child(n+4){border-top:1px dotted currentColor}}
+@media(max-width:1050px){.shell{width:calc(100% - 48px)}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(3n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+3){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}}
 @media(max-width:680px){
   /* the expanded detail row is a single <td> block: lay the grid out in two
      columns instead of stretching its label column */
@@ -130,8 +131,6 @@ tr.openrow td{background:var(--soft)}
         <div><dt>degraded 60–79</dt><dd id="degraded">—</dd><small>needs attention</small></div>
         <div><dt>at risk &lt; 60</dt><dd id="atrisk">—</dd><small>missing expected epochs</small></div>
         <div><dt>stale</dt><dd id="stale">—</dd><small>no seal in &gt; 2× expected gap</small></div>
-        <div><dt>new validators</dt><dd id="newcount">—</dd><small>bonded mid-window</small></div>
-        <div><dt>low confidence</dt><dd id="lowconf">—</dd><small>confidence under 75 %</small></div>
       </dl>
     </div>
     <div class="grid" id="kpis"></div>
@@ -147,7 +146,7 @@ tr.openrow td{background:var(--soft)}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>ranking table</span><small>score, weight, finalized epochs vs expected, efficiency, confidence, throughput, rewards inside the window · tap ⚙ or the row for confidence, share, gaps and last seal (hover works too)</small></div></div>
+    <div class="panel-title"><div><span>ranking table</span><small>every column is defined in the glossary below · click a header to sort · tap ⚙ or the row for confidence, share, gaps and last seal (hover works too)</small></div></div>
     <div class="panel-note" id="rewardnote" hidden></div>
     <div class="table-wrap">
       <table>
@@ -188,7 +187,6 @@ tr.openrow td{background:var(--soft)}
       <div><dt>window</dt><dd>the last 2,000 epochs, ~3 h at the current cadence. Every number here is computed inside it, so readings are short-horizon.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago. The window rolls, so a move of one or two places is noise.</dd></div>
       <div><dt>top-5 seal share</dt><dd>share of attributed epochs sealed by the five heaviest validators. Compare with their stake share to see if they over-seal.</dd></div>
-      <div><dt>hhi</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n; an even split sits at that floor, one holder at 10,000.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since this validator's last seal; the longest gap between any two of its seals in the window.</dd></div>
       <div><dt>expected gap</dt><dd>the mean gap between seals this validator's stake implies: 1 ÷ its share of stake; consistency and stale test 2× it.</dd></div>
       <div><dt>raw score</dt><dd>the four-component total before the shrink toward the field median: this is the <b>length of the stacked bar</b> (its four segments are the weighted components), while the dark marker is the shrunk score — the details row shows raw → shrunk.</dd></div>
@@ -252,25 +250,26 @@ function render(D) {
   $('degraded').textContent = s.degraded ?? '—';
   $('atrisk').textContent = s.at_risk ?? '—';
   $('stale').textContent = s.stale ?? '—';
-  $('newcount').textContent = s.new_validators ?? '—';
-  $('lowconf').textContent = s.low_confidence ?? '—';
   $('foot-epoch').textContent = Number(D.current_epoch || D.head_epoch).toLocaleString();
   $('foot-refresh').textContent = `${REFRESH_MS / 1000} s`;
   renderRelease(D.release, D.network_version);
 
   const winLine = Number(w.epochs).toLocaleString() + ' epochs'
     + (w.hours != null ? ' ≈ ' + fmt(w.hours, 1) + ' h' : '');
+  // Six tiles, two rows. Everything the hero row above prints (median score,
+  // the set and its quorum, the window) appears here only as context for a
+  // figure the hero does not carry; hhi lives on /decentralization, where it
+  // has the normalised form and floor that make it readable.
   const kpis = [
-    ['validators', D.validator_count, 'quorum ' + D.quorum + ' · f ' + (D.f ?? '—') + ' · ' + octShort(D.total_weight_oct) + ' voting weight'],
-    ['median score', fmt(med, 1), 'interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)
-      + ' · unshrunk median ' + fmt(s.median_raw_score, 1)],
-    ['mean score', fmt(s.mean_score, 1), 'unweighted across the set'],
+    ['validators', D.validator_count, 'quorum ' + D.quorum + ' · f ' + (D.f ?? '—')
+      + ' · ' + (s.new_validators ?? 0) + ' bonded mid-window'],
+    ['median score', fmt(med, 1), 'mean ' + fmt(s.mean_score, 1)
+      + ' · interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)
+      + ' · ' + (s.low_confidence ?? 0) + ' of ' + D.validator_count + ' below 75 % confidence (shrunk)'],
     ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs · short horizon'],
-    ['epochs in window', Number(w.epochs).toLocaleString(), winLine + ' · ' + w.first + ' – ' + w.last],
     ['tx per epoch', fmt(w.tx_per_epoch_mean, 2), 'median ' + fmt(w.tx_per_epoch_median, 1) + ' · ' + Number(w.tx_total || 0).toLocaleString() + ' total'],
-    ['hhi', Number(D.hhi).toLocaleString(), 'weight concentration'],
+    ['epochs in window', Number(w.epochs).toLocaleString(), winLine + ' · ' + Number(w.attributed_epochs).toLocaleString() + ' attributed'],
     ['top-5 seal share', (s.top5_seal_share_pct != null ? fmt(s.top5_seal_share_pct, 1) + '%' : '—'), 'of the attributed epochs · short-horizon reading'],
-    ['attributed epochs', Number(w.attributed_epochs).toLocaleString(), '= epochs sealed by a current member'],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
