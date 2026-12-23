@@ -155,14 +155,15 @@ with the same `.legend i.dash.avg` swatch: a dashed swatch in that colour,
 rather than the solid orange block or the blue dashed rule those keys used
 before. A key that does not match the line it names is worse than no key.
 
-`renderRankTrend` lives in `common.js` and draws the node's rank chart for both
-pages that show it — the node page's `rank trend` panel and `/performance`'s
-`rank trend` panel — taking the panel/svg/footer/legend ids as an argument.
-`/performance` used to chart the set instead (median score vs top-5 seal share,
-on two independently auto-scaled axes, so the two lines crossed for no reason
-and neither number was a rank); it now plots the same rank series the node page
-does, from the same `snapshot_rank_trend` helper, with the same legend,
-subtitle and footer wording. One implementation, so the two cannot drift.
+`renderRankTrend` lives in `common.js` and draws the node's rank chart for the
+node page's `rank trend` panel, taking the panel/svg/footer/legend ids as an
+argument. `/performance` no longer has a rank-trend panel at all: the panel,
+its wrapper and its `renderTrend(D)` call were removed from the page, along
+with its glossary row (`rank trend`) — the ranking table's `#` column already
+carries the same rank with the six-hour movement arrows, and the table sorts by
+rank. `/api/performance` still ships `rank_trend` (it is the same object
+`/api/snapshot` ships, built by `snapshot_rank_trend`), but nothing on the page
+reads it now.
 
 `static/shared.css` holds the ~100 rules that were byte-identical in the inline
 `<style>` blocks of `performance.html` and `decentralization.html` (hero,
@@ -658,8 +659,8 @@ and the score quartiles use a nearest-rank percentile over a **sorted** list.
     { "t": 1797961200, "med": 90.8, "top5": 50.4, "lowconf": 27 }
   ],
   // the node's own rank series — the SAME object /api/snapshot ships under
-  // "rank_trend", built by the same helper, so the /performance panel and the
-  // node panel plot one series with one wording
+  // "rank_trend", built by the same helper. /performance no longer plots it
+  // (that page's rank-trend panel was removed); it stays in the payload
   "rank_trend": {
     "address": "oct…",
     "series": [[1797961200, 9, 96.2], [1797963000, 7, 95.8]],
@@ -688,9 +689,10 @@ least an hour old, which is the same one-hour rule `rankBaseline` applies to the
 rank-movement arrows in the table).
 
 `deltas` / `oldest` still describe the set-wide series (`med`, `top5`,
-`lowconf`); the /performance `rank trend` panel no longer reads them — it reads
-`rank_trend` and quotes that object's own `deltas`/`oldest`, the same ones the
-node page quotes.
+`lowconf`). Nothing on `/performance` reads them now: the `rank trend` panel
+that quoted `rank_trend`'s own `deltas`/`oldest` was removed, so the page's
+only consumer of this object is gone. The node page still reads its own
+`rank_trend` from `/api/snapshot`.
 
 `rewards_raw` is **all** reward the validator received in the window, summed
 over every role in `epoch_summaries[].reward_recipients`: the once-a-day

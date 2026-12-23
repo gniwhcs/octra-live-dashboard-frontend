@@ -152,15 +152,6 @@ tr.openrow td{background:var(--soft)}
     </div>
   </section>
 
-  <section class="panel" id="trendpanel" hidden>
-    <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the /performance ranking · half-hourly, last 24 h</small></div></div>
-    <div class="panel-body">
-      <div class="legend" id="trendlegendkey"><span><i></i>rank, lower is better</span><span id="trendlegend-avg"><i class="dash avg"></i>4 h average, dashed</span></div>
-      <svg id="trend" viewBox="0 0 1000 200"></svg>
-      <div class="trendfoot" id="trendlegend"></div>
-    </div>
-  </section>
-
   <section class="panel">
     <div class="panel-title"><div><span>ranking table</span><small>score, weight, finalized epochs vs expected, efficiency, confidence, throughput, rewards inside the window · tap ⚙ or the row for confidence, share, gaps and last seal (hover works too)</small></div></div>
     <div class="panel-note" id="rewardnote" hidden></div>
@@ -201,12 +192,12 @@ tr.openrow td{background:var(--soft)}
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent.</dd></div>
       <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile; the same pair the node page and /decentralization print. Drift above ~4.4 s means the chain is slowing.</dd></div>
       <div><dt>window</dt><dd>the last 2,000 epochs, ~3 h at the current cadence. Every number here is computed inside it, so readings are short-horizon.</dd></div>
-      <div><dt>rank trend</dt><dd>this node's place in the /performance ranking; the dashed line is its 4 h mean. lower is better.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago. The window rolls, so a move of one or two places is noise.</dd></div>
       <div><dt>top-5 seal share</dt><dd>share of attributed epochs sealed by the five heaviest validators. Compare with their stake share to see if they over-seal.</dd></div>
       <div><dt>hhi</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n; an even split sits at that floor, one holder at 10,000.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since this validator's last seal; the longest gap between any two of its seals in the window.</dd></div>
       <div><dt>expected gap</dt><dd>the mean gap between seals this validator's stake implies: 1 ÷ its share of stake; consistency and stale test 2× it.</dd></div>
+      <div><dt>raw score</dt><dd>the four-component total before the shrink toward the field median; the details row shows raw → shrunk.</dd></div>
     </dl>
   </section>
 
@@ -223,21 +214,6 @@ tr.openrow td{background:var(--soft)}
 startPriceTicker();
 
 function scoreColor(s) { return s >= 80 ? '#007834' : s >= 60 ? '#c56700' : '#bc0019'; }
-
-// The ranking trend panel: this node's own rank among the set, half-hourly,
-// with a trailing 4 h mean as the dashed line. The chart is drawn by the same
-// shared renderRankTrend the node page uses (common.js), so the two panels
-// show one series with one wording. This wrapper only supplies the element
-// ids for this page's panel.
-function renderTrend(D) {
-  renderRankTrend(D.rank_trend, {
-    panel: 'trendpanel',
-    svg: 'trend',
-    foot: 'trendlegend',
-    legend: 'trendlegendkey',
-    avgLegend: 'trendlegend-avg',
-  });
-}
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending
 
@@ -363,9 +339,6 @@ function render(D) {
       '<span class="cnum">' + fmt(r.score, 1) + '</span>' +
       '</div>';
   }).join('');
-
-  // ---- ranking history
-  renderTrend(D);
 
   // ---- table (sortable; default rank, details on tap/click)
   LAST_DATA = D;
