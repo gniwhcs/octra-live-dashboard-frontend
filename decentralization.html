@@ -583,6 +583,7 @@ function renderTrend(D) {
   // of the plot. Its tick used to be emitted at the top of the axis, so the
   // label pointed at a height the line was not at. Put the flat line's label
   // beside the line, and keep the axis ticks for a series that really varies.
+  const nakLabel = v => String(Math.round(v));
   const nakFlat = nkMin === nkMax;
   let svg = '';
   let lastTop = null, lastNak = null;
