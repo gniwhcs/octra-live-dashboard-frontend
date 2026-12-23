@@ -1,6 +1,6 @@
 /* shared header — used by index.html, performance.html and decentralization.html */
 :root{--gutter:clamp(14px,5.8vw,60px);--gap-section:clamp(10px,1.4vh,20px)}
-.shell{width:min(1440px,calc(100% - var(--gutter)*2))}
+.shell{width:min(1440px,calc(100% - var(--gutter)*2));margin:auto}
 
 /* --- one section rhythm, one source of truth, all three pages ---
    The node page spaced its blocks with a flex gap on .shell, while the two
