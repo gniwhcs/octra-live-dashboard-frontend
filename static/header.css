@@ -15,6 +15,47 @@
 .shell{display:flex;flex-direction:column;gap:var(--gap-section);min-height:100dvh}
 .shell>*{flex:none}
 .shell>footer{margin-top:auto}
+/* --- one type scale, declared once for all three pages ---
+   The monospace scale is a single ladder that every page reads from, instead of
+   each page growing its own numbers. Two pages had drifted: the top strip's
+   label and caption were 11px on the node page and 10px on the sub-pages, the
+   strip's big value was clamp(13px,2.1vw,24px) against clamp(15px,2vw,24px),
+   and the KPI number inside a panel was 27px with three breakpoint caps on the
+   node page against a flat 32px on the sub-pages. Same roles, different sizes -
+   so the same fact rendered at a different weight of type depending on the page.
+   A role now picks a step from this ladder and nothing else:
+     --t-micro   10px  captions, table headers, meta labels, footer
+     --t-body    11px  mono body: table cells, glossary, cell labels
+     --t-value         the big number inside a top strip
+     --t-metric        the big number inside a panel cell
+     --t-head    15px  panel titles
+   The two value steps are viewport-aware because both sit in boxes whose width
+   and height shrink on a laptop; the clamps keep the number legible on a phone
+   and stop it overflowing the cell it sits in. */
+:root{
+  --font-mono:"DM Mono",monospace;
+  --font-sans:"DM Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --t-micro:10px;
+  --t-body:11px;
+  --t-value:clamp(13px,min(2vw + 4px,2.4vh),24px);
+  --t-metric:clamp(17px,min(6vw,3vh),27px);
+  --t-head:15px;
+  --w-value:500;
+  --ls-value:-.035em;
+}
+/* the strip and the KPI cell are the same two roles on every page, so they use
+   the same steps whether the markup is .validator-strip or .statbox .strip */
+/* dt is bold in the UA stylesheet and the old `font:` shorthand reset it to
+   400; setting families individually means restoring that explicitly */
+.validator-strip dt,.statbox .strip dt{font-weight:400}
+.validator-strip dt,.validator-strip dl small,
+.statbox .strip dt,.statbox .strip dl small{font-size:var(--t-micro)}
+.validator-strip dd,.statbox .strip dd{font-size:var(--t-value);font-weight:var(--w-value);letter-spacing:var(--ls-value)}
+.host-panel .gauge-stats span,.statbox .cell .k,.gauge>span{font-size:var(--t-body)}
+.host-panel .gauge-stats b,.cpu-graph-head strong,.statbox .cell strong{font-size:var(--t-metric);font-weight:var(--w-value);letter-spacing:var(--ls-value)}
+.host-panel .gauge-stats i,.cpu-graph-head small,.statbox .cell small,.gauge>small{font-size:var(--t-micro)}
+.panel-title>div>span,.cpu-graph-head span{font-size:var(--t-head)}
+
 .topbar{height:70px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"brand nav actions";align-items:center;gap:0 18px}
 .brand{grid-area:brand;display:flex;align-items:center;gap:17px;color:inherit;text-decoration:none}
 a.brand{border:0}

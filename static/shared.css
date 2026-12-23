@@ -19,19 +19,19 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .validator-strip dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
 .validator-strip dl>div{padding:18px clamp(10px,1.5vw,20px);border-left:1px dotted currentColor;min-width:0;min-height:96px;display:flex;flex-direction:column;justify-content:center}
 .validator-strip dl>div:first-child{border-left:0}
-.validator-strip dt{font:11px DM Mono,monospace;text-transform:lowercase}
-.validator-strip dd{font:500 clamp(13px,2.1vw,24px) DM Mono,monospace;letter-spacing:-.035em;margin:7px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.validator-strip dl small{display:block;font:11px DM Mono,monospace;margin-top:6px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.validator-strip dt{font-family:var(--font-mono);text-transform:lowercase}
+.validator-strip dd{font-family:var(--font-mono);margin:7px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.validator-strip dl small{display:block;font-family:var(--font-mono);margin-top:6px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .statbox{border:1px solid var(--blue);background:var(--surface)}
 .statbox .strip{background:var(--blue);color:#fff;border-bottom:1px dotted var(--blue)}
 .statbox .strip dl>div{padding:16px clamp(10px,1.4vw,20px);border-left:1px dotted currentColor;min-width:0;min-height:88px;display:flex;flex-direction:column;justify-content:center}
 .statbox .strip dl>div:first-child{border-left:0}
-.statbox .strip dt{font:10px DM Mono,monospace;text-transform:lowercase}
-.statbox .strip dd{font:500 clamp(15px,2vw,24px) DM Mono,monospace;letter-spacing:-.035em;margin:6px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.statbox .strip dl small{display:block;font:10px DM Mono,monospace;margin-top:5px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.statbox .cell .k{display:flex;justify-content:space-between;font:11px DM Mono;color:var(--blue);text-transform:lowercase}
-.statbox .cell strong{display:block;font:500 32px DM Mono;margin:18px 0 8px;color:var(--ink)}
-.statbox .cell small{font:11px DM Mono;color:var(--muted)}
+.statbox .strip dt{font-family:var(--font-mono);text-transform:lowercase}
+.statbox .strip dd{font-family:var(--font-mono);margin:6px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.statbox .strip dl small{display:block;font-family:var(--font-mono);margin-top:5px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statbox .cell .k{display:flex;justify-content:space-between;font-family:var(--font-mono);color:var(--blue);text-transform:lowercase}
+.statbox .cell strong{display:block;font-family:var(--font-mono);margin:18px 0 8px;color:var(--ink)}
+.statbox .cell small{font-family:var(--font-mono);color:var(--muted)}
 .chart{display:flex;flex-direction:column;gap:3px;margin-top:2px}
 .crow{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr) 128px;grid-template-areas:"name track num";align-items:center;gap:10px;font:11px "DM Mono",monospace;min-height:21px}
 .crow .cname{grid-area:name;text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
