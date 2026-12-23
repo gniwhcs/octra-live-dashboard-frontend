@@ -108,7 +108,7 @@ tr.own .star{display:inline}
       <h2>decentralization</h2>
       <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
       <div class="hero-meta">
-        <div class="meta-item"><span>total voting weight</span><strong id="totalweight">—</strong><small><span id="vcount">—</span> validators · quorum <span id="vquorum">—</span></small></div>
+        <div class="meta-item"><span>total voting weight</span><strong id="totalweight">—</strong></div>
         <div class="meta-item"><span>recent cadence</span><strong id="cadence">—</strong><small>median · p95 <span id="cadence95">—</span></small></div>
       </div>
     </div>
@@ -247,8 +247,6 @@ function render(D) {
   if ($('cadence')) $('cadence').textContent = recent.median != null ? fmt(recent.median, 1) + ' s' : '—';
   if ($('cadence95')) $('cadence95').textContent = recent.p95 != null ? fmt(recent.p95, 1) + ' s' : '—';
   $('totalweight').textContent = octShort(D.total_weight_oct);
-  $('vcount').textContent = n;
-  $('vquorum').textContent = D.quorum ?? '—';
   $('setn').textContent = n;
   $('setq').textContent = D.quorum ?? '—';
   $('ring-val').textContent = D.nakamoto.third;
