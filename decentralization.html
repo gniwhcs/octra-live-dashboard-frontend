@@ -147,7 +147,7 @@ tr.own .star{display:inline}
   </section>
 
   <section class="panel" id="trendpanel" hidden>
-    <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard · change against yesterday and last week</small></div></div>
+    <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard · change against yesterday and last week, else the oldest snapshot</small></div></div>
     <div class="panel-body">
       <div class="trendgrid" id="trendgrid">
         <div class="trendmetric"><span class="tk">top-5 share</span><strong id="tr-top5">—</strong><small id="tr-top5d"></small></div>
@@ -236,6 +236,7 @@ tr.own .star{display:inline}
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
       <div><dt>seal nakamoto</dt><dd>the same coefficients computed from epochs finalized rather than voting weight, so they diverge when a heavy validator is offline.</dd></div>
+      <div><dt>trend</dt><dd>half-hourly snapshots of the four measures; until a day is stored, changes quote the oldest.</dd></div>
       <div><dt>attributed epochs</dt><dd>window epochs sealed by a validator still in the active set; the table's seal counts and shares are normalised to this.</dd></div>
     </dl>
   </section>
