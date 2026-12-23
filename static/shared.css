@@ -62,13 +62,40 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 /* .panel-body, .legend, .lbl, .trendfoot and the bare `svg` rule now live in
    header.css: the node page plots a trend too, and it does not load this file.
    One definition, all three pages. */
-.table-wrap{overflow-x:auto}
+/* --- tables: never cut off ---
+   Both ranking tables (performance.html's ten-column table, decentralization's
+   seven-column weight ranking) are wider than the panel between 681px and
+   ~1180px. .table-wrap has always had overflow-x:auto, so nothing was actually
+   unreachable, but the last columns sat off-screen behind a horizontal scroll
+   with no affordance: at 1100px the performance table was 1085px in a 978px
+   box and its last two columns (rewards, details) were clipped, at 700px it
+   needed 1085px in 617px. Three things fix it and they compound:
+     1. header cells may wrap ("weight (oct)" on two lines), so a column's
+        minimum width is its longest word rather than its whole label. That
+        alone takes the performance table from 1085px to ~960px.
+     2. cell padding is viewport-scaled (6-12px, 10-24px at the ends) instead
+        of a flat 12/24, which gives ~70px back at tablet widths.
+     3. the address column, the only elastic one, is capped in vw units.
+   After all three the performance table's minimum is ~805px and the weight
+   ranking's ~494px, both of which fit from 681px up; the phone block below
+   680px turns the rows into cards. The horizontal scroll stays as the last
+   resort for a future column, not as the normal state. */
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;width:100%;table-layout:auto}
-th,td{text-align:left;border-bottom:1px dotted var(--blue);padding:10px 12px;white-space:nowrap}
-@media(min-width:681px){th:first-child,td:first-child{padding-left:24px}th:last-child,td:last-child{padding-right:24px}}
+th,td{text-align:left;border-bottom:1px dotted var(--blue);padding:10px clamp(6px,0.9vw,12px);white-space:nowrap}
+@media(min-width:681px){
+  th:first-child,td:first-child{padding-left:clamp(12px,1.8vw,24px)}
+  th:last-child,td:last-child{padding-right:clamp(12px,1.8vw,24px)}
+}
 tr:last-child td{border-bottom:0}
-th{font:10px DM Mono;color:var(--blue);text-transform:lowercase;background:var(--surface);white-space:nowrap}
-td.addr{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+th{font:10px DM Mono;color:var(--blue);text-transform:lowercase;background:var(--surface);white-space:normal;line-height:1.35}
+/* the sort arrow sits inline after the wrapped label and must not be pushed to
+   a line of its own by a break */
+th .arrow{white-space:nowrap}
+/* the address column is the only elastic one: it holds a shortened address plus
+   optional chips, and it truncates with an ellipsis rather than widening the
+   table past its box (title carries the full address) */
+td.addr{max-width:clamp(150px,17vw,260px);overflow:hidden;text-overflow:ellipsis}
 td{font:11px DM Mono;color:var(--ink)}
 td.n,th.n{text-align:right}
 td.addr{color:var(--muted)}
