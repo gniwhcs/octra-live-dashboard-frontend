@@ -123,19 +123,19 @@ a.brand:hover h1{opacity:.75}
   .shell{padding-top:clamp(14px,2.8vh,36px);padding-bottom:clamp(8px,0.8vh,22px)}
 }
 
-/* narrow bars: the ticker is the decorative item here, so the change % goes
-   first, then its OCT label, and under 680px the box itself - brand, status
-   and the menu button always stay on one row. Measured: the full set is
-   165px of brand plus 150 ticker + 268 status + 32 menu + gaps = 669px, which
-   stopped fitting somewhere under 800px once the menu button joined the row. */
-@media(max-width:900px){.price-ticker small{display:none}}
-@media(max-width:820px){.price-ticker span{display:none}}
+/* The bar is one row at every width now, so the ticker - the only decorative
+   item in it - gives way when the row runs out of space. Measured on the
+   longest brand ("validator performance", 199px): brand + ticker + status +
+   menu + gaps = 703px, and the shell is 0.884 x the viewport on the wide
+   gutter, so it fits down to ~800px. Below that the ticker goes, which frees
+   150px and leaves the row comfortable to 681px, where the brand subtitle
+   also drops (see the phone block). */
+@media(max-width:820px){.price-ticker{display:none}}
 
 /* phones */
 @media(max-width:680px){
   .brand p{display:none}
   .top-actions{gap:8px}
-  .price-ticker{display:none}
   .statusbox{font-size:10px}
   .statusbox>span{padding:7px 8px}
   .statusbox #srcbadge{display:none}
