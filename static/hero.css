@@ -8,14 +8,17 @@
 @property --pct{syntax:'<number>';inherits:false;initial-value:0}
 :root{
   /* The ring has to hold its own label, so its size and its inner hole are
-     tied together and both have a floor (see --ring-min below). Band 7% (was
-     9%) leaves an 86% hole instead of 82%: at the 96px floor that is 82px of
-     interior for the widest label, "median score", which is 70.8px of 10px
-     DM Mono — 5-6px of air on each side rather than text touching the band. */
+     tied together and its size has a floor: --ring-min. Two things make the
+     label fit. The band on .sync-ring is 7% (not 9%), which leaves an 86% hole
+     instead of 82%. And the ring never shrinks below 116px, which is 100px of
+     interior. The widest label, "median score", is 70.8px of 10px DM Mono, so
+     at the floor its bottom corners sit 6px inside the hole instead of 1-2px
+     over the band. The host-health gauges keep the 9% band: their only label
+     is a short "58%", so a thin ring there would just be a thinner stroke. */
   --ring-size:130px;
   --ring-min:116px;
   --ring-value:calc(var(--ring-size)*.245);
-  --ring-band:7%;
+  --ring-band:9%;
   --sync-pad:clamp(18px,min(1.6vw + 10px,2.4vh),34px);
   --sync-gap:calc(var(--sync-pad)*.62);
 }
@@ -51,7 +54,7 @@
 .sync-quorum>strong{font-size:17px;font-weight:500;white-space:nowrap}
 
 /* --- rings: one construction, one scale (sync card on every page) --- */
-.sync-ring{--ring-track:#e5e5ff;--ring-fill:var(--blue);--ring-hole:var(--surface);
+.sync-ring{--ring-track:#e5e5ff;--ring-fill:var(--blue);--ring-hole:var(--surface);--ring-band:7%;
   width:var(--ring-size);height:var(--ring-size);border-radius:50%;position:relative;
   display:grid;place-content:center;
   background:conic-gradient(var(--ring-fill) calc(var(--pct)*1%),var(--ring-track) 0);

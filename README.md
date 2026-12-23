@@ -154,6 +154,29 @@ tracking differed, and the ring was 130 px on the sub-pages but height-scaled to
 56–88 px on the node page. All three pages now link this file last, so the hero
 is the same everywhere; `style.css` and `shared.css` carry no hero selectors.
 
+### The ring must hold its label
+
+The status card's ring draws a value on top and a label underneath
+(`median score`, `nakamoto ⅓`, `of 40`) — the label is a fixed 10 px of DM Mono
+on every page, so the ring cannot simply scale down with the viewport: below a
+certain size the text crosses the white band. It used to, at every breakpoint
+that scaled the ring by `vh`/`vw`.
+
+Two coupled settings keep the label inside the hole:
+
+- `--ring-band: 7%` on `.sync-ring` (the host-health gauges keep 9%) leaves an
+  86 % hole instead of 82 %.
+- `--ring-min: 116px` is a floor on `--ring-size`; every breakpoint that scales
+  the ring is `clamp(var(--ring-min), …, max)`, and the narrowest phone rule is
+  just `var(--ring-min)`. At the floor the hole is 100 px and the widest label
+  (`median score`, 70.8 px) has ~6 px of clearance at its corners.
+
+`--ring-value` is derived from the ring size (`calc(var(--ring-size) * .245)`)
+so the number keeps its proportion to the ring instead of being clamped
+separately. Measured clearance between the text's bounding corners and the hole
+edge: 6.3 px on /performance and /decentralization, 19.7 px on the node page
+(`of 40` is shorter), at 1280/900/700/390/330 px.
+
 The hero meta line (`.hero-meta`) is one shared strip of dotted-separated facts.
 `recent cadence` — the median gap between the last 24 finalized epochs plus its
 95th percentile — is printed with the same value on every page, from one server
