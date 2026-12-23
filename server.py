@@ -597,6 +597,27 @@ class EpochIndex:
             "recent_cadence_p95_seconds": cadence_p95,
         }
 
+    def span_seconds(self, first_epoch, last_epoch):
+        """Wall-clock seconds between two indexed epochs' finalisation.
+
+        Used to annualise the validator's lifetime reward rate: the recent
+        24-epoch cadence swings 4.1-4.9 s, which moved an APY estimate derived
+        from it between 3.4 % and 4.1 % from one poll to the next. The bonded
+        span is the same arithmetic over the whole sample instead.
+        """
+        try:
+            first = int(first_epoch)
+            last = int(last_epoch)
+        except (TypeError, ValueError):
+            return None
+        with self.lock:
+            a = self.rows.get(first) or {}
+            b = self.rows.get(last) or {}
+        ta, tb = a.get("finalized_at"), b.get("finalized_at")
+        if isinstance(ta, (int, float)) and isinstance(tb, (int, float)) and tb > ta:
+            return float(tb - ta)
+        return None
+
 
 EPOCHS = EpochIndex(STATE_FILE)
 EPOCHS.load()
@@ -916,6 +937,10 @@ def build_snapshot():
     except (TypeError, ValueError):
         epochs_since_bonded = 0
 
+    # Wall time the bond has been in place, from the epoch index: the
+    # denominator for the node page's estimated APY (see EpochIndex.span_seconds)
+    bonded_seconds = EPOCHS.span_seconds(bonded_epoch, head_epoch) if epochs_since_bonded else None
+
     release = read_release()
 
     snapshot = {
@@ -960,6 +985,9 @@ def build_snapshot():
         "performance": {
             "epochs_proposed": epoch["epochs_proposed"],
             "epochs_since_bonded": epochs_since_bonded,
+            "bonded_seconds": bonded_seconds,
+            "bonded_cadence_seconds": (round(bonded_seconds / epochs_since_bonded, 3)
+                                       if bonded_seconds and epochs_since_bonded else None),
             # last-2000-epoch window, so the node page and the performance page
             # quote the same efficiency instead of 0.5x vs 104%
             "recent_sealed": epoch["recent_sealed"],
