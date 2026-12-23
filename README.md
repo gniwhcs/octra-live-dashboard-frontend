@@ -56,6 +56,29 @@ deploy/octra-dashboard.service # systemd unit that runs server.py
 ticker, status pill). All three pages link the same file so their headers are
 pixel-identical; `style.css` carries the dashboard-only rules.
 
+### Spacing
+
+One set of spacing rules, declared once in `static/header.css`, applies to all
+three pages:
+
+| what | rule |
+| --- | --- |
+| page gutter | `--gutter: clamp(14px, 5.8vw, 60px)`; `.shell` is `min(1440px, 100% - 2*gutter)`, centred |
+| shell padding | `clamp(10px, 1.8vh, 26px) 0 clamp(6px, 1.1vh, 18px)` on laptop heights, `clamp(14px, 2.8vh, 36px)` / `clamp(8px, 0.8vh, 22px)` from 820 px up |
+| space between blocks | `--gap-section: clamp(10px, 1.4vh, 20px)`, as a flex `gap` on `.shell` — one value for every pair of blocks, no block carries its own spacing margin |
+| leftover height | collects above the footer (`.shell > footer { margin-top: auto }`), never as extra space between blocks |
+| panel header | `min-height: clamp(48px, 6.8vh, 86px)`, `padding: clamp(8px, 1.2vh, 18px) 24px` on laptop heights; `17px` under 680 px |
+| footer | `padding: 22px 0` |
+
+This used to be two systems. The node page spaced its blocks with a flex gap on
+`.shell` while the two sub-pages used a fixed `20px` `margin-bottom` on
+`.panel`/`.statbox`/`.grid2` and nothing at all between the top bar and the hero
+or between the hero and the first block, so the same pair of blocks was 12.6 px
+apart on the node page and 20 px apart everywhere else, and the hero's top edge
+moved by 12 px depending on which page you were on. The gap now lives on `.shell`
+for every page; measured at 1280×900, 1440×900, 1024×768, 1920×1080 and 390×844,
+every block-to-block gap is identical across the three pages.
+
 `static/shared.css` holds the ~100 rules that were byte-identical in the inline
 `<style>` blocks of `performance.html` and `decentralization.html` (hero,
 statbox, panel, sync card, table, chips, chart axes). Each page still carries its
