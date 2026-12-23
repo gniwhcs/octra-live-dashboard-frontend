@@ -69,7 +69,7 @@ tr.openrow td{background:var(--soft)}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}.panel-note{padding:10px 16px 12px}}</style>
-<link rel="stylesheet" href="static/header.css?v=11">
+<link rel="stylesheet" href="static/header.css?v=12">
 <link rel="stylesheet" href="static/hero.css?v=1">
 </head>
 <body id="top">
@@ -78,17 +78,20 @@ tr.openrow td{background:var(--soft)}
     <a class="brand" href="/" title="schnode dashboard">
       <img class="brand-logo" src="static/logo.svg?v=1" alt="">
       <div><h1>octra</h1><p>validator performance</p></div></a>
-    <nav class="top-nav">
-        <a href="/">schnode dashboard</a>
-        <a href="/performance" class="here" aria-current="page">performance</a>
-        <a href="/decentralization">decentralization</a>
-      </nav>
       <div class="top-actions">
         <div class="price-ticker" title="OCT price in USD via CoinGecko"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="statusbox" id="statusbox">
           <span class="status-live"><span class="live-dot" id="dot"></span><span id="conn">CONNECTING</span></span>
           <span id="srcbadge" hidden></span>
           <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
+        </div>
+        <div class="menu">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
+          <nav class="top-nav" id="top-nav" hidden aria-label="pages">
+            <a href="/">schnode dashboard</a>
+            <a href="/performance" class="here" aria-current="page">performance</a>
+            <a href="/decentralization">decentralization</a>
+          </nav>
         </div>
       </div>
   </header>
@@ -212,7 +215,7 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
-<script src="static/common.js?v=1"></script>
+<script src="static/common.js?v=2"></script>
 <script>
 
 startPriceTicker();

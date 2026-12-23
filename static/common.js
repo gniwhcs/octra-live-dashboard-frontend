@@ -122,6 +122,36 @@ function tick() {
 }
 tick(); setInterval(tick, 1000);
 
+// Hamburger menu for the page links (added to every page's header). The links
+// used to be a horizontal strip in the bar, which is why the header grew a
+// second row on tablets; now the button opens the same three links in a panel
+// under it. Closed by default, and closed again by Escape or a click anywhere
+// else so it cannot be left open over the page.
+(function menuToggle() {
+  const button = document.getElementById('menu-toggle');
+  const nav = document.getElementById('top-nav');
+  if (!button || !nav) return;
+  const setOpen = open => {
+    nav.hidden = !open;
+    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    setOpen(nav.hidden);
+  });
+  document.addEventListener('click', event => {
+    if (nav.hidden) return;
+    if (button.contains(event.target) || nav.contains(event.target)) return;
+    setOpen(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !nav.hidden) {
+      setOpen(false);
+      button.focus();
+    }
+  });
+})();
+
 // Which RPC the numbers came from: this node's own, or the public fallback.
 function renderSourceBadge(source, localTitle) {
   const sb = $('srcbadge');

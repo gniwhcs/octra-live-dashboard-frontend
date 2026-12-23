@@ -8,7 +8,7 @@
   <title>octra network — schnode validator node</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/style.css?v=133">
-  <link rel="stylesheet" href="static/header.css?v=11">
+  <link rel="stylesheet" href="static/header.css?v=12">
   <link rel="stylesheet" href="static/hero.css?v=1">
 </head>
 <body>
@@ -18,17 +18,20 @@
       <a class="brand" href="/" title="schnode dashboard">
         <img class="brand-logo" src="static/logo.svg?v=1" alt="">
         <div><h1>octra</h1><p>node dashboard</p></div></a>
-      <nav class="top-nav">
-        <a href="/" class="here" aria-current="page">schnode dashboard</a>
-        <a href="/performance">performance</a>
-        <a href="/decentralization">decentralization</a>
-      </nav>
       <div class="top-actions">
         <div class="price-ticker" title="OCT price in USD via CoinGecko"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="statusbox" id="statusbox">
           <span class="status-live"><span class="live-dot" id="live-dot"></span><span id="connection">connecting</span></span>
           <span id="srcbadge" hidden></span>
           <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
+        </div>
+        <div class="menu">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
+          <nav class="top-nav" id="top-nav" hidden aria-label="pages">
+            <a href="/" class="here" aria-current="page">schnode dashboard</a>
+            <a href="/performance">performance</a>
+            <a href="/decentralization">decentralization</a>
+          </nav>
         </div>
       </div>
     </header>
@@ -126,7 +129,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/common.js?v=1"></script>
+  <script src="static/common.js?v=2"></script>
   <script src="static/script.js?v=53"></script>
 </body>
 </html>
