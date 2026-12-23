@@ -153,9 +153,9 @@ tr.openrow td{background:var(--soft)}
   </section>
 
   <section class="panel" id="trendpanel" hidden>
-    <div class="panel-title"><div><span>ranking trend</span><small>half-hourly samples kept for a week · set median score and the seal share of the five heaviest validators · the ranking moves with the 2,000-epoch window (hours, not days), so treat short-horizon jumps as noise</small></div></div>
+    <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the ranking below · half-hourly, last 24 h</small></div></div>
     <div class="panel-body">
-      <div class="legend" id="trendlegendkey"><span><i></i>median score (left)</span><span><i class="dash avg"></i>top-5 seal share, dashed (right)</span></div>
+      <div class="legend" id="trendlegendkey"><span><i></i>rank, lower is better</span><span id="trendlegend-avg"><i class="dash avg"></i>4 h average, dashed</span></div>
       <svg id="trend" viewBox="0 0 1000 200"></svg>
       <div class="trendfoot" id="trendlegend"></div>
     </div>
@@ -201,6 +201,7 @@ tr.openrow td{background:var(--soft)}
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent.</dd></div>
       <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile; the same pair the node page and /decentralization print. Drift above ~4.4 s means the chain is slowing.</dd></div>
       <div><dt>window</dt><dd>the last 2,000 epochs, ~3 h at the current cadence. Every number here is computed inside it, so readings are short-horizon.</dd></div>
+      <div><dt>rank trend</dt><dd>this node's place in the ranking, half-hourly; the dashed line is its 4 h mean. lower is better.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago. The window rolls, so a move of one or two places is noise.</dd></div>
       <div><dt>top-5 seal share</dt><dd>share of attributed epochs sealed by the five heaviest validators. Compare with their stake share to see if they over-seal.</dd></div>
       <div><dt>hhi</dt><dd>Herfindahl–Hirschman index of voting weight: sum of squared weight shares × 10,000. 0 = even, 10,000 = one holder.</dd></div>
@@ -215,78 +216,26 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
-<script src="static/common.js?v=2"></script>
+<script src="static/common.js?v=3"></script>
 <script>
 
 startPriceTicker();
 
 function scoreColor(s) { return s >= 80 ? '#007834' : s >= 60 ? '#c56700' : '#bc0019'; }
 
-// Half-hourly ranking history (kept for a week by the backend): set median
-// score and the top-5 seal share, so movement is visible rather than inferred
-// from a single 2.5 h snapshot.
+// The ranking trend panel: this node's own rank among the set, half-hourly,
+// with a trailing 4 h mean as the dashed line. The chart is drawn by the same
+// shared renderRankTrend the node page uses (common.js), so the two panels
+// show one series with one wording. This wrapper only supplies the element
+// ids for this page's panel.
 function renderTrend(D) {
-  const panel = $('trendpanel'), svgEl = $('trend'), cap = $('trendlegend');
-  const rows = (D.history || []).filter(r => Number.isFinite(r.med) || Number.isFinite(r.top5));
-  if (!panel) return;
-  // A single sample cannot trend. The panel used to stay up with a note
-  // explaining it would fill in later, which is a placeholder for the first
-  // half hour of every deployment; it stays out of the page until there is a
-  // second sample to compare against.
-  if (rows.length < 2) { panel.hidden = true; return; }
-  cap.textContent = '';
-  svgEl.style.display = '';
-  if ($('trendlegendkey')) $('trendlegendkey').hidden = false;
-  panel.hidden = false;
-  const W = 1000, H = 200, L = 44, R = 46, T = 14, B = 28;
-  const cw = W - L - R, ch = H - T - B;
-  const t0 = rows[0].t, t1 = rows[rows.length - 1].t || t0 + 1;
-  const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
-  const medVals = rows.map(r => r.med).filter(v => Number.isFinite(v));
-  const topVals = rows.map(r => r.top5).filter(v => Number.isFinite(v));
-  const mMin = Math.min(...medVals) - 2, mMax = Math.max(...medVals) + 2;
-  const ys = v => T + ch * (1 - (v - mMin) / Math.max(0.5, mMax - mMin));
-  const tMin = Math.min(...topVals) - 2, tMax = Math.max(...topVals) + 2;
-  const yt = v => T + ch * (1 - (v - tMin) / Math.max(0.5, tMax - tMin));
-  let svg = '';
-  let lastMed = null, lastTop = null;
-  for (let i = 0; i <= 3; i++) {
-    const y = T + ch * i / 3;
-    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
-    const vMed = fmt(mMax - (mMax - mMin) * i / 3, 1);
-    if (vMed !== lastMed) { svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + vMed + '</text>'; lastMed = vMed; }
-    const vTop = fmt(tMax - (tMax - tMin) * i / 3, 1) + '%';
-    if (vTop !== lastTop) { svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + vTop + '</text>'; lastTop = vTop; }
-  }
-  const path = (key, yfn) => rows.filter(r => Number.isFinite(r[key]))
-    .map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + yfn(r[key]).toFixed(1)).join(' ');
-  svg += '<path d="' + path('med', ys) + '" fill="none" stroke="#0000db" stroke-width="2"/>';
-  svg += '<path d="' + path('top5', yt) + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
-  const spanS = t1 - t0;
-  const spanLbl = spanS >= 3600 ? fmt(spanS / 3600, 1) + ' h ago'
-    : spanS >= 60 ? Math.round(spanS / 60) + ' min ago' : 'just now';
-  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + spanLbl + '</text>';
-  svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
-  svgEl.innerHTML = svg;
-  const d = D.deltas || {};
-  const part = (label, field, unit, dec) => {
-    const v = d[label] && d[label][field];
-    return v == null ? null : (v > 0 ? '+' : '') + fmt(v, dec) + unit + ' vs ' + label;
-  };
-  cap.textContent = [part('day', 'med', ' score', 1), part('day', 'top5', ' pp top-5', 1),
-    part('week', 'med', ' score', 1)].filter(Boolean).join(' · ');
-  // a store younger than a day has no day baseline; quote the oldest sample
-  // with its real age (the node page quotes the same baseline the same way)
-  const oldest = D.oldest;
-  if (!cap.textContent && oldest && oldest.usable) {
-    cap.textContent = [
-      oldest.med == null ? null : (oldest.med > 0 ? '+' : '') + fmt(oldest.med, 1) + ' score',
-      oldest.top5 == null ? null : (oldest.top5 > 0 ? '+' : '') + fmt(oldest.top5, 1) + ' pp top-5',
-    ].filter(Boolean).join(' · ') + ' since ' + fmt(oldest.hours, 1) + ' h ago';
-  }
-  if (!cap.textContent) {
-    cap.textContent = 'no comparison yet — the line above covers what this dashboard has sampled so far';
-  }
+  renderRankTrend(D.rank_trend, {
+    panel: 'trendpanel',
+    svg: 'trend',
+    foot: 'trendlegend',
+    legend: 'trendlegendkey',
+    avgLegend: 'trendlegend-avg',
+  });
 }
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending

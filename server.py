@@ -1644,6 +1644,11 @@ def _with_perf_history(payload):
         for addr, rank in (r.get("r") or {}).items():
             hist.setdefault(addr, []).append([int(r["t"]), rank])
     payload["rank_history"] = hist
+    # The node's own rank series, built by the same helper the node page's
+    # "rank trend" panel uses. /performance charts it too, so the two panels
+    # are one series with one wording rather than two different plots of the
+    # set (median score vs top-5 share, on two unrelated axes).
+    payload["rank_trend"] = snapshot_rank_trend()
     return payload
 
 
