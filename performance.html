@@ -153,7 +153,7 @@ tr.openrow td{background:var(--soft)}
   </section>
 
   <section class="panel" id="trendpanel" hidden>
-    <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the ranking below · half-hourly, last 24 h</small></div></div>
+    <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the /performance ranking · half-hourly, last 24 h</small></div></div>
     <div class="panel-body">
       <div class="legend" id="trendlegendkey"><span><i></i>rank, lower is better</span><span id="trendlegend-avg"><i class="dash avg"></i>4 h average, dashed</span></div>
       <svg id="trend" viewBox="0 0 1000 200"></svg>
@@ -201,7 +201,7 @@ tr.openrow td{background:var(--soft)}
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent.</dd></div>
       <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile; the same pair the node page and /decentralization print. Drift above ~4.4 s means the chain is slowing.</dd></div>
       <div><dt>window</dt><dd>the last 2,000 epochs, ~3 h at the current cadence. Every number here is computed inside it, so readings are short-horizon.</dd></div>
-      <div><dt>rank trend</dt><dd>this node's place in the ranking, half-hourly; the dashed line is its 4 h mean. lower is better.</dd></div>
+      <div><dt>rank trend</dt><dd>this node's place in the /performance ranking; the dashed line is its 4 h mean. lower is better.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago. The window rolls, so a move of one or two places is noise.</dd></div>
       <div><dt>top-5 seal share</dt><dd>share of attributed epochs sealed by the five heaviest validators. Compare with their stake share to see if they over-seal.</dd></div>
       <div><dt>hhi</dt><dd>Herfindahl–Hirschman index of voting weight: sum of squared weight shares × 10,000. 0 = even, 10,000 = one holder.</dd></div>
