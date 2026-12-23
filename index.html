@@ -91,9 +91,9 @@
     </section>
 
     <section class="panel" id="ranktrendpanel" hidden>
-      <div class="panel-title"><div><span>rank trend</span><small>this node's rank and score in the /performance ranking · half-hourly for a week</small></div></div>
+      <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the /performance ranking · half-hourly for a week</small></div></div>
       <div class="panel-body">
-        <div class="legend" id="ranktrendlegendkey"><span><i></i>rank (left, lower is better)</span><span id="ranktrendlegend-score"><i style="background:#b35c00"></i>score, dashed (right)</span></div>
+        <div class="legend" id="ranktrendlegendkey"><span><i></i>rank, lower is better</span><span id="ranktrendlegend-avg"><i class="dash"></i>4 h average, dashed</span></div>
         <svg id="ranktrend" viewBox="0 0 1000 200"></svg>
         <div class="trendfoot" id="ranktrendfoot"></div>
       </div>
@@ -118,7 +118,7 @@
         <div><dt>load average</dt><dd>the host's 1-minute run queue with the core count it is measured against. Above the cores, work queues.</dd></div>
         <div><dt>host uptime / octra-node</dt><dd>machine uptime, with the node service's own uptime beside it, so a restart without a reboot shows.</dd></div>
         <div><dt>cpu usage</dt><dd>host processor utilisation, sampled once a second across a rolling 60-second window.</dd></div>
-        <div><dt>rank trend</dt><dd>this node's place and score in the /performance ranking, half-hourly for a week; lower rank is better.</dd></div>
+        <div><dt>rank trend</dt><dd>this node's place in the /performance ranking, half-hourly; the dashed line is its trailing 4 h average. lower is better.</dd></div>
         <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback when it did not answer.</dd></div>
       </dl>
     </section>
@@ -130,6 +130,6 @@
     </footer>
   </main>
   <script src="static/common.js?v=2"></script>
-  <script src="static/script.js?v=53"></script>
+  <script src="static/script.js?v=55"></script>
 </body>
 </html>

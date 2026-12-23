@@ -989,6 +989,7 @@ PERF_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_PERF_HISTORY",
 PERF_HISTORY_BUCKET = 1800        # one point per 30 minutes
 PERF_HISTORY_KEEP = 7 * 86400     # one week of history
 RANK_HISTORY_POINTS = 48         # ranks shipped to the page: 24 h of samples
+RANK_AVG_WINDOW = 8              # trailing average of the rank: 8 samples = 4 h
 _PERF_HISTORY = {"rows": None, "saved_at": 0.0, "lock": threading.Lock()}
 
 
@@ -1767,25 +1768,44 @@ def snapshot_rank_trend():
 
     newest = series[-1]
 
+    # The page draws the raw rank solid and a trailing 8-sample (4 h) average
+    # dashed, so the footer quotes both. The average is computed here with the
+    # same window and alignment the client uses, so the two never disagree.
+    def rolling(rows_, width=RANK_AVG_WINDOW):
+        out = []
+        for i in range(len(rows_)):
+            seg = [p[1] for p in rows_[max(0, i - width + 1):i + 1]
+                   if isinstance(p[1], (int, float))]
+            out.append(round(sum(seg) / width, 1) if len(seg) == width else None)
+        return out
+
+    avgs = rolling(series)
+    newest_avg = avgs[-1]
+
     def at(seconds):
         target = newest[0] - seconds
-        older = [p for p in series if p[0] <= target]
+        older = [(i, p) for i, p in enumerate(series) if p[0] <= target]
         return older[-1] if older else None
 
     deltas = {}
     for label, secs in (("day", 86400), ("week", 7 * 86400)):
         back = at(secs)
         # a baseline less than an hour old is the same reading, not movement
-        if back is None or newest[0] - back[0] < 3600:
-            deltas[label] = {"rank": None, "score": None, "hours": None}
+        if back is None or newest[0] - back[0][0] < 3600:
+            deltas[label] = {"rank": None, "avg_rank": None, "score": None, "hours": None}
             continue
+        bi, b = back
+        back_avg = avgs[bi]
         deltas[label] = {
             # a lower rank is a better one, so the delta is places gained
-            "rank": int(back[1] - newest[1]),
-            "score": (round(newest[2] - back[2], 1)
-                      if isinstance(newest[2], (int, float)) and isinstance(back[2], (int, float))
+            "rank": int(b[1] - newest[1]),
+            "avg_rank": (round(back_avg - newest_avg, 1)
+                         if isinstance(back_avg, (int, float))
+                         and isinstance(newest_avg, (int, float)) else None),
+            "score": (round(newest[2] - b[2], 1)
+                      if isinstance(newest[2], (int, float)) and isinstance(b[2], (int, float))
                       else None),
-            "hours": round((newest[0] - back[0]) / 3600.0, 1),
+            "hours": round((newest[0] - b[0]) / 3600.0, 1),
         }
     return {
         "address": address,
@@ -1797,6 +1817,11 @@ def snapshot_rank_trend():
         # placeholder for the first 24 hours the dashboard is up
         "oldest": {
             "rank": int(series[0][1] - newest[1]),
+            # the first 7 samples have no full trailing window, so the oldest
+            # baseline for the average is the first one that does
+            "avg_rank": (round(next((a for a in avgs if isinstance(a, (int, float))), 0) - newest_avg, 1)
+                         if isinstance(newest_avg, (int, float))
+                         and any(isinstance(a, (int, float)) for a in avgs) else None),
             "score": (round(newest[2] - series[0][2], 1)
                       if isinstance(newest[2], (int, float)) and isinstance(series[0][2], (int, float))
                       else None),

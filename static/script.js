@@ -272,8 +272,9 @@ function renderParticipation(network, stakeSharePct) {
 
 // This node's own ranking trend, drawn from the same half-hourly history the
 // /performance page plots. That page charts the set (median score vs top-5 seal
-// share); this one charts the single node: its rank among the active set, and
-// its score, on two axes. Rank is inverted so "up" is always better.
+// share); this one charts the single node's rank among the active set, raw per
+// sample and as a trailing 8-sample (4 h) average. Rank is inverted so "up" is
+// always better, and both lines share the one axis.
 function renderRankTrend(trend) {
   const panel = $('ranktrendpanel'), svgEl = $('ranktrend'), foot = $('ranktrendfoot');
   if (!panel || !svgEl) return;
@@ -287,7 +288,18 @@ function renderRankTrend(trend) {
   const t0 = series[0][0], t1 = series[series.length - 1][0] || t0 + 1;
   const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
   const ranks = series.map(p => p[1]).filter(v => Number.isFinite(v));
-  const scores = series.map(p => p[2]).filter(v => Number.isFinite(v));
+  // The dashed line is a trailing 8-sample average of the rank (8 half-hourly
+  // samples = 4 h). The per-sample rank swings by tens of places as the 2,000-
+  // epoch scoring window slides; the average is the line that actually moves.
+  // It is drawn only once a full window exists, so the first points are not a
+  // partial average masquerading as the same measure.
+  const AVG_WINDOW = 8;
+  const avgAt = i => {
+    const seg = series.slice(i - AVG_WINDOW + 1, i + 1).map(p => p[1]).filter(v => Number.isFinite(v));
+    return seg.length === AVG_WINDOW ? seg.reduce((a, b) => a + b, 0) / seg.length : null;
+  };
+  const avgs = series.map((_, i) => avgAt(i));
+  const hasAvg = avgs.filter(v => v != null).length >= 2;
   // /performance puts the top of the ranking at the top of the plot, so a
   // smaller rank number sits higher: rank 1 at y=T, the worst rank at y=T+ch.
   // The axis is padded and then clamped to the real range (ranks are 1-based
@@ -298,13 +310,9 @@ function renderRankTrend(trend) {
   const rHi = rMax + rPad;
   const yr = v => T + ch * ((v - rLo) / Math.max(0.5, rHi - rLo));
   const rankTick = i => Math.max(1, Math.round(rLo + (rHi - rLo) * i / 3));
-  const hasScore = scores.length >= 2;
-  const sMin = hasScore ? Math.min(...scores) - 2 : 0;
-  const sMax = hasScore ? Math.max(...scores) + 2 : 1;
-  const ys = v => T + ch * (1 - (v - sMin) / Math.max(0.5, sMax - sMin));
 
   let svg = '';
-  let lastRank = null, lastScore = null;
+  let lastRank = null;
   for (let i = 0; i <= 3; i++) {
     const y = T + ch * i / 3;
     svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
@@ -313,19 +321,19 @@ function renderRankTrend(trend) {
       svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + rankLbl + '</text>';
       lastRank = rankLbl;
     }
-    if (hasScore) {
-      const scoreLbl = fmt(sMax - (sMax - sMin) * i / 3, 0);
-      if (scoreLbl !== lastScore) {
-        svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + scoreLbl + '</text>';
-        lastScore = scoreLbl;
-      }
-    }
   }
-  const path = (key, yfn) => series.filter(p => Number.isFinite(p[key]))
-    .map((p, i) => (i ? 'L' : 'M') + xs(p[0]).toFixed(1) + ',' + yfn(p[key]).toFixed(1)).join(' ');
-  svg += '<path d="' + path(1, yr) + '" fill="none" stroke="#0000db" stroke-width="2"/>';
-  if (hasScore) {
-    svg += '<path d="' + path(2, ys) + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
+  svg += '<path d="' + series.filter(p => Number.isFinite(p[1]))
+    .map((p, i) => (i ? 'L' : 'M') + xs(p[0]).toFixed(1) + ',' + yr(p[1]).toFixed(1)).join(' ')
+    + '" fill="none" stroke="#0000db" stroke-width="2"/>';
+  if (hasAvg) {
+    // the average starts at the first sample that has a full trailing window,
+    // so the path begins there with an M rather than a line back to the left
+    const pts = [];
+    series.forEach((p, i) => {
+      if (avgs[i] == null) return;
+      pts.push((pts.length ? 'L' : 'M') + xs(p[0]).toFixed(1) + ',' + yr(avgs[i]).toFixed(1));
+    });
+    svg += '<path d="' + pts.join(' ') + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
   }
   const spanS = t1 - t0;
   const spanLbl = spanS >= 3600 ? fmt(spanS / 3600, 1) + ' h ago'
@@ -336,35 +344,36 @@ function renderRankTrend(trend) {
 
   const key = $('ranktrendlegendkey');
   if (key) key.hidden = false;
-  // the score swatch only makes sense when the score line is actually drawn
-  const scoreKey = $('ranktrendlegend-score');
-  if (scoreKey) scoreKey.hidden = !hasScore;
+  // the average swatch only makes sense once the dashed line is actually drawn
+  const avgKey = $('ranktrendlegend-avg');
+  if (avgKey) avgKey.hidden = !hasAvg;
   const d = (trend || {}).deltas || {};
-  const part = (label, field, unit, dec) => {
-    const v = d[label] && d[label][field];
-    if (v == null) return null;
-    return (v > 0 ? '+' : '') + fmt(v, dec) + unit + (label === 'day' ? ' vs day' : ' vs week');
+  const places = v => (v == null ? null
+    : (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' place' : ' places'));
+  // a place gained is an improvement, so a rank figure is flipped by the
+  // server; the trailing average's change is quoted beside the raw one
+  const both = (label, suffix) => {
+    const v = d[label] || {};
+    if (v.rank == null) return null;
+    const avg = v.avg_rank == null ? '' : ' (4 h avg ' + (v.avg_rank > 0 ? '+' : '') + fmt(v.avg_rank, 1) + ')';
+    return places(v.rank) + suffix.replace(' vs', avg + ' vs');
   };
-  const places = v => (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' place' : ' places');
-  let caption = [
-    // a place gained is an improvement, so the rank figure is flipped
-    (() => { const v = d.day && d.day.rank; return v == null ? null : places(v) + ' vs day'; })(),
-    part('day', 'score', ' score', 1),
-    (() => { const v = d.week && d.week.rank; return v == null ? null : places(v) + ' vs week'; })(),
-    part('week', 'score', ' score', 1),
-  ].filter(Boolean).join(' · ');
+  let caption = [both('day', ' vs day'), both('week', ' vs week')].filter(Boolean).join(' · ');
   // a store younger than a day has no day baseline yet; the oldest sample is
   // the only comparison there is, so quote it with its real age instead of
   // printing a placeholder until the dashboard is 24 hours old
   const oldest = (trend || {}).oldest;
   if (!caption && oldest && oldest.usable) {
-    caption = [
-      oldest.rank == null ? null : places(oldest.rank),
-      oldest.score == null ? null : (oldest.score > 0 ? '+' : '') + fmt(oldest.score, 1) + ' score',
-    ].filter(Boolean).join(' · ') + ' since ' + fmt(oldest.hours, 1) + ' h ago';
+    caption = places(oldest.rank)
+      + (oldest.avg_rank == null ? '' : ' (4 h avg ' + (oldest.avg_rank > 0 ? '+' : '') + fmt(oldest.avg_rank, 1) + ')')
+      + ' since ' + fmt(oldest.hours, 1) + ' h ago';
   }
-  foot.textContent = caption
-    || 'no comparison yet — the line above covers what this dashboard has sampled so far';
+  // the dashed line is a trailing average, so a fractional value is expected:
+  // naming its latest value makes the dash read as a mean rather than a rank
+  const lastAvg = hasAvg ? avgs[avgs.length - 1] : null;
+  foot.textContent = (caption
+    || 'no comparison yet — the line above covers what this dashboard has sampled so far')
+    + (lastAvg == null ? '' : ' · 4 h average now #' + fmt(lastAvg, 1));
 }
 
 function setGauge(id, value) {  $(id).style.setProperty('--pct', Math.max(0, Math.min(100, value || 0)));
