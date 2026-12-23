@@ -39,20 +39,18 @@ td .rk em.down{color:var(--bad)}
 /* low-confidence flag: the score rests on a thin sample */
 .chip.lowconf{border:1px dashed #c56700;color:#c56700;text-transform:lowercase}
 /* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
-/* one <td> per table column: the extra figures sit under the headers they
-   elaborate (bonded/exposed under validator, raw score under score, ...) and
-   the table's own column widths do the aligning. `contain: inline-size` on the
-   figure block is what makes that free: without it the long values join the
-   table's auto layout and every column jumps when a row opens (score 76->96px,
-   sealed 130->159px); with it the block fills whatever width the column has
-   and contributes nothing to the width calculation. */
-tr.detailrow td{background:var(--soft);border-bottom:1px dotted var(--blue);padding:8px clamp(3px,0.72vw,12px);vertical-align:top;white-space:normal}
-tr.detailrow td:first-child{padding-left:clamp(8px,1.5vw,24px)}
-tr.detailrow td:last-child{padding-right:clamp(8px,1.5vw,24px)}
-tr.detailrow dl{margin:0;contain:inline-size}
+/* tap-to-expand detail strip: ten facts in a fixed five-column grid, so the
+   two rows are always full. The previous rules were worse in opposite
+   directions: repeat(auto-fit,minmax(150px,1fr)) gave seven or eight columns
+   and left the last two facts orphaned on a second row, and one cell per table
+   column lined the facts up under the headers but stacked three figures in the
+   narrow sealed/exp column, so the strip ran five lines tall with most columns
+   empty. */
+tr.detailrow td{background:var(--soft);border-bottom:1px dotted var(--blue);padding:10px clamp(8px,1.5vw,24px)}
+tr.detailrow dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 18px;margin:0}
+tr.detailrow dl>div{min-width:0}
 tr.detailrow dt{font:9px "DM Mono",monospace;color:var(--blue);text-transform:lowercase}
-tr.detailrow dd{margin:0 0 5px;font:10px/1.35 "DM Mono",monospace;color:var(--ink)}
-tr.detailrow dd:last-child{margin-bottom:0}
+tr.detailrow dd{margin:1px 0 0;font:10px/1.35 "DM Mono",monospace;color:var(--ink);white-space:normal}
 td .xbtn{display:inline-block;border:1px solid var(--blue);background:var(--surface);color:var(--blue);font:10px "DM Mono",monospace;line-height:1;padding:3px 6px;cursor:pointer;border-radius:1px}
 td .xbtn:hover{background:var(--blue);color:#fff}
 tr.openrow td{background:var(--soft)}
@@ -62,16 +60,9 @@ tr.openrow td{background:var(--soft)}
 .panel-note[hidden]{display:none}
 @media(max-width:1050px){.shell{width:calc(100% - 48px)}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(3n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+3){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}}
 @media(max-width:680px){
-  /* the expanded detail row keeps its ten cells on desktop (they line up under
-     the headers); here the row becomes one block again, the populated cells
-     stacked in column order, so no label is printed ten times and no cell sits
-     beside a neighbour three figures taller */
-  tr.detailrow{display:block;padding:10px 16px}
-  tr.detailrow td{display:block;padding:0;border:0;background:transparent}
-  tr.detailrow td::before{content:none}
-  tr.detailrow td:empty{display:none}
-  tr.detailrow td+td{margin-top:7px}
-  tr.detailrow dd{margin-bottom:3px}
+  /* the detail strip is one <td>: two columns here instead of five */
+  tr.detailrow td{display:block;padding:10px 16px}
+  tr.detailrow dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
   .table-wrap{overflow-x:visible}
   table,thead,tbody,tr,td{display:block;width:auto}
   thead{display:none}
@@ -375,35 +366,22 @@ function sortedValidators(D) {
 
 const OPEN_ROWS = new Set();   // addresses whose detail row is expanded (tap/click)
 
-// The expanded row carries one <td> per table column, so every extra figure
-// sits under the header it elaborates. The old single-cell grid flowed into
-// repeat(auto-fit,minmax(150px,1fr)): seven or eight arbitrary columns at
-// desktop widths, with the last two items orphaned on a second row under
-// columns they had nothing to do with. Columns with nothing extra stay empty
-// (rank, efficiency, confidence, details - the row above already prints them).
 function detailGrid(r) {
-  // values are wrapped in nowrap spans where a break would strand an arrow or a
-  // unit on its own line ("100.0 →" / "98.9", "15.9 (shrunk" / "15.5)")
-  const nw = v => '<span style="white-space:nowrap">' + esc(String(v)) + '</span>';
-  const cells = [
-    [],
-    [['bonded epoch', esc(String(r.bonded_epoch ?? '—'))],
-     ['exposed', esc(r.epochs_in_window + ' of ' + (LAST_DATA.window ? LAST_DATA.window.epochs : '—') + ' epochs')]],
-    [['raw score', esc(fmt(r.raw_score, 1)) + ' ' + nw('→ ' + fmt(r.score, 1))]],
-    [['weight share', esc(fmt(r.share_pct, 2) + '%')]],
-    [['last seal', esc(r.last_sealed_epoch ?? '—') + ' ' + nw('(' + r.epochs_since + ' epochs ago)')],
-     ['expected gap', esc(fmt(r.expected_gap, 1) + ' epochs')],
-     ['max gap', esc(r.max_gap + ' epochs')]],
-    [],
-    [['sealed', esc(String(r.sealed))]],
-    [['tx / epoch', esc(fmt(r.tx_per_epoch, 1)) + ' ' + nw('(shrunk ' + fmt(r.tx_rate_shrunk, 1) + ')')]],
-    [['proposer', esc(fmt(r.rewards_proposer_raw / 1e6, 6))],
-     ['share', esc(fmt(r.rewards_share_raw / 1e6, 4))]],
-    [],
+  // Ten facts in table-column order (bonded/exposed, score, trust, gaps, tx,
+  // rewards); detailrow's CSS lays them out as five columns of two rows.
+  const items = [
+    ['bonded epoch', r.bonded_epoch ?? '—'],
+    ['exposed', r.epochs_in_window + ' of ' + (LAST_DATA.window ? LAST_DATA.window.epochs : '—') + ' epochs'],
+    ['raw score', fmt(r.raw_score, 1) + ' → ' + fmt(r.score, 1)],
+    ['weight share', fmt(r.share_pct, 2) + '%'],
+    ['last seal', (r.last_sealed_epoch ?? '—') + ' (' + r.epochs_since + ' epochs ago)'],
+    ['expected gap', fmt(r.expected_gap, 1) + ' epochs'],
+    ['max gap', r.max_gap + ' epochs'],
+    ['sealed', String(r.sealed)],
+    ['tx / epoch', fmt(r.tx_per_epoch, 1) + ' (shrunk ' + fmt(r.tx_rate_shrunk, 1) + ')'],
+    ['rewards', fmt(r.rewards_proposer_raw / 1e6, 6) + ' proposer + ' + fmt(r.rewards_share_raw / 1e6, 4) + ' share'],
   ];
-  return cells.map(items => '<td>' + (items.length
-    ? '<dl>' + items.map(([k, v]) => '<dt>' + k + '</dt><dd>' + v + '</dd>').join('') + '</dl>'
-    : '') + '</td>').join('');
+  return '<dl>' + items.map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + esc(String(v)) + '</dd></div>').join('') + '</dl>';
 }
 
 // Rank movement against the stored history: the sample closest to six hours
@@ -491,7 +469,7 @@ function renderTable() {
       '<td class="n" data-label="rewards (window, oct)" title="' + esc(rewardTip) + '">' + fmt(r.rewards_raw / 1e6, 4) + (shareZero ? ' <span style="color:var(--muted)">†</span>' : '') + '</td>' +
       '<td class="n" data-label="details"><button class="xbtn" type="button" data-detail="' + esc(r.address) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="show details for ' + esc(r.address) + '">' + (open ? '−' : '+') + '</button></td>' +
       '</tr>' +
-      (open ? '<tr class="detailrow">' + detailGrid(r) + '</tr>' : '');
+      (open ? '<tr class="detailrow"><td colspan="10" data-label="details">' + detailGrid(r) + '</td></tr>' : '');
   }).join('');
   document.querySelectorAll('thead th.sortable').forEach(th => {
     const on = th.dataset.sort === SORT.key;
