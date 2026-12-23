@@ -371,6 +371,8 @@ function drawCPUChart(series) {
   context.fill();
 }
 
+let apySpanSeconds = NaN;  // last good wall-clock bond span, see the APY block below
+
 function update(data) {
   const status = data.status || {};
   const metrics = data.metrics || {};
@@ -496,6 +498,53 @@ function update(data) {
   }
   countTo('epochs-proposed', performance.epochs_proposed, v => num(Math.round(v)));
   renderProposedShare(performance, stakeShare);
+
+  // Estimated APY: what the validator's lifetime rewards come to as a yearly
+  // rate on its bond. Lifetime rewards are the only sample long enough to
+  // average over - the 2,000-epoch window can catch a single daily
+  // validator-share payout (46 OCT in 3 h here, an apparent 40 %/yr) and
+  // reads nothing at all in the hours between. Annualising uses the wall time
+  // the bond has actually been in place (snapshot performance.bonded_seconds,
+  // measured off the epoch index) rather than the recent 24-epoch cadence: that
+  // cadence swings 4.1-4.9 s, which moved this figure between 3.4 % and 4.1 %
+  // on every poll. The cadence-based number is still worth showing in the
+  // tooltip, because on a chain that has sped up it is the better forecast.
+  const bondOct = enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN;
+  const rewardOct = Number(rewards.total);
+  const bondedEpochs = Number(performance.epochs_since_bonded);
+  const bondedSeconds = Number(performance.bonded_seconds);
+  if (bondedSeconds > 0) apySpanSeconds = bondedSeconds;
+  // one missed sample (index catching up) must not blank the figure; without
+  // the field at all, fall back to the recent cadence over the bonded epochs
+  const spanSeconds = bondedSeconds > 0 ? bondedSeconds
+    : apySpanSeconds > 0 ? apySpanSeconds
+      : (bondedEpochs > 0 && cadence > 0 ? bondedEpochs * cadence : NaN);
+  const apyOk = bondOct > 0 && rewardOct > 0 && bondedEpochs > 0 && Number.isFinite(spanSeconds);
+  const apyPct = apyOk ? (rewardOct / bondOct) * (365.25 * 86400 / spanSeconds) * 100 : NaN;
+  const apyDays = apyOk ? spanSeconds / 86400 : NaN;
+  const apyNowPct = apyOk && cadence > 0
+    ? (rewardOct / bondedEpochs) * (365.25 * 86400 / cadence) / bondOct * 100
+    : NaN;
+  countTo('validator-apy', apyPct, v => `${fixed(v, 1)}%`);
+  const apyDetail = $('validator-apy-detail');
+  if (apyDetail) {
+    apyDetail.textContent = apyOk
+      ? `${rewardAmount(rewardOct)} OCT in ${fmt(apyDays, 1)} d`
+      : !(bondOct > 0) ? 'not bonded'
+        : !(bondedEpochs > 0) || !Number.isFinite(spanSeconds) ? 'needs a bonded history'
+          : 'no rewards paid in this bond yet';
+  }
+  const apyCell = $('validator-apy');
+  if (apyCell) {
+    apyCell.title = apyOk
+      ? `${rewardAmount(rewardOct)} OCT on a ${num(bondOct)} OCT bond in ${fmt(apyDays, 2)} d`
+        + ` (${num(bondedEpochs)} epochs, ${fixed(spanSeconds / bondedEpochs, 2)} s each)`
+        + ` = ${fixed(apyPct, 2)} %/yr, simple, not compounded`
+        + (Number.isFinite(apyNowPct)
+          ? `; at the current ${fixed(cadence, 1)} s cadence the same per-epoch rate is ${fixed(apyNowPct, 2)} %/yr`
+          : '')
+      : 'needs a bond, a bonded history and a reward total';
+  }
 
   const change = Number(price.change_24h);
   $('oct-price').textContent = usdPrice(price.usd);

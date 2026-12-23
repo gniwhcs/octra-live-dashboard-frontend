@@ -7,7 +7,7 @@
   <meta name="description" content="Live status of the octra schnode validator: epoch, voting weight, consensus round, rewards and host health.">
   <title>octra network — schnode validator node</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="static/style.css?v=135">
+  <link rel="stylesheet" href="static/style.css?v=136">
   <link rel="stylesheet" href="static/header.css?v=13">
   <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
@@ -61,6 +61,7 @@
         <div class="reward-stat"><dt>lifetime rewards</dt><dd><span id="total-rewards">—</span> OCT</dd><small>full validator history</small></div>
         <div><dt>bonded stake</dt><dd id="validator-bond">—</dd><small><span id="validator-weight">—</span></small></div>
         <div><dt>epochs proposed</dt><dd id="epochs-proposed">—</dd><small id="epochs-proposed-detail">epochs this node sealed</small></div>
+        <div><dt>est. apy</dt><dd id="validator-apy">—</dd><small id="validator-apy-detail">annualised lifetime rate</small></div>
       </dl>
     </section>
 
@@ -110,15 +111,18 @@
         <div><dt>reachable validators</dt><dd>how many of the active set this node heard from in the last two minutes — the ring number; below quorum it cannot finalize.</dd></div>
         <div><dt>quorum</dt><dd>validators whose combined weight finalizes an epoch, ⅔ of stake; the card counts them against the set in the footer pair.</dd></div>
         <div><dt>voting enabled</dt><dd>whether this node is actually casting consensus votes, not just sitting in the set on paper; idle members still count for quorum.</dd></div>
+        <div><dt>wallet balance</dt><dd>OCT sitting loose in the validator address right now, separate from the bond: fees and the daily share land here, spends leave from here.</dd></div>
         <div><dt>lifetime rewards</dt><dd>everything this address was ever paid: the daily validator share plus the proposer fee per sealed epoch, since it joined the set.</dd></div>
         <div><dt>bonded stake</dt><dd>the 300,000 OCT bond that puts this address in the set, and its share of the total voting weight; weight decides who finalizes.</dd></div>
         <div><dt>epochs proposed</dt><dd>epochs this node sealed; the line under it reads the last 2,000 epochs against what its stake predicts, so 100 % is parity.</dd></div>
+        <div><dt>est. apy</dt><dd>lifetime rewards ÷ time bonded so far, taken as a year, ÷ bond: a simple rate, not compounded, and rough while the history is young.</dd></div>
         <div><dt>epochs sealed</dt><dd>last 32 epochs, newest on the right: filled = sealed, empty = not selected, red = past its expected gap, a real stall not a slow one.</dd></div>
         <div><dt>memory / disk</dt><dd>usage of the host running the node, not of the stake. Percentages are of total; the absolute figure is printed in the line.</dd></div>
         <div><dt>load average</dt><dd>the host's 1-minute run queue, with the core count it is measured against; above the core count, work is queueing up.</dd></div>
         <div><dt>host uptime / octra-node</dt><dd>machine uptime, with the node service's own uptime beside it as the smaller figure, so a restart without a reboot shows.</dd></div>
         <div><dt>cpu usage</dt><dd>host processor utilisation, sampled once a second across a rolling 60-second window; the node's own share is not separated.</dd></div>
         <div><dt>rank trend</dt><dd>this node's place in the /performance ranking over time; the dashed line is its 4 h mean, and lower on the chart is better.</dd></div>
+        <div><dt>price ticker</dt><dd>OCT in USD from CoinGecko, refreshed every 30 seconds, with the 24-hour move beside it; it prices the dashboard only.</dd></div>
         <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback, shown as the badge beside the connection state.</dd></div>
       </dl>
     </section>
@@ -130,6 +134,6 @@
     </footer>
   </main>
   <script src="static/common.js?v=5"></script>
-  <script src="static/script.js?v=58"></script>
+  <script src="static/script.js?v=59"></script>
 </body>
 </html>
