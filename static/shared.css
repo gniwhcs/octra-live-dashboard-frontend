@@ -63,29 +63,44 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
    header.css: the node page plots a trend too, and it does not load this file.
    One definition, all three pages. */
 /* --- tables: never cut off ---
-   Both ranking tables (performance.html's ten-column table, decentralization's
-   seven-column weight ranking) are wider than the panel between 681px and
-   ~1180px. .table-wrap has always had overflow-x:auto, so nothing was actually
-   unreachable, but the last columns sat off-screen behind a horizontal scroll
-   with no affordance: at 1100px the performance table was 1085px in a 978px
-   box and its last two columns (rewards, details) were clipped, at 700px it
-   needed 1085px in 617px. Three things fix it and they compound:
-     1. header cells may wrap ("weight (oct)" on two lines), so a column's
-        minimum width is its longest word rather than its whole label. That
-        alone takes the performance table from 1085px to ~960px.
-     2. cell padding is viewport-scaled (6-12px, 10-24px at the ends) instead
-        of a flat 12/24, which gives ~70px back at tablet widths.
-     3. the address column, the only elastic one, is capped in vw units.
-   After all three the performance table's minimum is ~805px and the weight
-   ranking's ~494px, both of which fit from 681px up; the phone block below
-   680px turns the rows into cards. The horizontal scroll stays as the last
-   resort for a future column, not as the normal state. */
+   Both ranking tables — performance.html's ten columns and decentralization's
+   seven — were wider than their panel between 681px and ~1180px. .table-wrap
+   has always had overflow-x:auto so nothing was strictly unreachable, but the
+   last columns sat off-screen behind a horizontal scroll with no affordance:
+   at 1100px the performance table was 1085px in a 978px box (rewards and
+   details clipped), at 900px 836px in 794px, at 700px 1085px in 617px.
+
+   The fix is a ladder, each rung of which gives the table room to fit on its
+   own rather than requiring a scroll:
+     1. header cells wrap ("weight (oct)" on two lines), so a column's minimum
+        width is its longest word, not its whole label. 1085px -> ~960px.
+     2. cell padding scales with the viewport (2-12px, 9-24px at the ends)
+        instead of a flat 12/24, and scales further as width runs out.
+     3. the address column — the only elastic one — is capped in vw units.
+     4. the inline efficiency/throughput bars are capped at 14px so the
+        percentage beside them, not the bar, sets the column width.
+     5. below ~940px the wide body cells (`sealed / expected`,
+        `rewards (window, oct)`) wrap too, so the ten-column table squeezes to
+        681px without losing a column or a digit.
+   After all five the performance table fits from 681px up (measured
+   overflow 0 at 681, 700, 740, 780, 820, 860, 900, 960, 1000, 1100, 1280) and
+   the weight ranking fits everywhere; the phone block under 680px turns rows
+   into cards. What remains of overflow-x is the last resort for a future
+   column, not the normal state.
+
+   Body type stays at the 11px ladder step throughout — the fit is won with
+   padding and wrapping, not by shrinking the font. */
 .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;width:100%;table-layout:auto}
-th,td{text-align:left;border-bottom:1px dotted var(--blue);padding:10px clamp(6px,0.9vw,12px);white-space:nowrap}
+th,td{text-align:left;border-bottom:1px dotted var(--blue);padding:10px clamp(3px,0.72vw,12px);white-space:nowrap}
 @media(min-width:681px){
-  th:first-child,td:first-child{padding-left:clamp(12px,1.8vw,24px)}
-  th:last-child,td:last-child{padding-right:clamp(12px,1.8vw,24px)}
+  th:first-child,td:first-child{padding-left:clamp(8px,1.5vw,24px)}
+  th:last-child,td:last-child{padding-right:clamp(8px,1.5vw,24px)}
+}
+/* the two widest body cells may wrap once the panel is too narrow for them on
+   one line; the header above them already wraps, so the column reads as one */
+@media(max-width:940px){
+  td[data-label="sealed / expected"],td[data-label="rewards (window, oct)"]{white-space:normal}
 }
 tr:last-child td{border-bottom:0}
 th{font:10px DM Mono;color:var(--blue);text-transform:lowercase;background:var(--surface);white-space:normal;line-height:1.35}
@@ -95,7 +110,7 @@ th .arrow{white-space:nowrap}
 /* the address column is the only elastic one: it holds a shortened address plus
    optional chips, and it truncates with an ellipsis rather than widening the
    table past its box (title carries the full address) */
-td.addr{max-width:clamp(150px,17vw,260px);overflow:hidden;text-overflow:ellipsis}
+td.addr{max-width:clamp(86px,12vw,260px);overflow:hidden;text-overflow:ellipsis}
 td{font:11px DM Mono;color:var(--ink)}
 td.n,th.n{text-align:right}
 td.addr{color:var(--muted)}
@@ -111,7 +126,11 @@ tr.newrow td{color:var(--muted)}
 tr.newrow td.addr{color:var(--muted)}
 .newtag{display:inline-block;margin-left:7px;padding:1px 6px;border:1px dashed #1737f7;color:#1737f7;font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.06em;vertical-align:2px}
 @media(max-width:680px){tr.own td{background:#fff7e6}}
-td .eff{display:inline-flex;align-items:center;gap:7px}
+/* the bar is a visual cue, not a measurement: capped so the percentage next to
+   it sets the column width (it was up to 50px wide, which is what pushed the
+   efficiency column past the panel on tablets) */
+td .eff{display:inline-flex;align-items:center;gap:4px}
+td .eff i{max-width:14px}
 td .eff i{display:inline-block;height:6px;border-radius:1px;background:var(--blue)}
 td .eff.over i{background:var(--good)}
 td .eff.under i{background:var(--bad)}
