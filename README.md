@@ -174,8 +174,9 @@ Two coupled settings keep the label inside the hole:
 `--ring-value` is derived from the ring size (`calc(var(--ring-size) * .245)`)
 so the number keeps its proportion to the ring instead of being clamped
 separately. Measured clearance between the text's bounding corners and the hole
-edge: 6.3 px on /performance and /decentralization, 19.7 px on the node page
-(`of 40` is shorter), at 1280/900/700/390/330 px.
+edge at the 116 px floor: 6.3 px on /performance (`median score`), 10.9 px on
+/decentralization (`nakamoto ⅓`), 19.7 px on the node page (`of 40`) — checked
+at 1280, 900, 700, 390 and 330 px.
 
 The hero meta line (`.hero-meta`) is one shared strip of dotted-separated facts.
 `recent cadence` — the median gap between the last 24 finalized epochs plus its
