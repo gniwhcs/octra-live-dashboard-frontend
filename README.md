@@ -56,6 +56,17 @@ deploy/octra-dashboard.service # systemd unit that runs server.py
 ticker, status pill). All three pages link the same file so their headers are
 pixel-identical; `style.css` carries the dashboard-only rules.
 
+The page links live behind a **hamburger** at the right end of the bar, next to
+the status pill: the button toggles a panel anchored under it, and `common.js`
+closes the panel on Escape or on a click anywhere else. As a horizontal strip the
+links were the widest thing in the header, so on tablets (≤ 1140 px) they dropped
+to a second row under the brand and the bar grew ~50 px. With the menu, the bar is
+brand on the left and ticker + status + button on the right, on one row at every
+width. The current page is still marked (`a.here`, 50 % opacity) rather than
+omitted. The ticker is the one item that gives way when the row runs out: it
+hides at ≤ 820 px, because brand + ticker + status + button + gaps is 703 px
+measured on the longest brand and the shell is 0.884 × the viewport there.
+
 ### Spacing
 
 One set of spacing rules, declared once in `static/header.css`, applies to all
