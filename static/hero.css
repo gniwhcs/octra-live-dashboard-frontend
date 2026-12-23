@@ -1,0 +1,98 @@
+/* hero · sync card · rings — one implementation for all three pages.
+   These rules used to exist twice: grown in style.css for the node page and as
+   a stale copy in shared.css for /performance and /decentralization. The copies
+   drifted apart (title size cqi vs vw, tracking -.055em vs -.075em, epoch 62 vs
+   64 px, ring 68 vs 130 px, card padding 21.6 vs 38 px), so the same hero
+   rendered differently per page. Both stylesheets now drop these selectors and
+   every page links this file last. */
+@property --pct{syntax:'<number>';inherits:false;initial-value:0}
+:root{
+  --ring-size:130px;
+  --ring-value:32px;
+  --ring-band:9%;
+  --sync-pad:clamp(18px,min(1.6vw + 10px,2.4vh),34px);
+  --sync-gap:calc(var(--sync-pad)*.62);
+}
+
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:64px;align-items:start;
+  padding:clamp(26px,5.4vh,74px) 0 clamp(18px,3.2vh,42px)}
+.eyebrow{font:13px DM Mono,monospace;color:var(--blue);text-transform:lowercase;margin-bottom:22px}
+
+/* the title and the epoch number are sized off the copy column, not the
+   viewport, so a long page title ("decentralization") cannot run under the
+   card and a short one does not get capped small on wide screens */
+.hero-copy{align-self:stretch;display:flex;flex-direction:column;container-type:inline-size;min-width:0}
+.hero h2{font-size:clamp(38px,min(11.6cqi,10.8vh),120px);line-height:.9;letter-spacing:-.055em;
+  color:var(--blue);margin:0 0 clamp(6px,1.1vh,18px);font-weight:800;white-space:nowrap}
+.epoch-row{display:flex;align-items:baseline;gap:18px;min-width:0;max-width:100%;margin-top:auto}
+.epoch-label{font:16px DM Mono,monospace;color:var(--blue)}
+.epoch-row strong{font:500 clamp(28px,min(8.4cqi,6.9vh),76px) DM Mono,monospace;color:var(--ink);
+  letter-spacing:-.07em;overflow-wrap:anywhere}
+
+/* --- the blue status card --- */
+.sync-card{background:var(--blue);color:#fff;display:flex;flex-direction:column;
+  justify-content:center;align-items:flex-start;padding:var(--sync-pad);gap:var(--sync-gap);
+  min-height:clamp(216px,30vh,340px)}
+.sync-copy{width:100%;margin-top:0;display:flex;flex-direction:column;gap:calc(var(--sync-gap)*.45)}
+.sync-card p{font:12px DM Mono,monospace;margin:0;opacity:.7}
+.sync-card>div>strong{font-size:24px;text-transform:lowercase}
+.sync-card>div>small{display:block;font:12px DM Mono,monospace;margin-top:0;opacity:.7}
+.sync-quorum{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px;
+  margin-top:calc(var(--sync-gap)*.55);padding-top:var(--sync-gap);
+  border-top:1px dotted #ffffff99;font-family:DM Mono,monospace}
+.sync-quorum>div>span{display:block;font-size:10px;opacity:.7}
+.sync-quorum>div>small{display:block;font-size:10px;opacity:.8;margin-top:5px}
+.sync-quorum>strong{font-size:17px;font-weight:500;white-space:nowrap}
+
+/* --- rings: one construction, one scale (sync card on every page) --- */
+.sync-ring{--ring-track:#e5e5ff;--ring-fill:var(--blue);--ring-hole:var(--surface);
+  width:var(--ring-size);height:var(--ring-size);border-radius:50%;position:relative;
+  display:grid;place-content:center;
+  background:conic-gradient(var(--ring-fill) calc(var(--pct)*1%),var(--ring-track) 0);
+  transition:--pct .9s cubic-bezier(.22,.7,.24,1)}
+.sync-ring:after{content:"";position:absolute;inset:var(--ring-band);border-radius:50%;background:var(--ring-hole)}
+.hero .sync-ring{--ring-track:rgba(255,255,255,.26);--ring-fill:#fff;--ring-hole:var(--blue)}
+.sync-ring div{position:relative;z-index:1;text-align:center}
+.sync-ring strong{display:block;font:500 var(--ring-value) DM Mono,monospace;letter-spacing:-.03em}
+.sync-ring small{display:block;font:10px DM Mono,monospace;text-transform:lowercase;
+  line-height:1.2;margin-top:2px;opacity:.92;letter-spacing:-.01em}
+@media (prefers-reduced-motion: reduce){.sync-ring{transition:none}}
+
+/* --- laptop-height screens: the hero tightens so the board stays above the
+       fold. Shared, so the three pages tighten together and keep agreeing. --- */
+@media(min-width:681px) and (min-height:700px){
+  .hero{padding:clamp(6px,2.2vh,38px) 0 clamp(4px,0.9vh,20px)}
+  .sync-card{min-height:clamp(190px,26.6vh,300px)}
+  /* the ring follows the viewport height here, so all three pages sit at the
+     same size on a laptop instead of the node page shrinking while the two
+     sub-pages stayed at 130px */
+  :root{--ring-size:clamp(56px,7.6vh,88px);--ring-value:clamp(15px,2vh,20px)}
+}
+@media(min-width:681px) and (min-height:820px){
+  .hero{padding-top:clamp(8px,2.8vh,48px);padding-bottom:clamp(6px,1vh,22px)}
+  .sync-card{min-height:clamp(200px,28vh,312px)}
+}
+
+/* --- one breakpoint where the hero stacks: the copy gets the full width and
+       the card sits under it, ring beside its caption --- */
+@media(max-width:999px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:clamp(14px,2.4vh,26px)}
+  .hero h2{font-size:clamp(30px,13cqi,96px)}
+  .epoch-row strong{font-size:clamp(24px,10cqi,64px)}
+  .sync-card{width:100%;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);
+    align-items:center;justify-content:normal;gap:calc(var(--sync-gap)*1.1)}
+  .sync-copy>small{line-height:1.35;min-height:2.7em}
+  .sync-copy>strong{line-height:1.2;min-height:1.2em}
+  :root{--ring-size:clamp(84px,11vh,120px);--ring-value:clamp(22px,3.1vh,30px)}
+}
+@media(max-width:680px){
+  .hero{padding:28px 0 20px}
+  .epoch-row{gap:10px;align-items:flex-end}
+  .epoch-label{font-size:12px;padding-bottom:7px}
+  .sync-card{gap:calc(var(--sync-gap)*1.15)}
+  :root{--ring-size:clamp(72px,20vw,96px);--ring-value:clamp(18px,4.6vw,24px)}
+}
+@media(max-width:400px){
+  .sync-card{gap:calc(var(--sync-gap)*0.8)}
+  :root{--ring-size:clamp(58px,17vw,84px);--ring-value:18px}
+}

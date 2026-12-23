@@ -46,6 +46,7 @@ static/
   script.js
   style.css
   header.css
+  hero.css                    # hero, sync card and rings — all three pages
   shared.css                  # CSS shared by performance.html + decentralization.html
 server.py                     # reference backend (all three /api/* endpoints)
 deploy/octra-dashboard.service # systemd unit that runs server.py
@@ -60,6 +61,22 @@ pixel-identical; `style.css` carries the dashboard-only rules.
 statbox, panel, sync card, table, chips, chart axes). Each page still carries its
 own page-specific rules inline. The split was verified by comparing the computed
 style of every element before and after at 1280 px and 390 px: identical.
+
+`static/hero.css` is the one implementation of the hero strip (eyebrow, page
+title, epoch row, the dotted meta line, the blue status card and its ring). It
+used to exist twice — grown in `style.css` for the node page and as a stale copy
+in `shared.css` for the two sub-pages — and the copies had drifted: the title and
+epoch were sized off the viewport on one page and off the column on the other, the
+tracking differed, and the ring was 130 px on the sub-pages but height-scaled to
+56–88 px on the node page. All three pages now link this file last, so the hero
+is the same everywhere; `style.css` and `shared.css` carry no hero selectors.
+
+The hero meta line (`.hero-meta`) is one shared strip of dotted-separated facts.
+`recent cadence` — the median gap between the last 24 finalized epochs plus its
+95th percentile — is printed with the same value on every page, from one server
+helper (`cadence_stats`). A container query on `.hero-copy` stacks the strip as
+soon as the copy column can no longer hold it on one line, so a wrapped item
+never keeps a dangling divider.
 
 `static/common.js` holds the helpers all three pages used to define separately:
 `$`, `REFRESH_MS`, `fmt`, `esc`, `octShort`/`octCompact`, `usdPrice`,
