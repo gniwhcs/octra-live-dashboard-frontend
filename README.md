@@ -714,8 +714,8 @@ Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-sto
   "history": [ { "t": 1797972974, "hhi": 753, "top5": 49.4, "nakamoto": 4, "effective": 13.3 } ],
   "deltas": { "day": { "hhi": null, "top5": null }, "week": { "hhi": null, "top5": null } },
   // the page hides the trend panel until there are 2 samples to draw a line from
-  // the oldest sample in the store, quoted by the four trend tiles when the day
-  // baseline is still null (same fallback the other two charts carry)
+  // the oldest sample in the store (kept for a backend that wants the same
+  // fallback the other two charts carry; no cell on this page reads it now)
   "oldest": { "hhi": -33, "top5": -1.52, "nakamoto": 0, "effective": 0.7,
               "hours": 17.0, "usable": true },
 
@@ -737,19 +737,16 @@ Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-sto
 
 The concentration summary is one row of five cells under the five-cell strip
 (`validators`, `top 1 share`, `top 5 share`, `top 10 share`, `bootstrap share`),
-so the two grids line up column for column. `effective validators` is still a
-trend tile and still in the glossary, but it no longer has a summary cell; the
-`seal nakamoto` and `next set change` cells were removed outright, and their
-glossary row went with them (`seal nakamoto` was only ever shown there). The
-payload still carries `nakamoto_seals` and `scheduled` — nothing on the page
-reads them now, so a backend may drop them.
+so the two grids line up column for column. The `seal nakamoto`,
+`next set change` and `effective validators` cells were removed, and the
+glossary rows that were only ever shown there went with them. The payload
+still carries `nakamoto_seals`, `scheduled` and `effective_validators` —
+nothing on the page reads the first two now, so a backend may drop them.
 
-The trend panel's four tiles (`top-5 share`, `hhi`, `nakamoto ⅓`, `effective
-validators`) read `deltas.day` / `deltas.week` first. A store younger than a day
-has neither, so the tile falls back to `oldest`: `"−1.62 since 17.0 h ago"` — or `"unchanged since 17.0 h ago"` when the
-difference is exactly zero, because `0.00` under a constant series says nothing.
-`oldest.usable` is false until the store spans an hour — before that the tile
-still prints the placeholder, because a two-minute span is noise, not a trend.
+The trend panel is the plot alone: the four metric tiles above it were removed
+(they repeated numbers the summary grid and the strip already show). `deltas`
+and `oldest` are therefore shipped but unread on this page too — `history` is
+all the chart needs.
 
 Line charts and flat series: the right-hand axis of the trend chart labels the
 Nakamoto series, which is a count and normally constant (4 for a set that does
