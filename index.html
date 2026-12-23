@@ -108,7 +108,7 @@
         <div><dt>proposing / prevoting / precommitting</dt><dd>the step the current epoch is in. The tally line counts the votes seen so far for that step.</dd></div>
         <div><dt>round</dt><dd>retry counter inside one epoch. Normally 0; it only appears when a round failed and the epoch re-ran.</dd></div>
         <div><dt>reachable validators</dt><dd>how many of the active set this node heard from in the last two minutes. Below quorum it cannot finalize.</dd></div>
-        <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent.</dd></div>
+        <div><dt>quorum</dt><dd>validators whose combined weight finalizes an epoch, ⅔ of stake; the card shows it against the active set size.</dd></div>
         <div><dt>voting enabled</dt><dd>whether this node is actually casting consensus votes, not just sitting in the set on paper.</dd></div>
         <div><dt>lifetime rewards</dt><dd>everything this address was ever paid: the daily validator share plus the proposer fee per sealed epoch.</dd></div>
         <div><dt>bonded stake</dt><dd>the 300,000 OCT bond that puts this address in the set, and its share of the total voting weight.</dd></div>
