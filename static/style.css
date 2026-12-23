@@ -132,11 +132,10 @@
 /* --- one spacing scale, independent of viewport size --- */
 .shell{width:min(1440px,calc(100% - var(--gutter)*2))}
 
-/* --- leftover height goes to the host health row, not to a trailing gap --- */
-/* the host health row is the flexible region: it absorbs leftover height.
+/* --- the host health row keeps its natural height (see the note further down) ---
    the grid holds a single panel, so the old three-column template was vestigial */
-.dashboard-grid{display:flex;flex:1 1 auto;min-height:0;gap:0}
-.dashboard-grid>.host-panel{flex:1 1 auto;min-width:0;height:auto}
+.dashboard-grid{display:flex;flex:0 0 auto;min-height:0;gap:0}
+.dashboard-grid>.host-panel{flex:0 0 auto;min-width:0;height:auto}
 
 /* --- hero type follows its own column, not the viewport ---
    vw/vh sizing let the epoch number outgrow the copy column (running under
