@@ -144,6 +144,15 @@ with the same `.legend i.dash.avg` swatch: a dashed swatch in that colour,
 rather than the solid orange block or the blue dashed rule those keys used
 before. A key that does not match the line it names is worse than no key.
 
+`renderRankTrend` lives in `common.js` and draws the node's rank chart for both
+pages that show it — the node page's `rank trend` panel and `/performance`'s
+`rank trend` panel — taking the panel/svg/footer/legend ids as an argument.
+`/performance` used to chart the set instead (median score vs top-5 seal share,
+on two independently auto-scaled axes, so the two lines crossed for no reason
+and neither number was a rank); it now plots the same rank series the node page
+does, from the same `snapshot_rank_trend` helper, with the same legend,
+subtitle and footer wording. One implementation, so the two cannot drift.
+
 `static/shared.css` holds the ~100 rules that were byte-identical in the inline
 `<style>` blocks of `performance.html` and `decentralization.html` (hero,
 statbox, panel, sync card, table, chips, chart axes). Each page still carries its
@@ -606,7 +615,18 @@ and the score quartiles use a nearest-rank percentile over a **sorted** list.
 ```jsonc
   "history": [                          // one point per 30 min, kept 7 days
     { "t": 1797961200, "med": 90.8, "top5": 50.4, "lowconf": 27 }
-  ],                                    // the page hides the trend panel until there are 2 samples
+  ],
+  // the node's own rank series — the SAME object /api/snapshot ships under
+  // "rank_trend", built by the same helper, so the /performance panel and the
+  // node panel plot one series with one wording
+  "rank_trend": {
+    "address": "oct…",
+    "series": [[1797961200, 9, 96.2], [1797963000, 7, 95.8]],
+    "deltas": { "day": { "rank": 3, "avg_rank": 1.2, "score": 4.2, "hours": 24.1 },
+                "week": { "rank": null, "avg_rank": null, "score": null, "hours": null } },
+    "oldest": { "rank": -11, "avg_rank": 3.1, "score": null, "hours": 15.3, "usable": true },
+    "span_seconds": 54997
+  },
   "rank_history": {                     // per validator: [t, rank], last 24 h of samples
     "oct…": [[1797961200, 1], [1797963000, 1]]
   },
@@ -614,17 +634,22 @@ and the score quartiles use a nearest-rank percentile over a **sorted** list.
     "day":  { "med": 0.4, "top5": -0.7, "lowconf": 0 },
     "week": { "med": null, "top5": null, "lowconf": null }   // null: no sample that old yet
   },
-  // the oldest sample in the store, quoted by both trend captions when the
+  // the oldest sample in the store, quoted by the trend caption when the
   // store is younger than a day and the day/week deltas are still null
   "oldest": { "med": -0.2, "top5": -4.0, "hours": 15.3, "usable": true }
 }
 ```
 
-A store younger than a day has no day baseline, so both trend captions used to
-print a placeholder for the first 24 h while holding hours of data. They now
-quote the oldest sample with its real age (`usable` is false until it is at
+A store younger than a day has no day baseline, so the trend caption used to
+print a placeholder for the first 24 h while holding hours of data. It now
+quotes the oldest sample with its real age (`usable` is false until it is at
 least an hour old, which is the same one-hour rule `rankBaseline` applies to the
 rank-movement arrows in the table).
+
+`deltas` / `oldest` still describe the set-wide series (`med`, `top5`,
+`lowconf`); the /performance `rank trend` panel no longer reads them — it reads
+`rank_trend` and quotes that object's own `deltas`/`oldest`, the same ones the
+node page quotes.
 
 `rewards_raw` is **all** reward the validator received in the window, summed
 over every role in `epoch_summaries[].reward_recipients`: the once-a-day
