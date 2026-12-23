@@ -161,6 +161,38 @@ helper (`cadence_stats`). A container query on `.hero-copy` stacks the strip as
 soon as the copy column can no longer hold it on one line, so a wrapped item
 never keeps a dangling divider.
 
+### Tables
+
+Both ranking tables are wider than their panel at some widths (the performance
+page's ten columns, the decentralization page's seven weight columns), so
+`shared.css` contains a ladder of rules that each give the table room to fit
+rather than making the reader scroll sideways. `.table-wrap` keeps
+`overflow-x:auto` as a last resort, but it is not reached between 681px and
+1920px any more.
+
+1. Header cells wrap (`white-space: normal`, with `.arrow` kept unbroken), so a
+   column's minimum width is its longest word instead of the whole label.
+2. Cell padding scales with the viewport: `padding: 10px clamp(3px, .72vw, 12px)`
+   with `clamp(8px, 1.5vw, 24px)` at the first and last column.
+3. The address column is capped: `width`/`max-width: clamp(192px, 18vw, 240px)`.
+   `max-width` is ignored on a table cell under `table-layout: auto`, so the cap
+   is declared as `width` too — that was the bug that let the column grow to
+   352px at 1280px while `max-width` said 260px. 192px is the measured width of
+   the widest cell (an address plus a `new · 241e` chip) so the ellipsis only
+   appears if content really outgrows the column.
+4. The inline efficiency/throughput bars are capped at 14px, so the percentage
+   beside them sets the column width instead of the bar.
+5. Under 940px, the two widest body cells (`sealed / expected`,
+   `rewards (window, oct)`) wrap onto two lines.
+6. Under 810px, the address cell wraps its chips onto a second line inside the
+   same row instead of holding the column open at its 192px floor.
+
+Body type stays at the 11px step throughout: the fit is won with padding and
+wrapping, not by shrinking the font. Measured overflow is 0 at 681, 700, 740,
+760, 780, 790, 810, 820, 860, 900, 960, 1000, 1100, 1280 and 1920px on both
+pages. Under 680px the tables switch to the existing card layout (each cell
+labelled by its `data-label`), which is a block layout and cannot overflow.
+
 `static/common.js` holds the helpers all three pages used to define separately:
 `$`, `REFRESH_MS`, `fmt`, `esc`, `octShort`/`octCompact`, `usdPrice`,
 `renderPrice`, `refreshPrice`, `renderRelease`, `tick`, `renderSourceBadge` and
