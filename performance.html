@@ -23,6 +23,9 @@
 th.sortable{cursor:pointer;user-select:none}
 th.sortable:hover{text-decoration:underline}
 th.sortable.on{color:var(--ink)}
+/* combined chart: stacked component bar + a dark marker for the final score */
+.crow .ctrack .cmark{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.5px;z-index:4;pointer-events:none;background:linear-gradient(90deg,#fff 0 20%,#111 20% 80%,#fff 80%)}
+.legend i.mark{width:4px;height:10px;background:#111;vertical-align:-1px}
 th .arrow{display:inline-block;margin-left:4px;opacity:.35;font-size:9px}
 th.sortable.on .arrow{opacity:1}
 .chip.boot.own{background:#007834;color:#fff}
@@ -135,20 +138,11 @@ tr.openrow td{background:var(--soft)}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>performance ranking</span><small>all validators in the active set, ranked by composite score · the optimistic excess of the score is shrunk toward the field median (25-seal prior), so a validator with a handful of seals cannot top the table on luck with a 100 · consistency is normalised to its random baseline (1−e⁻² ≈ 86.5 %), so a healthy validator reads 1.0 at any sample size · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the 2,000-epoch window · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config · <b style="color:#c56700">low confidence</b> = confidence under 75 % (score rests on a thin sample)</small></div></div>
+    <div class="panel-title"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw 0–100 score split into its four components (availability 45 % · recency 20 % · consistency 20 % · throughput 15 %), and the dark marker over it is the final score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">new</b> = bonded inside the 2,000-epoch window · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config · <b style="color:#c56700">low confidence</b> = confidence under 75 % · each component is defined in the glossary below</small></div></div></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i class="good"></i>score ≥ 80</span><span><i style="background:#c56700"></i>60–79</span><span><i class="bad"></i>&lt; 60</span><span><i class="dash"></i>80 threshold</span><span style="color:#c56700">low confidence = thin sample</span><span id="bootlegend" class="bootlegend" hidden></span></div>
-      <div class="chart" id="chart" role="img" aria-label="Validator performance ranking"></div>
-      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">composite score (0–100) · dashed = healthy threshold 80 · sealed / expected is in the table below</span></div>
-    </div>
-  </section>
-
-  <section class="panel">
-    <div class="panel-title"><div><span>score components</span><small>normalised 0–100 per component, sorted by final rank · consistency = (share of inter-seal gaps within 2× the expected gap) ÷ (1−e⁻² ≈ 86.5 %), so the green segment fills exactly when 86.5 % of gaps are on time · throughput = tx per sealed epoch ÷ 90th percentile of the set, shrunk toward the network median (10-seal prior)</small></div></div>
-    <div class="panel-body">
-      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15% (tx/seal ÷ p90, shrunk)</span><span><i class="dash"></i><span id="baselegend">consistency baseline 1−e⁻² ≈ 86.5 % → reads 1.0</span></span></div>
-      <div class="chart" id="comp" role="img" aria-label="Score components per validator"></div>
-      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score</span></div>
+      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="dash"></i>80 threshold</span><span><i class="dash" style="border-top-color:#007834"></i><span id="baselegend">consistency baseline ≈ 86.5 % → reads 1.0</span></span><span id="bootlegend" class="bootlegend" hidden></span></div>
+      <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
+      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score · dark marker = final composite score · dashed = healthy threshold 80 · sealed / expected is in the table below</span></div>
     </div>
   </section>
 
@@ -184,10 +178,10 @@ tr.openrow td{background:var(--soft)}
       <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %. 100 % means it sealed as often as its stake implies; with few seals it swings wildly.</dd></div>
       <div><dt>availability (45 %)</dt><dd>efficiency capped at 1.0 — over-proposing buys nothing, only missing expected epochs costs.</dd></div>
       <div><dt>recency (20 %)</dt><dd>exponential decay of the gap since the last seal, relative to this validator's own expected interval.</dd></div>
-      <div><dt>consistency (20 %)</dt><dd>share of inter-seal gaps within 2× the expected gap, divided by its random baseline (1 − e⁻² ≈ 86.5 %), so chance reads 1.0.</dd></div>
+      <div><dt>consistency (20 %)</dt><dd>share of inter-seal gaps within 2× the expected gap, divided by its random baseline (1 − e⁻² ≈ 86.5 %), so chance reads 1.0 — the dashed line in the green band marks that baseline, so the segment fills to it exactly when the validator is at chance.</dd></div>
       <div><dt>throughput (15 %)</dt><dd>transactions per sealed epoch, shrunk toward the set's median and scaled to its 90th percentile — few reach 100 %.</dd></div>
       <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well-measured the score is. Under 75 % the row is flagged <b style="color:#c56700">low confidence</b>.</dd></div>
-      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), then any excess over the field median is shrunk toward it (25-seal prior).</dd></div>
+      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), then any excess over the field median is shrunk toward it (25-seal prior). In the chart it is the <b>dark marker</b> on the bar.</dd></div>
       <div><dt>rewards (window, oct)</dt><dd>everything paid inside the window: the daily validator share plus the proposer fee per sealed epoch; in a 3 h window only fees show.</dd></div>
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent.</dd></div>
       <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile; the same pair the node page and /decentralization print. Drift above ~4.4 s means the chain is slowing.</dd></div>
@@ -197,7 +191,7 @@ tr.openrow td{background:var(--soft)}
       <div><dt>hhi</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n; an even split sits at that floor, one holder at 10,000.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since this validator's last seal; the longest gap between any two of its seals in the window.</dd></div>
       <div><dt>expected gap</dt><dd>the mean gap between seals this validator's stake implies: 1 ÷ its share of stake; consistency and stale test 2× it.</dd></div>
-      <div><dt>raw score</dt><dd>the four-component total before the shrink toward the field median; the details row shows raw → shrunk.</dd></div>
+      <div><dt>raw score</dt><dd>the four-component total before the shrink toward the field median: this is the <b>length of the stacked bar</b> (its four segments are the weighted components), while the dark marker is the shrunk score — the details row shows raw → shrunk.</dd></div>
     </dl>
   </section>
 
@@ -305,19 +299,7 @@ function render(D) {
   R.forEach((r, i) => { r._rank = i + 1; });
   const gridlines = '<span class="gridline" style="left:25%"></span><span class="gridline" style="left:50%"></span><span class="gridline" style="left:75%"></span><span class="thr"></span>';
 
-  // ---- score ranking chart
-  $('chart').innerHTML = R.map(r => {
-    const own = r.address === D.own_address;
-    return '<div class="crow' + (own ? ' own' : '') + (r.is_new && !own ? ' isnewrow' : '') + '">' +
-      nameCell(r) +
-      '<span class="ctrack">' + gridlines +
-        '<span class="cbar" style="width:' + Math.max(0.5, Math.min(100, r.score)).toFixed(1) + '%;background:' + scoreColor(r.score) + '"></span>' +
-      '</span>' +
-      '<span class="cnum">' + fmt(r.score, 1) + '</span>' +
-      '</div>';
-  }).join('');
-
-  // ---- stacked components chart
+  // ---- combined chart: stacked component bar + final-score marker
   const parts = [['availability', 0.45, '#0000db'], ['recency', 0.20, '#1737f7'], ['consistency', 0.20, '#007834'], ['throughput', 0.15, '#c56700']];
   // reference line: where the consistency segment lands when the validator is
   // exactly at its random baseline (86.5 % of gaps within 2x). Anything left of
@@ -326,17 +308,24 @@ function render(D) {
   const basePos = (0.45 + 0.20) * 100 + 0.20 * 100 * Math.max(0, Math.min(1, baseline));
   const baseMark = '<span class="gridline" style="left:' + basePos.toFixed(1) + '%;border-left:1px dashed rgba(0,120,52,.85)"></span>';
   const bleg = document.getElementById('baselegend');
-  if (bleg) bleg.textContent = 'consistency baseline ' + fmt(baseline * 100, 1) + ' % of gaps within 2× → reads 1.0 (dashed line in the green band)';
-  $('comp').innerHTML = R.map(r => {
+  if (bleg) bleg.textContent = 'baseline ' + fmt(baseline * 100, 1) + ' % of gaps within 2× → reads 1.0';
+  $('chart').innerHTML = R.map(r => {
     const own = r.address === D.own_address;
     const segs = parts.map(([key, wt, col]) => {
       const val = Math.max(0, Math.min(100, (r[key] || 0) * wt * 100));
       return val > 0 ? '<span class="seg" style="width:' + val.toFixed(1) + '%;background:' + col + '"></span>' : '';
     }).join('');
+    const scorePos = Math.max(0, Math.min(100, r.score));
+    const tip = 'availability ' + fmt(r.availability * 100, 1) + '% · recency ' + fmt(r.recency * 100, 1)
+      + '% · consistency ' + fmt(r.consistency * 100, 1) + '% · throughput ' + fmt(r.throughput * 100, 1)
+      + '% → raw score ' + fmt(r.raw_score, 1) + ', shrunk ' + fmt(r.score, 1)
+      + ' · bar length is the raw total, the marker is the final score';
     return '<div class="crow' + (own ? ' own' : '') + (r.is_new && !own ? ' isnewrow' : '') + '">' +
       nameCell(r) +
-      '<span class="ctrack">' + gridlines + baseMark + segs + '</span>' +
-      '<span class="cnum">' + fmt(r.score, 1) + '</span>' +
+      '<span class="ctrack" title="' + tip + '">' + gridlines + baseMark + segs +
+        '<span class="cmark" style="left:' + scorePos.toFixed(1) + '%"></span>' +
+      '</span>' +
+      '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="final composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>' +
       '</div>';
   }).join('');
 
