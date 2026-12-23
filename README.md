@@ -714,6 +714,10 @@ Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-sto
   "history": [ { "t": 1797972974, "hhi": 753, "top5": 49.4, "nakamoto": 4, "effective": 13.3 } ],
   "deltas": { "day": { "hhi": null, "top5": null }, "week": { "hhi": null, "top5": null } },
   // the page hides the trend panel until there are 2 samples to draw a line from
+  // the oldest sample in the store, quoted by the four trend tiles when the day
+  // baseline is still null (same fallback the other two charts carry)
+  "oldest": { "hhi": -33, "top5": -1.52, "nakamoto": 0, "effective": 0.7,
+              "hours": 17.0, "usable": true },
 
   "seals_window": { "epochs": 2000, "first": 2843110, "last": 2845109, "attributed": 1958 },
   "new_validators": 0, "scheduled": { "activate_epoch": "2845110", "count": 40 },
@@ -730,6 +734,20 @@ Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-sto
   }
 }
 ```
+
+The trend panel's four tiles (`top-5 share`, `hhi`, `nakamoto ⅓`, `effective
+validators`) read `deltas.day` / `deltas.week` first. A store younger than a day
+has neither, so the tile falls back to `oldest`: `"−1.62 since 17.0 h ago"`.
+`oldest.usable` is false until the store spans an hour — before that the tile
+still prints the placeholder, because a two-minute span is noise, not a trend.
+
+Line charts and flat series: the right-hand axis of the trend chart labels the
+Nakamoto series, which is a count and normally constant (4 for a set that does
+not change). A constant series is drawn flat at the middle of the plot, so its
+single tick label is placed beside the line at that height rather than at the
+top of the axis, where the old code emitted it and where it pointed at a value
+the line was not at. A varying series still gets the four gridline ticks, never
+the same value printed twice.
 
 `kind` is one of `major`, `privacy`, `pow` or `octra`; the page shows a chip for
 privacy and mining-pool rows. Chain names and pool notes are third-party text —
