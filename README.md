@@ -735,6 +735,15 @@ Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-sto
 }
 ```
 
+The concentration summary is one row of five cells under the five-cell strip
+(`validators`, `top 1 share`, `top 5 share`, `top 10 share`, `bootstrap share`),
+so the two grids line up column for column. `effective validators` is still a
+trend tile and still in the glossary, but it no longer has a summary cell; the
+`seal nakamoto` and `next set change` cells were removed outright, and their
+glossary row went with them (`seal nakamoto` was only ever shown there). The
+payload still carries `nakamoto_seals` and `scheduled` — nothing on the page
+reads them now, so a backend may drop them.
+
 The trend panel's four tiles (`top-5 share`, `hhi`, `nakamoto ⅓`, `effective
 validators`) read `deltas.day` / `deltas.week` first. A store younger than a day
 has neither, so the tile falls back to `oldest`: `"−1.62 since 17.0 h ago"` — or `"unchanged since 17.0 h ago"` when the
