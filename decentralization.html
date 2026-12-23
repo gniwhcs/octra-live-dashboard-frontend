@@ -27,13 +27,7 @@
 .topkstrip .tkbar{display:block;height:4px;margin-top:6px;background:rgba(0,0,219,.10);border-radius:1px;overflow:hidden}
 .topkstrip .tkbar b{display:block;height:100%;background:var(--blue)}
 @media(max-width:680px){.topkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.topkstrip div:nth-child(4n+1){border-left:0}.topkstrip div:nth-child(n+5){border-top:1px dotted var(--blue)}}
-.trendgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-bottom:1px dotted var(--blue);margin-bottom:10px}
 #trendplot[hidden]{display:none}
-.trendmetric{padding:12px 16px;border-left:1px dotted var(--blue)}
-.trendmetric:first-child{border-left:0}
-.trendmetric .tk{display:block;font:10px "DM Mono",monospace;color:var(--blue);text-transform:lowercase}
-.trendmetric strong{display:block;font:500 22px "DM Mono",monospace;margin-top:4px}
-.trendmetric small{display:block;font:10px "DM Mono",monospace;color:var(--muted);margin-top:3px}
 .up{color:#b35c00}
 .down{color:#007834}
 .flat{color:var(--muted)}
@@ -41,7 +35,6 @@
 .topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
 .topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
 .topk button.on{background:var(--blue);color:#fff}
-@media(max-width:680px){.trendgrid{grid-template-columns:1fr 1fr}.trendmetric:nth-child(3){border-left:0}}
 .cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
 /* the summary is prose, not a flex row: reusing .cmpsort made every inline node
    a flex item and scattered the sentence across the panel */
@@ -147,14 +140,8 @@ tr.own .star{display:inline}
   </section>
 
   <section class="panel" id="trendpanel" hidden>
-    <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard · change against yesterday and last week, else the oldest snapshot</small></div></div>
+    <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard</small></div></div>
     <div class="panel-body">
-      <div class="trendgrid" id="trendgrid">
-        <div class="trendmetric"><span class="tk">top-5 share</span><strong id="tr-top5">—</strong><small id="tr-top5d"></small></div>
-        <div class="trendmetric"><span class="tk">hhi</span><strong id="tr-hhi">—</strong><small id="tr-hhid"></small></div>
-        <div class="trendmetric"><span class="tk">nakamoto ⅓</span><strong id="tr-nak">—</strong><small id="tr-nakd"></small></div>
-        <div class="trendmetric"><span class="tk">effective validators</span><strong id="tr-eff">—</strong><small id="tr-effd"></small></div>
-      </div>
       <div id="trendplot">
         <div class="legend"><span><i></i>top-5 share (left)</span><span><i class="dash avg"></i>nakamoto ⅓, dashed (right)</span></div>
         <svg id="trend" viewBox="0 0 1000 200" role="img" aria-label="Top-5 share and Nakamoto coefficient over time"></svg>
@@ -229,13 +216,12 @@ tr.own .star{display:inline}
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction. <b>Higher is more decentralised.</b> Counts addresses, not operators.</dd></div>
       <div><dt>hhi / hhi norm</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n. <b>hhi norm</b> rescales past that floor: 0 = equal, 1 = one holder.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights: 0 = every validator equal, 1 = one holds everything.</dd></div>
-      <div><dt>effective validators</dt><dd>1 ÷ sum of squared shares — how many equally-sized validators would give the same concentration.</dd></div>
       <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag below the diagonal means concentration.</dd></div>
       <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile; the same pair the node page and /performance print.</dd></div>
       <div><dt>seals (2k)</dt><dd>epochs in the last 2,000 where this validator was <code>finalized_by</code> — who actually proposed, not just who held weight.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
-      <div><dt>trend</dt><dd>half-hourly snapshots of the four measures; until a day is stored, changes quote the oldest.</dd></div>
+      <div><dt>trend</dt><dd>half-hourly snapshots kept for a week; the chart plots top-5 share and nakamoto ⅓ share.</dd></div>
       <div><dt>attributed epochs</dt><dd>window epochs sealed by a validator still in the active set; the table's seal counts and shares are normalised to this.</dd></div>
     </dl>
   </section>
@@ -504,43 +490,10 @@ function renderOwners() {
 function renderTrend(D) {
   const rows = D.history || [];
   const panel = $('trendpanel');
-  // Nothing to trend on one sample: the panel used to show its four metric
-  // tiles (which all repeat numbers already in the statbox above) with "no
-  // earlier sample yet" under each. Stay out of the page until there is a
-  // second sample to compare against.
+  // Nothing to trend on one sample: a single point is not a line. Stay out of
+  // the page until there is a second sample to draw from.
   if (rows.length < 2) { if (panel) panel.hidden = true; return; }
   if (panel) panel.hidden = false;
-
-  const d = D.deltas || {};
-  const oldest = D.oldest || {};
-  const delta = (key) => {
-    const day = d.day ? d.day[key] : null;
-    const week = d.week ? d.week[key] : null;
-    const parts = [];
-    if (day != null) parts.push((day > 0 ? '+' : '') + fmt(day, 2) + ' vs yesterday');
-    if (week != null) parts.push((week > 0 ? '+' : '') + fmt(week, 2) + ' vs last week');
-    if (parts.length) return parts.join(' · ');
-    // a store younger than a day has no day baseline yet; the oldest sample is
-    // the only comparison there is, so quote it with its real age rather than
-    // printing a placeholder for the first 24 h (the other two trend captions
-    // already do this)
-    if (oldest.usable && oldest[key] != null) {
-      // a zero is not a comparison: say what happened instead of printing
-      // "0.00 since 17.0 h ago" under nakamoto ⅓, which is constant by nature
-      if (oldest[key] === 0) return 'unchanged since ' + fmt(oldest.hours, 1) + ' h ago';
-      return (oldest[key] > 0 ? '+' : '') + fmt(oldest[key], 2)
-        + ' since ' + fmt(oldest.hours, 1) + ' h ago';
-    }
-    return 'no 24 h comparison yet';
-  };
-  $('tr-top5').textContent = fmt(D.top_shares.five, 1) + '%';
-  $('tr-top5d').textContent = delta('top5');
-  $('tr-hhi').textContent = Number(D.hhi).toLocaleString();
-  $('tr-hhid').textContent = delta('hhi');
-  $('tr-nak').textContent = D.nakamoto.third;
-  $('tr-nakd').textContent = delta('nakamoto');
-  $('tr-eff').textContent = fmt(D.effective_validators, 1);
-  $('tr-effd').textContent = delta('effective');
 
   const plot = $('trendplot');
   if (plot) plot.hidden = false;
