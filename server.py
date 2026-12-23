@@ -1618,6 +1618,22 @@ def _with_perf_history(payload):
             for k in ("med", "top5", "lowconf")
         }
     payload["deltas"] = deltas
+    # Same idea as the day/week deltas, but against the oldest sample there is:
+    # a store younger than a day has no day baseline, so both pages used to
+    # print a placeholder for their first 24 h while holding 15 h of data. The
+    # footer quotes this baseline with its real age instead.
+    oldest = rows[0] if rows else None
+    usable = bool(oldest) and point["t"] - int(oldest["t"]) >= 3600
+    payload["oldest"] = {
+        "med": (round(point["med"] - oldest["med"], 1)
+                if usable and isinstance(point.get("med"), (int, float))
+                and isinstance(oldest.get("med"), (int, float)) else None),
+        "top5": (round(point["top5"] - oldest["top5"], 1)
+                 if usable and isinstance(point.get("top5"), (int, float))
+                 and isinstance(oldest.get("top5"), (int, float)) else None),
+        "hours": round((point["t"] - int(oldest["t"])) / 3600.0, 1) if usable else None,
+        "usable": usable,
+    }
     # Per-validator rank history, for addresses still in the set. The page only
     # needs a few hours of it (rank movement since a baseline sample), so the
     # series is truncated to the last RANK_HISTORY_POINTS samples: the full
@@ -1775,6 +1791,18 @@ def snapshot_rank_trend():
         "address": address,
         "series": series,
         "deltas": deltas,
+        # when the store is younger than a day (a fresh deployment) the day and
+        # week deltas are both None; the oldest sample is the only baseline
+        # there is, and the footer names its real age rather than printing a
+        # placeholder for the first 24 hours the dashboard is up
+        "oldest": {
+            "rank": int(series[0][1] - newest[1]),
+            "score": (round(newest[2] - series[0][2], 1)
+                      if isinstance(newest[2], (int, float)) and isinstance(series[0][2], (int, float))
+                      else None),
+            "hours": round((newest[0] - series[0][0]) / 3600.0, 1),
+            "usable": newest[0] - series[0][0] >= 3600,
+        },
         "span_seconds": newest[0] - series[0][0],
     }
 

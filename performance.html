@@ -271,8 +271,19 @@ function renderTrend(D) {
     return v == null ? null : (v > 0 ? '+' : '') + fmt(v, dec) + unit + ' vs ' + label;
   };
   cap.textContent = [part('day', 'med', ' score', 1), part('day', 'top5', ' pp top-5', 1),
-    part('week', 'med', ' score', 1)].filter(Boolean).join(' · ')
-    || 'no 24 h comparison yet — the line above covers what this dashboard has sampled so far';
+    part('week', 'med', ' score', 1)].filter(Boolean).join(' · ');
+  // a store younger than a day has no day baseline; quote the oldest sample
+  // with its real age (the node page quotes the same baseline the same way)
+  const oldest = D.oldest;
+  if (!cap.textContent && oldest && oldest.usable) {
+    cap.textContent = [
+      oldest.med == null ? null : (oldest.med > 0 ? '+' : '') + fmt(oldest.med, 1) + ' score',
+      oldest.top5 == null ? null : (oldest.top5 > 0 ? '+' : '') + fmt(oldest.top5, 1) + ' pp top-5',
+    ].filter(Boolean).join(' · ') + ' since ' + fmt(oldest.hours, 1) + ' h ago';
+  }
+  if (!cap.textContent) {
+    cap.textContent = 'no comparison yet — the line above covers what this dashboard has sampled so far';
+  }
 }
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending

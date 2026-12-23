@@ -343,17 +343,28 @@ function renderRankTrend(trend) {
   const part = (label, field, unit, dec) => {
     const v = d[label] && d[label][field];
     if (v == null) return null;
-    return (v > 0 ? '+' : '') + fmt(v, dec) + unit + ' vs ' + label;
+    return (v > 0 ? '+' : '') + fmt(v, dec) + unit + (label === 'day' ? ' vs day' : ' vs week');
   };
-  foot.textContent = [
+  const places = v => (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' place' : ' places');
+  let caption = [
     // a place gained is an improvement, so the rank figure is flipped
-    (() => { const v = d.day && d.day.rank; return v == null ? null
-      : (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' place' : ' places') + ' vs day'; })(),
+    (() => { const v = d.day && d.day.rank; return v == null ? null : places(v) + ' vs day'; })(),
     part('day', 'score', ' score', 1),
-    part('week', 'rank', ' places', 0),
+    (() => { const v = d.week && d.week.rank; return v == null ? null : places(v) + ' vs week'; })(),
     part('week', 'score', ' score', 1),
-  ].filter(Boolean).join(' · ')
-    || 'no 24 h comparison yet — the line above covers what this dashboard has sampled so far';
+  ].filter(Boolean).join(' · ');
+  // a store younger than a day has no day baseline yet; the oldest sample is
+  // the only comparison there is, so quote it with its real age instead of
+  // printing a placeholder until the dashboard is 24 hours old
+  const oldest = (trend || {}).oldest;
+  if (!caption && oldest && oldest.usable) {
+    caption = [
+      oldest.rank == null ? null : places(oldest.rank),
+      oldest.score == null ? null : (oldest.score > 0 ? '+' : '') + fmt(oldest.score, 1) + ' score',
+    ].filter(Boolean).join(' · ') + ' since ' + fmt(oldest.hours, 1) + ' h ago';
+  }
+  foot.textContent = caption
+    || 'no comparison yet — the line above covers what this dashboard has sampled so far';
 }
 
 function setGauge(id, value) {  $(id).style.setProperty('--pct', Math.max(0, Math.min(100, value || 0)));
