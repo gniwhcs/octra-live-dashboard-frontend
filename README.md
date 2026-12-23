@@ -270,8 +270,13 @@ left an empty third cell. It now carries an `expected gap` entry — the term th
 `consistency` and `stale` tiles both refer to ("within 2× the expected gap",
 "no seal in > 2× expected gap") but that was never defined: *"the mean gap
 between seals this validator's stake implies: 1 ÷ its share of stake;
-consistency and stale test 2× it."* That makes 21, i.e. seven full rows, and
-the newly filled cell is 93px like the rest of the row.
+consistency and stale test 2× it."*
+Removing the rank-trend panel also removed its `rank trend` glossary row, back
+to 20 entries and an empty cell again; that cell now carries `raw score` — the
+details row prints `raw score x → shrunk y` on every validator and nothing
+defined it: *"the four-component total before the shrink toward the field
+median; the details row shows raw → shrunk."* The grid is 21 entries (seven
+full rows) again, and both new entries sit in a 93px row like the rest.
 
 `static/common.js` holds the helpers all three pages used to define separately:
 `$`, `REFRESH_MS`, `fmt`, `esc`, `octShort`/`octCompact`, `usdPrice`,
