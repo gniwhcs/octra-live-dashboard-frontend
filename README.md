@@ -81,6 +81,17 @@ three pages:
 | panel header | `min-height: clamp(48px, 6.8vh, 86px)`, `padding: clamp(8px, 1.2vh, 18px) 24px` on laptop heights; `17px` under 680 px |
 | footer | `padding: 22px 0` |
 
+The host health row keeps its natural height: `.dashboard-grid` is
+`flex:0 0 auto`, so the panel is never stretched to fill leftover height. It
+used to be `flex:1 1 auto` (the row absorbed spare height, which inflated the
+panel on tall windows); the cap added to stop that,
+`max-height:clamp(290px,30vh,360px)`, was below the panel's natural height
+(317px at 1280x900) for every window under ~1080px tall, so it cut the bottom
+off the gauge-stats column — the `octra-node …` uptime line sat on the panel
+border. With no cap and no grow, the measured gauge-stats bottom padding is
+18px at 1280x900, 1600x900, 1024x768, 1000x700, 1920x1080 and 390x844, and the
+leftover height collects above the footer where the table above says it should.
+
 This used to be two systems. The node page spaced its blocks with a flex gap on
 `.shell` while the two sub-pages used a fixed `20px` `margin-bottom` on
 `.panel`/`.statbox`/`.grid2` and nothing at all between the top bar and the hero

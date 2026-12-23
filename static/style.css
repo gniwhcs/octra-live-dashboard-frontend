@@ -132,8 +132,15 @@
 /* --- one spacing scale, independent of viewport size --- */
 .shell{width:min(1440px,calc(100% - var(--gutter)*2))}
 
-/* --- the host health row keeps its natural height (see the note further down) ---
-   the grid holds a single panel, so the old three-column template was vestigial */
+/* --- the host health row keeps its natural height, never flexes to fill ---
+   (the grid holds a single panel, so the old three-column template was
+   vestigial). It used to be the flexible region (flex:1 1 auto), which
+   inflated the panel on tall windows; the cap added to stop that
+   (max-height:clamp(290px,30vh,360px)) was BELOW the panel's natural height
+   (317px at 1280x900) for every window under ~1080px, so it cut the bottom
+   off the gauge-stats column - the uptime line sat on the panel border.
+   flex:0 0 auto keeps the natural height at every viewport and the leftover
+   collects above the footer (`.shell > footer{margin-top:auto}`). */
 .dashboard-grid{display:flex;flex:0 0 auto;min-height:0;gap:0}
 .dashboard-grid>.host-panel{flex:0 0 auto;min-width:0;height:auto}
 
@@ -250,28 +257,13 @@
   .host-panel .cpu-graph #cpu-chart{flex:1 1 auto;min-height:clamp(96px,13vh,150px);max-height:none}
 }
 
-/* tall windows used to inflate the host health panel to fill the leftover
-   height, which showed up as a huge empty band above the gauges and a
-   ballooned title row. The panel keeps its natural height.
-   The spare space used to be spread evenly with justify-content:space-between,
+/* The spare height used to be spread evenly with justify-content:space-between,
    which on a 1440x1400 screen turned every section gap into an 89px band of
-   white. Pack the sections at the fixed rhythm instead and let all the
-   leftover collect in one place above the footer - eyes read a single margin
+   white. The sections are packed at the fixed rhythm instead and all the
+   leftover collects in one place above the footer - eyes read a single margin
    as deliberate, four identical bands as a broken layout. */
 
-.dashboard-grid{flex:0 0 auto}
-
-.dashboard-grid>.host-panel{flex:0 0 auto;height:auto}
-
 .host-panel{grid-template-rows:auto minmax(0,1fr);align-content:start}
-
-/* the host health row used to be the flexible region (flex:1 1 auto), which
-   inflated the panel on tall windows; the last attempt to stop that capped it
-   with max-height:clamp(290px,30vh,360px), which is BELOW the panel's natural
-   height (317px at 1280x900) for every window shorter than ~1080px — so the
-   bottom of the gauge-stats column was cut off: the uptime macro line sat on
-   the panel border. flex:0 0 auto keeps the natural height at every viewport;
-   the leftover collects above the footer (footer has margin-top:auto). */
 
 /* --- one section rhythm ---
    the space between blocks came from three different places (the hero's own
