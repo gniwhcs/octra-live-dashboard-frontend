@@ -75,11 +75,11 @@ a.brand:hover h1{opacity:.75}
    button. */
 .menu{position:relative;display:flex}
 .menu-toggle{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:32px;height:32px;padding:0;border:1px solid var(--blue);background:none;color:var(--blue);cursor:pointer}
-.menu-toggle span{display:block;width:14px;height:1.5px;background:currentColor}
+.menu-toggle span{display:block;width:15px;height:2px;background:currentColor}
 .menu-toggle:hover{background:var(--soft)}
 .menu-toggle[aria-expanded="true"]{background:var(--blue);color:#fff}
 @media (prefers-reduced-motion: no-preference){.menu-toggle{transition:background .15s ease,color .15s ease}}
-.top-nav{position:absolute;top:calc(100% + 6px);right:0;z-index:60;display:flex;flex-direction:column;min-width:184px;background:var(--surface);border:1px solid var(--blue);text-align:left}
+.top-nav{position:absolute;top:calc(100% + 6px);right:0;z-index:60;display:flex;flex-direction:column;min-width:184px;background:var(--surface);border:1px solid var(--blue);box-shadow:0 6px 18px rgba(0,0,0,.14);text-align:left}
 .top-nav[hidden]{display:none}
 .top-nav a{display:block;padding:11px 14px;font:11px DM Mono,monospace;color:var(--blue);text-decoration:none;white-space:nowrap}
 .top-nav a+a{border-top:1px dotted rgba(0,0,255,.25)}
@@ -148,6 +148,9 @@ a.brand:hover h1{opacity:.75}
      a full-width column so a stray tap cannot close it by hitting a gap */
   .top-nav{right:-8px;min-width:200px}
   .top-nav a{padding:12px 14px}
+  /* a 32px square is below a comfortable finger target; the bar has room on a
+     phone because the ticker is gone, so the button grows to 40px there */
+  .menu-toggle{width:40px;height:40px}
 }
 /* hero meta strip — the one line under the epoch number on every page. It was
    three separate implementations (.cadence-row as a flex in style.css, as a grid
