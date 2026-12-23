@@ -122,10 +122,20 @@ th .arrow{white-space:nowrap}
        width is a suggestion the auto layout may grow, which is what we want:
        it is the floor, not a ceiling, when the content is wider.
      - overflow:hidden zeroes a table cell's min-content contribution, so the
-       table would otherwise shrink this column to nothing. The 180px floor is
-       the measured width of an address plus a "bootstrap" chip, so the ellipsis
-       only appears if the content really does outgrow the column. */
-td.addr{width:clamp(180px,18vw,240px);max-width:clamp(180px,18vw,240px);overflow:hidden;text-overflow:ellipsis}
+       table would otherwise shrink this column to nothing. The 192px floor is
+       the measured width of the widest cell (address plus a "new · 241e"
+       chip), so the ellipsis only appears if the content really does outgrow
+       the column. */
+td.addr{width:clamp(192px,18vw,240px);max-width:clamp(192px,18vw,240px);overflow:hidden;text-overflow:ellipsis}
+/* below ~810px the ten-column table can only fit if the address cell gives up
+   its minimum width: the cell wraps the chips onto a second line inside the
+   same row instead of holding the column open at 192px, which is what pushed
+   the table 39px past the panel at 760px. */
+@media(max-width:810px){
+  td.addr{white-space:normal;width:auto;max-width:none;min-width:0}
+  /* the shortened address itself stays on one line; only the chips may wrap */
+  td.addr::first-line{white-space:nowrap}
+}
 td{font:11px DM Mono;color:var(--ink)}
 td.n,th.n{text-align:right}
 td.addr{color:var(--muted)}
