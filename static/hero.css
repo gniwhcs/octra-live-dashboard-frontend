@@ -45,7 +45,11 @@
 .sync-copy{width:100%;margin-top:0;display:flex;flex-direction:column;gap:calc(var(--sync-gap)*.45)}
 .sync-card p{font:12px DM Mono,monospace;margin:0;opacity:.7}
 .sync-card>div>strong{font-size:24px;text-transform:lowercase}
-.sync-card>div>small{display:block;font:12px DM Mono,monospace;margin-top:0;opacity:.7}
+/* The description slot is reserved to three lines on every card, so the kicker,
+   the title, the dotted rule and the footer sit at the same heights whether the
+   page has one line of text (a vote tally) or three (the score recipe). */
+.sync-card>div>small{display:block;font:12px DM Mono,monospace;margin-top:0;opacity:.7;
+  line-height:1.35;min-height:calc(3 * 1.35em)}
 .sync-quorum{display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px;
   margin-top:calc(var(--sync-gap)*.55);padding-top:var(--sync-gap);
   border-top:1px dotted #ffffff99;font-family:DM Mono,monospace}
@@ -90,7 +94,7 @@
   .epoch-row strong{font-size:clamp(24px,10cqi,64px)}
   .sync-card{width:100%;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);
     align-items:center;justify-content:normal;gap:calc(var(--sync-gap)*1.1)}
-  .sync-copy>small{line-height:1.35;min-height:2.7em}
+  .sync-card .sync-copy>small{line-height:1.35;min-height:calc(3 * 1.35em)}
   .sync-copy>strong{line-height:1.2;min-height:1.2em}
   :root{--ring-size:clamp(var(--ring-min),13vh,120px)}
 }

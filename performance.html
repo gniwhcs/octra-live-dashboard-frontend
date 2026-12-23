@@ -73,7 +73,7 @@ tr.openrow td{background:var(--soft)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}.panel-note{padding:10px 16px 12px}}</style>
 <link rel="stylesheet" href="static/header.css?v=13">
-<link rel="stylesheet" href="static/hero.css?v=3">
+<link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
 <main class="shell">
@@ -114,9 +114,9 @@ tr.openrow td{background:var(--soft)}
       <div class="sync-copy">
         <p>validator performance</p>
         <strong>score 0–100</strong>
-        <small>45% availability · 20% recency · 20% consistency · 15% throughput · optimistic excess shrunk toward the field median (25-seal prior) · ties broken by confidence</small>
+        <small>45% availability · 20% recency · 20% consistency · 15% throughput, shrunk to the field median</small>
         <div class="sync-quorum">
-          <div><span>validators / quorum</span><small>weighted set</small></div>
+          <div><span>validators / quorum</span><small id="quorum-detail">2/3 of bonded stake</small></div>
           <strong><span id="vcount">—</span> / <span id="vquorum">—</span></strong>
         </div>
       </div>
@@ -202,7 +202,7 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
-<script src="static/common.js?v=3"></script>
+<script src="static/common.js?v=4"></script>
 <script>
 
 startPriceTicker();
@@ -246,6 +246,8 @@ function render(D) {
   $('ring').style.setProperty('--pct', Math.max(0, Math.min(100, med || 0)));
   $('vcount').textContent = D.validator_count;
   $('vquorum').textContent = D.quorum ?? '—';
+  const qd = $('quorum-detail');
+  if (qd) qd.textContent = quorumLine(D.total_weight_oct);
   $('healthy').textContent = s.healthy ?? '—';
   $('degraded').textContent = s.degraded ?? '—';
   $('atrisk').textContent = s.at_risk ?? '—';

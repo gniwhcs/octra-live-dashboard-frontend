@@ -146,9 +146,9 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
   const voters = tally ? Number(tally.voters || 0) : 0;
   const weight = tally ? Number(tally.weight || 0) : 0;
 
-  const syncLabel = $('sync-label');
-  syncLabel.textContent = activeMember ? '' : 'network sync';
-  syncLabel.hidden = Boolean(activeMember);
+  // the kicker names what the card is about, the same slot the other two pages
+  // fill with "validator performance" and "nakamoto coefficient"
+  $('sync-label').textContent = activeMember ? 'consensus round' : 'network sync';
 
   // headline: the step the round is in. Round is 0 unless something went wrong,
   // so it is not mentioned here at all - it is carried by the tally line below,
@@ -162,7 +162,9 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
   const ring = $('sync-ring');
   if (Number.isFinite(reachable) && reachable >= 0 && setSize > 0) {
     countTo('peer-count', reachable, v => num(Math.round(v)));
-    $('peer-caption').textContent = `of ${num(setSize)}`;
+    // a label for the ring number, like "median score" / "nakamoto 1/3" on the
+    // other cards; the set size itself is the left half of the footer pair
+    $('peer-caption').textContent = 'reachable';
     ring.style.setProperty('--pct', Math.min(100, (reachable / setSize) * 100));
     ring.title = `${num(reachable)} of ${num(setSize)} validators reachable from this node`
       + ` (heard from in the last 2 minutes)`
@@ -176,6 +178,10 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
     ring.title = `${num(connected)} connected peers`;
   }
 
+  // total voting weight of the set, used for the vote share and for the
+  // "2/3 of bonded stake" line when the node has not reported a quorum weight
+  const setWeight = (validator.validators || []).reduce((sum, item) => sum + Number(item.weight || 0), 0);
+
   if (activeMember && round !== undefined) {
     // the epoch id is already the headline figure in the hero, so it is not
     // repeated here; this line carries only the vote tally for the current step.
@@ -186,7 +192,6 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
     // weight, so a full vote read "150% of quorum weight" and a routine one
     // read "118%" - a share that cannot exceed 100% reading above it. It is
     // now a share of the whole set's weight; quorum is the line the ring draws.
-    const setWeight = (validator.validators || []).reduce((sum, item) => sum + Number(item.weight || 0), 0);
     const pctText = setWeight > 0 && weight > 0
       ? ` · ${num(Math.round((weight / setWeight) * 100))}% of stake` : '';
     const roundText = round ? `round ${num(round)} · ` : '';
@@ -203,7 +208,7 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
   if (detail) {
     detail.textContent = quorumWeight > 0
       ? `2/3 of bonded stake · ${octCompact(quorumWeight / 1e6)}`
-      : 'finalization threshold';
+      : quorumLine(setWeight / 1e6);
   }
   const quorumBox = document.querySelector('.sync-quorum');
   if (quorumBox) {

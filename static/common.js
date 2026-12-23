@@ -43,6 +43,15 @@ function octShort(value) {
 }
 const octCompact = octShort;
 
+// The blue hero card ends with the same footer row on all three pages: the
+// same label, the same "set / quorum" order, and the same 2/3-of-stake line.
+// Only the wording of that line lives here so it cannot drift again.
+function quorumLine(totalWeightOct) {
+  const n = Number(totalWeightOct);
+  const base = '2/3 of bonded stake';
+  return Number.isFinite(n) && n > 0 ? base + ' \u00b7 ' + octShort(n * 2 / 3) : base;
+}
+
 function usdPrice(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return '$—';

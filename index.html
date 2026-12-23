@@ -7,9 +7,9 @@
   <meta name="description" content="Live status of the octra schnode validator: epoch, voting weight, consensus round, rewards and host health.">
   <title>octra network — schnode validator node</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="static/style.css?v=134">
+  <link rel="stylesheet" href="static/style.css?v=135">
   <link rel="stylesheet" href="static/header.css?v=13">
-  <link rel="stylesheet" href="static/hero.css?v=3">
+  <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body>
   <div class="noise"></div>
@@ -47,7 +47,7 @@
       </div>
       <div class="sync-card">
         <div class="sync-ring" id="sync-ring"><div><strong id="peer-count">—</strong><small id="peer-caption">of —</small></div></div>
-        <div class="sync-copy"><p id="sync-label">validator status</p><strong id="sync-state">checking</strong><small id="head-lag">reading validator set</small><div class="sync-quorum"><div><span>quorum</span><small id="quorum-detail">finalization threshold</small></div><strong><span id="validator-quorum">—</span> / <span id="validator-set-size">—</span></strong></div></div>
+        <div class="sync-copy"><p id="sync-label">consensus round</p><strong id="sync-state">checking</strong><small id="head-lag">reading validator set</small><div class="sync-quorum"><div><span>validators / quorum</span><small id="quorum-detail">2/3 of bonded stake</small></div><strong><span id="validator-set-size">—</span> / <span id="validator-quorum">—</span></strong></div></div>
       </div>
     </section>
 
@@ -129,7 +129,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/common.js?v=3"></script>
+  <script src="static/common.js?v=4"></script>
   <script src="static/script.js?v=58"></script>
 </body>
 </html>

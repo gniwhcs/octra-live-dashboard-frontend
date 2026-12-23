@@ -186,7 +186,9 @@
    two). These lines now reserve the tallest case they can hold, so a value
    arriving never changes their height. */
 @media(max-width:999px){
-  #head-lag, #voting-status, #quorum-detail{line-height:1.35;min-height:2.7em}
+  /* #head-lag (the sync card's description) now reserves its lines in hero.css,
+     together with the other two pages' cards */
+  #voting-status, #quorum-detail{line-height:1.35;min-height:2.7em}
   #sync-state{line-height:1.2;min-height:1.2em}
   .validator-status-copy>strong{line-height:1.25;min-height:2.5em}
   /* the host stats are big numbers in a half-width cell; without nowrap a

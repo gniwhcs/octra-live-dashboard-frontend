@@ -76,7 +76,7 @@ tr.own .star{display:inline}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}}</style>
 <link rel="stylesheet" href="static/header.css?v=13">
-<link rel="stylesheet" href="static/hero.css?v=3">
+<link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
 <main class="shell">
@@ -117,9 +117,9 @@ tr.own .star{display:inline}
       <div class="sync-copy">
         <p>nakamoto coefficient</p>
         <strong>validators needed for a third</strong>
-        <small>smallest number of validators whose combined weight exceeds ⅓ of the total</small>
+        <small id="nk-desc">smallest number whose combined weight exceeds ⅓ of the total</small>
         <div class="sync-quorum">
-          <div><span>set / quorum</span><small>weighted consensus</small></div>
+          <div><span>validators / quorum</span><small id="quorum-detail">2/3 of bonded stake</small></div>
           <strong><span id="setn">—</span> / <span id="setq">—</span></strong>
         </div>
       </div>
@@ -233,7 +233,7 @@ tr.own .star{display:inline}
   </footer>
 </main>
 
-<script src="static/common.js?v=3"></script>
+<script src="static/common.js?v=4"></script>
 <script>
 startPriceTicker();
 
@@ -257,8 +257,11 @@ function render(D) {
   const topK = (D.cumulative || []).find(c => c.k === k33);
   const ringPct = topK ? Math.min(100, topK.pct) : Math.min(100, 100 / k33);
   $('ring').style.setProperty('--pct', ringPct);
-  const capEl = document.querySelector('.sync-copy p');
-  if (capEl) capEl.textContent = 'top ' + k33 + ' validators hold ' + fmt(ringPct, 1) + '% of the vote';
+  // the top-k share belongs to the description, not the kicker: the kicker is
+  // the card's subject on every page (nakamoto coefficient here)
+  $('nk-desc').textContent = 'smallest number whose combined weight exceeds ⅓ of the total · top '
+    + k33 + ' hold ' + fmt(ringPct, 1) + '% of the vote';
+  $('quorum-detail').textContent = quorumLine(D.total_weight_oct);
   $('k33').textContent = D.nakamoto.third;
   $('k50').textContent = D.nakamoto.half;
   $('k67').textContent = D.nakamoto.twothird;
