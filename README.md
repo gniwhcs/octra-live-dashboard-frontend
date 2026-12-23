@@ -139,6 +139,11 @@ all three pages, so one definition now serves the node page's rank trend and the
 two sub-page charts. `performance.html` no longer carries its own `.trendfoot`
 or `.legend[hidden]` rule.
 
+The three second-series lines are all dashed orange (`#b35c00`) and all keyed
+with the same `.legend i.dash.avg` swatch: a dashed swatch in that colour,
+rather than the solid orange block or the blue dashed rule those keys used
+before. A key that does not match the line it names is worse than no key.
+
 `static/shared.css` holds the ~100 rules that were byte-identical in the inline
 `<style>` blocks of `performance.html` and `decentralization.html` (hero,
 statbox, panel, sync card, table, chips, chart axes). Each page still carries its
