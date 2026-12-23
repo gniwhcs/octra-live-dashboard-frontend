@@ -2,14 +2,14 @@
 :root{--bg:#fff;--surface:#fff;--soft:#f4f5ff;--ink:#161616;--muted:#696969;--blue:#0000db;--blue2:#1737f7;--line:#0000db;--good:#007834;--warn:#c56700;--bad:#bc0019}
 *{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg);color:var(--ink);font-family:"DM Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}.noise{display:none}.shell{width:min(1440px,calc(100% - 120px));margin:auto;padding:38px 0 28px}.participation-row{margin-top:13px}.participation-row span{font-size:10px;text-transform:lowercase}.participation-row>div:first-child{display:flex;align-items:baseline;justify-content:space-between;gap:12px;color:var(--muted)}.participation-row strong{font-size:11px;font-weight:600;color:var(--blue)}.participation-marks{display:grid;grid-template-columns:repeat(32,minmax(3px,1fr));gap:3px;margin-top:7px;width:100%}.participation-marks i{display:block;height:7px;border:1px solid #c9c9ee;background:transparent}.participation-marks i.marked{border-color:var(--blue);background:var(--blue)}.participation-marks i.missed{border-color:#d2d2ee;background:#fff}
 .participation-marks i.missed.overdue{border-color:#d999a1}.participation-marks i.unknown{opacity:.45}.identity{display:flex;align-items:center;gap:10px;font:12px DM Mono,monospace;color:var(--muted);margin-top:12px;min-width:0;width:100%}.identity span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.identity button{flex:none;font:11px DM Mono,monospace;color:var(--blue);border:0;background:none;cursor:pointer;text-decoration:underline}
-.validator-strip{display:block;border:1px solid var(--blue);margin-bottom:20px;padding:0;color:var(--blue)}.validator-identity{display:flex;align-items:center;gap:12px;padding:18px 20px;min-width:0;min-height:96px}.validator-status-copy{display:flex;flex-direction:column;gap:5px;min-width:0;flex:0 1 auto}.validator-status-copy strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.validator-address{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;max-width:58%;flex:0 1 58%;margin-left:auto;font:12px DM Mono,monospace;color:currentColor}.validator-address span{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.validator-address button{flex:none;border:0;background:none;padding:0;color:currentColor;font:11px DM Mono,monospace;text-decoration:underline;cursor:pointer}.validator-identity strong{font-size:15px;text-transform:lowercase}.validator-identity small{font:10px DM Mono,monospace;opacity:.72}.validator-pulse{width:11px;height:11px;border-radius:50%;background:var(--warn);flex:none}.validator-strip.active{background:var(--blue);color:#fff}.validator-strip.active .validator-pulse{background:#86fca2;box-shadow:0 0 0 5px #ffffff22}.validator-strip.scheduled .validator-pulse{background:var(--warn)}.validator-strip dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px dotted currentColor}.validator-strip dl>div{padding:18px clamp(10px,1.5vw,20px);border-left:1px dotted currentColor;min-width:0;min-height:96px;display:flex;flex-direction:column;justify-content:center}.validator-strip dl>div:first-child{border-left:0}.validator-strip dt{font:11px DM Mono,monospace;text-transform:lowercase;opacity:1}.validator-strip dd{font:500 clamp(13px,2.1vw,24px) DM Mono,monospace;letter-spacing:-.035em;margin:7px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.validator-strip dl small{display:block;font:11px DM Mono,monospace;margin-top:6px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.validator-strip{display:block;border:1px solid var(--blue);padding:0;color:var(--blue)}.validator-identity{display:flex;align-items:center;gap:12px;padding:18px 20px;min-width:0;min-height:96px}.validator-status-copy{display:flex;flex-direction:column;gap:5px;min-width:0;flex:0 1 auto}.validator-status-copy strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.validator-address{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;max-width:58%;flex:0 1 58%;margin-left:auto;font:12px DM Mono,monospace;color:currentColor}.validator-address span{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.validator-address button{flex:none;border:0;background:none;padding:0;color:currentColor;font:11px DM Mono,monospace;text-decoration:underline;cursor:pointer}.validator-identity strong{font-size:15px;text-transform:lowercase}.validator-identity small{font:10px DM Mono,monospace;opacity:.72}.validator-pulse{width:11px;height:11px;border-radius:50%;background:var(--warn);flex:none}.validator-strip.active{background:var(--blue);color:#fff}.validator-strip.active .validator-pulse{background:#86fca2;box-shadow:0 0 0 5px #ffffff22}.validator-strip.scheduled .validator-pulse{background:var(--warn)}.validator-strip dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;border-top:1px dotted currentColor}.validator-strip dl>div{padding:18px clamp(10px,1.5vw,20px);border-left:1px dotted currentColor;min-width:0;min-height:96px;display:flex;flex-direction:column;justify-content:center}.validator-strip dl>div:first-child{border-left:0}.validator-strip dt{font:11px DM Mono,monospace;text-transform:lowercase;opacity:1}.validator-strip dd{font:500 clamp(13px,2.1vw,24px) DM Mono,monospace;letter-spacing:-.035em;margin:7px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.validator-strip dl small{display:block;font:11px DM Mono,monospace;margin-top:6px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dashboard-grid{display:grid;grid-template-columns:1.4fr 1fr .8fr;gap:20px}.panel{background:var(--surface);border:1px solid var(--blue);min-width:0}.panel-title{display:flex;align-items:center;justify-content:space-between;min-height:96px;padding:21px 24px;border-bottom:1px dotted var(--blue)}.panel-title>div>span{display:block;font-size:15px;font-weight:750;color:var(--blue);text-transform:lowercase}.panel-title small{display:block;color:var(--muted);font:10px DM Mono;margin-top:5px}.activity-panel .panel-title{border-bottom:1px dotted var(--blue)}#activity-chart{width:100%;height:240px;display:block}.gauges{display:flex;justify-content:space-evenly;padding:34px 10px 27px}.gauge{text-align:center}.gauge-ring{--pct:75;display:grid;place-content:center;width:98px;height:98px;border-radius:50%;background:conic-gradient(var(--blue) calc(var(--pct)*1%),#e5e5ff 0);position:relative}.gauge-ring:after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--surface)}.gauge-ring strong{position:relative;z-index:1;font:18px DM Mono}.gauge>span{display:block;font:11px DM Mono;color:var(--blue);margin-top:12px;text-transform:lowercase}.gauge>small{color:var(--muted);font:10px DM Mono}.risk.warn{color:var(--warn);border-color:var(--warn)}.peer{background:var(--surface);padding:20px;border-right:1px dotted var(--blue);border-bottom:1px dotted var(--blue);min-width:0}.peer:nth-child(4n){border-right:0}.peer:nth-last-child(-n+4){border-bottom:0}.peer .eyebrow{font-size:10px;margin:0}.peer code{display:block;color:var(--ink);font:11px DM Mono;overflow:hidden;text-overflow:ellipsis;margin:15px 0 12px}.empty{padding:42px;color:var(--muted);font:11px DM Mono}table{border-collapse:collapse;width:100%}th,td{text-align:left;border-bottom:1px dotted var(--blue);padding:15px 22px}tr:last-child td{border-bottom:0}th{font:10px DM Mono;color:var(--blue);text-transform:lowercase}td{font:11px DM Mono}td:first-child{max-width:280px;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}td:nth-child(2){color:var(--muted)}td:last-child{text-align:right;color:var(--blue)}th:last-child{text-align:right}
 
 @media(max-width:1050px){.shell{width:calc(100% - 48px)}.validator-strip{display:block}.validator-identity{min-width:0}.validator-strip dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px dotted currentColor}.validator-strip dl>div:first-child{border-left:0}.dashboard-grid{grid-template-columns:1fr 1fr}.peer:nth-child(2n){border-right:0}}
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.participation-marks{grid-template-columns:repeat(32,minmax(2px,1fr));gap:2px}.identity{font-size:10px}.validator-identity{padding:18px}.validator-strip dl{grid-template-columns:1fr 1fr}.validator-strip dl>div{padding:16px;border-left:0;border-bottom:1px dotted currentColor}.validator-strip dl>div:nth-child(even){border-left:1px dotted currentColor}.validator-strip dl>div:nth-child(3){grid-column:1/-1;border-left:0;border-bottom:0}.validator-strip dd{font-size:13px}.dashboard-grid{grid-template-columns:1fr}.peer{border-right:0}.peer:nth-last-child(-n+4){border-bottom:1px dotted var(--blue)}.peer:last-child{border-bottom:0}.panel-title{padding:17px}.gauges{padding-left:4px;padding-right:4px}.gauge-ring{width:88px;height:88px}table{min-width:560px}}
 
 /* Full-width host summary with gauges, key stats, and CPU telemetry. */
-.dashboard-grid{display:block;margin-bottom:20px}
+.dashboard-grid{display:block}
 .host-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
 .host-panel .panel-title{grid-column:1/-1}
 .host-panel .health-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-right:1px dotted var(--blue);align-items:stretch}.host-panel .gauge{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;width:100%;padding:clamp(14px,2.2vh,26px) 16px}.host-panel .gauge>small{max-width:100%;line-height:1.35;text-align:center;white-space:pre-line}
@@ -81,8 +81,7 @@
   .validator-strip dd{font-size:clamp(16px,2.25vh,22px)}
 
   .validator-strip dl>div{min-height:clamp(64px,9.2vh,96px)}
-  .validator-strip{margin-bottom:clamp(8px,1.1vh,16px)}
-  .dashboard-grid{gap:clamp(8px,1.1vh,16px);margin-bottom:clamp(6px,0.8vh,14px)}
+  .dashboard-grid{gap:clamp(8px,1.1vh,16px)}
   .gauge-ring{width:clamp(54px,6.4vh,84px);height:clamp(54px,6.4vh,84px)}
   .panel-title{min-height:clamp(48px,6.8vh,86px);padding:clamp(8px,1.2vh,18px) 24px}
   /* the base rule pins the canvas with margin-top:auto and a fixed height,
@@ -99,7 +98,6 @@
   
   .validator-strip dl div{padding:clamp(8px,1.1vh,15px) 20px}
   .host-panel{padding-bottom:clamp(8px,1.1vh,18px)}
-  footer{padding:clamp(6px,1vh,14px) 0}
 }
 
 /* --- rings: one construction, one size scale (sync card + host health) --- */
@@ -122,9 +120,6 @@
   .shell{padding-top:clamp(14px,2.8vh,36px);padding-bottom:clamp(8px,0.8vh,22px)}
   
   
-  .validator-strip{margin-bottom:clamp(10px,1.5vh,18px)}
-  .dashboard-grid{margin-bottom:clamp(10px,1.5vh,18px)}
-  footer{padding-top:clamp(8px,1.7vh,22px);padding-bottom:clamp(8px,1.7vh,22px)}
 }
 
 /* --- host health: dividers must run edge to edge ---
@@ -137,14 +132,9 @@
 }
 
 /* --- one spacing scale, independent of viewport size --- */
-:root{--gutter:clamp(14px,5.8vw,60px);--gap-section:clamp(10px,1.4vh,20px)}
 .shell{width:min(1440px,calc(100% - var(--gutter)*2))}
-.validator-strip{margin-bottom:var(--gap-section)}
-.dashboard-grid{margin-bottom:var(--gap-section)}
 
 /* --- leftover height goes to the host health row, not to a trailing gap --- */
-.shell{display:flex;flex-direction:column;min-height:100dvh}
-.shell>*{flex:none}
 /* the host health row is the flexible region: it absorbs leftover height.
    the grid holds a single panel, so the old three-column template was vestigial */
 .dashboard-grid{display:flex;flex:1 1 auto;min-height:0;gap:0}
@@ -271,8 +261,6 @@
    white. Pack the sections at the fixed rhythm instead and let all the
    leftover collect in one place above the footer - eyes read a single margin
    as deliberate, four identical bands as a broken layout. */
-.shell{justify-content:flex-start}
-.shell>footer{margin-top:auto}
 
 .dashboard-grid{flex:1 1 auto}
 
@@ -296,13 +284,6 @@
    between two values - 2px then 14px at 1440x900, 70px then 90px at
    2560x1440. They all come from one token now, and whatever height is left
    over is shared equally instead of stacking onto one gap. */
-.shell{gap:var(--gap-section)}
-
-.validator-strip{margin-bottom:0}
-
-.dashboard-grid{margin-bottom:0}
-
-footer{padding-top:0}
 
 /* DM Sans carries tighter sidebearings than Inter, so the display sizes need
    a little less negative tracking to stay legible */
