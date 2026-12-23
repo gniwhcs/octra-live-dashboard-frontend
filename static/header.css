@@ -29,16 +29,19 @@
      --t-value         the big number inside a top strip
      --t-metric        the big number inside a panel cell
      --t-head    15px  panel titles
-   The two value steps are viewport-aware because both sit in boxes whose width
-   and height shrink on a laptop; the clamps keep the number legible on a phone
-   and stop it overflowing the cell it sits in. */
+   The two value steps scale with width only. An earlier attempt made them
+   height-aware too, so that a 600px-tall window would shrink the numbers to
+   match its shortened boxes - but the strip and the KPI cell are as wide in a
+   short window as in a tall one, so that just made the type small for no
+   reason (the strip value fell to 14px at 1280x600 where it had been 24px).
+   Width is the dimension these numbers compete for. */
 :root{
   --font-mono:"DM Mono",monospace;
   --font-sans:"DM Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
   --t-micro:10px;
   --t-body:11px;
-  --t-value:clamp(13px,min(2vw + 4px,2.4vh),24px);
-  --t-metric:clamp(17px,min(6vw,3vh),27px);
+  --t-value:clamp(15px,2vw,24px);
+  --t-metric:clamp(17px,6.2vw,27px);
   --t-head:15px;
   --w-value:500;
   --ls-value:-.035em;
