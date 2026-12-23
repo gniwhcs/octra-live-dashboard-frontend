@@ -264,6 +264,14 @@ Keep a description the same length as its neighbours: the glossary is one
 3-column grid and each row's height is its tallest entry, so a sentence that
 wraps to a third line makes that row 93px against 76px for the rest.
 
+`/performance` had 20 entries in a 3-column grid, so the last row held two and
+left an empty third cell. It now carries an `expected gap` entry — the term the
+`consistency` and `stale` tiles both refer to ("within 2× the expected gap",
+"no seal in > 2× expected gap") but that was never defined: *"the mean gap
+between seals this validator's stake implies: 1 ÷ its share of stake;
+consistency and stale test 2× it."* That makes 21, i.e. seven full rows, and
+the newly filled cell is 93px like the rest of the row.
+
 `static/common.js` holds the helpers all three pages used to define separately:
 `$`, `REFRESH_MS`, `fmt`, `esc`, `octShort`/`octCompact`, `usdPrice`,
 `renderPrice`, `refreshPrice`, `renderRelease`, `tick`, `renderSourceBadge` and

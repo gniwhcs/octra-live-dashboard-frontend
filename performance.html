@@ -206,6 +206,7 @@ tr.openrow td{background:var(--soft)}
       <div><dt>top-5 seal share</dt><dd>share of attributed epochs sealed by the five heaviest validators. Compare with their stake share to see if they over-seal.</dd></div>
       <div><dt>hhi</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n; an even split sits at that floor, one holder at 10,000.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since this validator's last seal; the longest gap between any two of its seals in the window.</dd></div>
+      <div><dt>expected gap</dt><dd>the mean gap between seals this validator's stake implies: 1 ÷ its share of stake; consistency and stale test 2× it.</dd></div>
     </dl>
   </section>
 
