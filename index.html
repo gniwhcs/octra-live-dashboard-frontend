@@ -39,7 +39,7 @@
         <h2>octra schnode</h2>
         <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
         <div class="hero-meta">
-          <div class="meta-item"><span>recent cadence</span><strong id="recent-cadence">—</strong><small>median · last 24 epochs</small></div>
+          <div class="meta-item"><span>recent cadence</span><strong id="recent-cadence">—</strong><small>median · last 24 epochs · p95 <span id="recent-cadence95">—</span></small></div>
         </div>
       </div>
       <div class="sync-card">
@@ -91,7 +91,7 @@
       <h4>legend · what the numbers mean</h4>
       <dl>
         <div><dt>epoch</dt><dd>one consensus round, ended by its leader finalizing (sealing) it. Epochs run ~4.4 s on mainnet.</dd></div>
-        <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs; drift above ~4.4 s means the chain is slowing.</dd></div>
+        <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.</dd></div>
         <div><dt>validator status</dt><dd>whether this address is in the active set, scheduled for the next set change, or observing only.</dd></div>
         <div><dt>proposing / prevoting / precommitting</dt><dd>the step the current epoch is in. The tally line counts the votes seen so far for that step.</dd></div>
         <div><dt>round</dt><dd>retry counter inside one epoch. Normally 0; it only appears when a round failed and the epoch re-ran.</dd></div>

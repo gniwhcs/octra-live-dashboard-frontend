@@ -431,8 +431,14 @@ function update(data) {
       + `updated ${rewardUpdated.toLocaleString()}${rewardAge < 15000 ? ' (live)' : ' (cached)'}`;
   }
   countTo('epoch', status.current_epoch || root.epoch, v => num(Math.round(v)));
+  // the same recent-cadence pair /performance prints (median + p95 over the
+  // last 24 epochs), from the same server helper
   const cadence = Number(network.recent_cadence_seconds);
   $('recent-cadence').textContent = Number.isFinite(cadence) && cadence > 0 ? `${cadence.toFixed(1)} s` : '—';
+  const cadence95 = Number(network.recent_cadence_p95_seconds);
+  if ($('recent-cadence95')) {
+    $('recent-cadence95').textContent = Number.isFinite(cadence95) && cadence95 > 0 ? `${cadence95.toFixed(1)} s` : '—';
+  }
   renderParticipation(network, stakeShare);
 
   const lag = Math.max(0, Number(status.current_epoch || 0) - Number(status.head_epoch || 0));

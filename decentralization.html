@@ -114,6 +114,7 @@ tr.own .star{display:inline}
       <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
       <div class="hero-meta">
         <div class="meta-item"><span>total voting weight</span><strong id="totalweight">—</strong><small><span id="vcount">—</span> validators · quorum <span id="vquorum">—</span></small></div>
+        <div class="meta-item"><span>recent cadence</span><strong id="cadence">—</strong><small>median · last 24 epochs · p95 <span id="cadence95">—</span></small></div>
       </div>
     </div>
     <div class="sync-card">
@@ -228,6 +229,7 @@ tr.own .star{display:inline}
       <div><dt>gini</dt><dd>inequality across validator weights: 0 = every validator equal, 1 = one holds everything.</dd></div>
       <div><dt>effective validators</dt><dd>1 ÷ sum of squared shares — how many equally-sized validators would give the same concentration.</dd></div>
       <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag below the diagonal means concentration.</dd></div>
+      <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile; the same pair the node page and /performance print.</dd></div>
       <div><dt>seals (2k)</dt><dd>epochs in the last 2,000 where this validator was <code>finalized_by</code> — who actually proposed, not just who held weight.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
@@ -254,6 +256,10 @@ function render(D) {
   // the epoch in progress: the same number the node page prints, so the
   // three heroes agree. head_epoch (one behind) stays for the window math.
   $('epoch').textContent = Number(D.current_epoch || D.head_epoch).toLocaleString();
+  // the same recent-cadence pair the other two heroes print
+  const recent = D.recent_cadence || {};
+  if ($('cadence')) $('cadence').textContent = recent.median != null ? fmt(recent.median, 1) + ' s' : '—';
+  if ($('cadence95')) $('cadence95').textContent = recent.p95 != null ? fmt(recent.p95, 1) + ' s' : '—';
   $('totalweight').textContent = octShort(D.total_weight_oct);
   $('vcount').textContent = n;
   $('vquorum').textContent = D.quorum ?? '—';
