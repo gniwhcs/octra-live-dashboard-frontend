@@ -9,10 +9,10 @@
 <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
 <link rel="stylesheet" href="static/shared.css?v=1">
 <style>.statbox .strip dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
-.statbox .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.statbox .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .statbox .cell{padding:22px 24px;min-height:140px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
-.statbox .cell:nth-child(4n+1){border-left:0}
-.statbox .cell:nth-child(-n+4){border-top:0}
+.statbox .cell:nth-child(5n+1){border-left:0}
+.statbox .cell:nth-child(-n+5){border-top:0}
 .crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18)}
 .crow .ctrack .seg{display:block;height:100%;float:left}
 .crow.bkt{grid-template-columns:110px minmax(0,1fr) 128px;align-items:center;min-height:30px}
@@ -64,7 +64,7 @@
 @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
 .star{color:#b35c00;font-size:11px}
 tr.own .star{display:inline}
-@media(max-width:1050px){.shell{width:calc(100% - 48px)}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(4n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+4){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .strip dl{grid-template-columns:repeat(6,minmax(0,1fr))}.statbox .strip dl>div{grid-column:span 2;border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(4),.statbox .strip dl>div:nth-child(5){grid-column:span 3;border-top:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}}
+@media(max-width:1050px){.shell{width:calc(100% - 48px)}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+5){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .strip dl{grid-template-columns:repeat(6,minmax(0,1fr))}.statbox .strip dl>div{grid-column:span 2;border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(4),.statbox .strip dl>div:nth-child(5){grid-column:span 3;border-top:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(4){border-left:0}}
 @media(max-width:680px){
   .table-wrap{overflow-x:visible}
   table,thead,tbody,tr,td{display:block;width:auto}
@@ -81,7 +81,7 @@ tr.own .star{display:inline}
   tbody tr.own{border-left:3px solid #b35c00;background:#fff7e6;padding-left:0}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
-@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}}</style>
+@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}}</style>
 <link rel="stylesheet" href="static/header.css?v=13">
 <link rel="stylesheet" href="static/hero.css?v=3">
 </head>
@@ -235,7 +235,6 @@ tr.own .star{display:inline}
       <div><dt>seals (2k)</dt><dd>epochs in the last 2,000 where this validator was <code>finalized_by</code> — who actually proposed, not just who held weight.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
-      <div><dt>seal nakamoto</dt><dd>the same coefficients computed from epochs finalized rather than voting weight, so they diverge when a heavy validator is offline.</dd></div>
       <div><dt>trend</dt><dd>half-hourly snapshots of the four measures; until a day is stored, changes quote the oldest.</dd></div>
       <div><dt>attributed epochs</dt><dd>window epochs sealed by a validator still in the active set; the table's seal counts and shares are normalised to this.</dd></div>
     </dl>
@@ -254,8 +253,6 @@ startPriceTicker();
 
 function render(D) {
   const n = D.validator_count;
-  // epoch cadence, for turning an epoch ETA into seconds (mainnet ~4.4 s)
-  const cadence = Number(D.cadence_seconds) > 0 ? Number(D.cadence_seconds) : 4.4;
   // the epoch in progress: the same number the node page prints, so the
   // three heroes agree. head_epoch (one behind) stays for the window math.
   $('epoch').textContent = Number(D.current_epoch || D.head_epoch).toLocaleString();
@@ -292,37 +289,16 @@ function render(D) {
 
   // bootstrap (opening) set share - the fact that drives the Nakamoto numbers
   const boot = D.opening || {};
-  // seal-based coefficients (weight-based is in the strip)
-  const ns = D.nakamoto_seals || {};
-  // next scheduled set change
-  const sched = D.scheduled || {};
   // the heaviest validator: label it the way the table does, not just an address
   const top1 = (D.owners || [])[0] || {};
   const top1Who = top1.label ? esc(top1.label)
     : (top1.category === 'bootstrap' ? 'largest · bootstrap' : 'largest validator');
-  // scheduled set change: show how far off it is, not just a raw epoch number
-  let schedVal = '—', schedHint = 'no set change queued';
-  if (sched.count) {
-    // relative to the epoch the chain is IN, not the last finalized one: the
-    // old form was one epoch optimistic about how far off the switch is
-    const nowEpoch = Number(D.current_epoch || D.head_epoch);
-    const eta = nowEpoch && Number(sched.activate_epoch)
-      ? Number(sched.activate_epoch) - nowEpoch : null;
-    schedVal = fmt(sched.count, 0) + ' validators';
-    schedHint = 'activates at epoch ' + Number(sched.activate_epoch).toLocaleString()
-      + (eta != null && eta >= 0
-        ? ' (~' + eta + (eta === 1 ? ' epoch' : ' epochs') + ', ' + fmt(eta * cadence, 0) + ' s)'
-        : '');
-  }
   const kpis = [
     ['validators', n, 'quorum ' + D.quorum + ' · f ' + D.f + ' · fault bound'],
     ['top 1 share', fmt(D.top_shares.one, 1) + '%', top1Who],
     ['top 5 share', fmt(D.top_shares.five, 1) + '%', 'cumulative voting weight'],
     ['top 10 share', fmt(D.top_shares.ten, 1) + '%', 'of ' + n + ' validators'],
-    ['effective validators', fmt(D.effective_validators, 1), '1 ÷ Σ share² · max ' + n],
     ['bootstrap share', fmt(boot.share_pct, 1) + '%', (boot.count || 0) + ' opening validators · ' + octShort(boot.stake_oct)],
-    ['seal nakamoto', [ns.third, ns.half, ns.twothird].join(' / '), '⅓ / ½ / ⅔ counting epochs finalized, not weight'],
-    ['next set change', schedVal, schedHint],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
