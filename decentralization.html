@@ -549,6 +549,9 @@ function renderTrend(D) {
     // printing a placeholder for the first 24 h (the other two trend captions
     // already do this)
     if (oldest.usable && oldest[key] != null) {
+      // a zero is not a comparison: say what happened instead of printing
+      // "0.00 since 17.0 h ago" under nakamoto ⅓, which is constant by nature
+      if (oldest[key] === 0) return 'unchanged since ' + fmt(oldest.hours, 1) + ' h ago';
       return (oldest[key] > 0 ? '+' : '') + fmt(oldest[key], 2)
         + ' since ' + fmt(oldest.hours, 1) + ' h ago';
     }

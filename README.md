@@ -737,7 +737,8 @@ Served to `decentralization.html`; the page polls every 4 s with `cache: 'no-sto
 
 The trend panel's four tiles (`top-5 share`, `hhi`, `nakamoto ⅓`, `effective
 validators`) read `deltas.day` / `deltas.week` first. A store younger than a day
-has neither, so the tile falls back to `oldest`: `"−1.62 since 17.0 h ago"`.
+has neither, so the tile falls back to `oldest`: `"−1.62 since 17.0 h ago"` — or `"unchanged since 17.0 h ago"` when the
+difference is exactly zero, because `0.00` under a constant series says nothing.
 `oldest.usable` is false until the store spans an hour — before that the tile
 still prints the placeholder, because a two-minute span is noise, not a trend.
 
