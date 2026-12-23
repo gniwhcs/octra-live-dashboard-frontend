@@ -59,14 +59,9 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .panel-title{display:flex;align-items:center;justify-content:space-between;min-height:96px;padding:21px 24px;border-bottom:1px dotted var(--blue)}
 .panel-title>div>span{display:block;font-size:15px;font-weight:750;color:var(--blue);text-transform:lowercase}
 .panel-title small{display:block;color:var(--muted);font:10px DM Mono;margin-top:5px}
-.panel-body{padding:18px 24px 22px}
-.legend{font:10px DM Mono;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;padding:0 0 10px}
-.legend i{display:inline-block;width:16px;height:3px;background:var(--blue);margin:0 5px 2px 0;vertical-align:middle}
-.legend i.good{background:var(--good)}
-.legend i.bad{background:var(--bad)}
-.legend i.dash{background:transparent;border-top:1px dashed var(--blue);height:0}
-svg{display:block;width:100%;height:auto}
-.lbl{font:10px "DM Mono",monospace;fill:var(--muted)}
+/* .panel-body, .legend, .lbl, .trendfoot and the bare `svg` rule now live in
+   header.css: the node page plots a trend too, and it does not load this file.
+   One definition, all three pages. */
 .table-wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;table-layout:auto}
 th,td{text-align:left;border-bottom:1px dotted var(--blue);padding:10px 12px;white-space:nowrap}

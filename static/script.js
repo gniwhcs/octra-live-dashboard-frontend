@@ -270,8 +270,93 @@ function renderParticipation(network, stakeSharePct) {
   }
 }
 
-function setGauge(id, value) {
-  $(id).style.setProperty('--pct', Math.max(0, Math.min(100, value || 0)));
+// This node's own ranking trend, drawn from the same half-hourly history the
+// /performance page plots. That page charts the set (median score vs top-5 seal
+// share); this one charts the single node: its rank among the active set, and
+// its score, on two axes. Rank is inverted so "up" is always better.
+function renderRankTrend(trend) {
+  const panel = $('ranktrendpanel'), svgEl = $('ranktrend'), foot = $('ranktrendfoot');
+  if (!panel || !svgEl) return;
+  const series = ((trend || {}).series || []).filter(p => Array.isArray(p) && p.length >= 2);
+  // one sample is not a trend; the panel stays out until there is a second
+  if (series.length < 2) { panel.hidden = true; return; }
+  panel.hidden = false;
+
+  const W = 1000, H = 200, L = 44, R = 46, T = 14, B = 28;
+  const cw = W - L - R, ch = H - T - B;
+  const t0 = series[0][0], t1 = series[series.length - 1][0] || t0 + 1;
+  const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
+  const ranks = series.map(p => p[1]).filter(v => Number.isFinite(v));
+  const scores = series.map(p => p[2]).filter(v => Number.isFinite(v));
+  // /performance puts the top of the ranking at the top of the plot, so a
+  // smaller rank number sits higher: rank 1 at y=T, the worst rank at y=T+ch.
+  // The axis is padded and then clamped to the real range (ranks are 1-based
+  // and never worse than the set size), so the labels cannot read "#0".
+  const rMin = Math.min(...ranks), rMax = Math.max(...ranks);
+  const rPad = Math.max(1, Math.ceil((rMax - rMin) * 0.1));
+  const rLo = Math.max(1, rMin - rPad);
+  const rHi = rMax + rPad;
+  const yr = v => T + ch * ((v - rLo) / Math.max(0.5, rHi - rLo));
+  const rankTick = i => Math.max(1, Math.round(rLo + (rHi - rLo) * i / 3));
+  const hasScore = scores.length >= 2;
+  const sMin = hasScore ? Math.min(...scores) - 2 : 0;
+  const sMax = hasScore ? Math.max(...scores) + 2 : 1;
+  const ys = v => T + ch * (1 - (v - sMin) / Math.max(0.5, sMax - sMin));
+
+  let svg = '';
+  let lastRank = null, lastScore = null;
+  for (let i = 0; i <= 3; i++) {
+    const y = T + ch * i / 3;
+    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
+    const rankLbl = '#' + rankTick(i);
+    if (rankLbl !== lastRank) {
+      svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + rankLbl + '</text>';
+      lastRank = rankLbl;
+    }
+    if (hasScore) {
+      const scoreLbl = fmt(sMax - (sMax - sMin) * i / 3, 0);
+      if (scoreLbl !== lastScore) {
+        svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + scoreLbl + '</text>';
+        lastScore = scoreLbl;
+      }
+    }
+  }
+  const path = (key, yfn) => series.filter(p => Number.isFinite(p[key]))
+    .map((p, i) => (i ? 'L' : 'M') + xs(p[0]).toFixed(1) + ',' + yfn(p[key]).toFixed(1)).join(' ');
+  svg += '<path d="' + path(1, yr) + '" fill="none" stroke="#0000db" stroke-width="2"/>';
+  if (hasScore) {
+    svg += '<path d="' + path(2, ys) + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
+  }
+  const spanS = t1 - t0;
+  const spanLbl = spanS >= 3600 ? fmt(spanS / 3600, 1) + ' h ago'
+    : spanS >= 60 ? Math.round(spanS / 60) + ' min ago' : 'just now';
+  svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + spanLbl + '</text>';
+  svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
+  svgEl.innerHTML = svg;
+
+  const key = $('ranktrendlegendkey');
+  if (key) key.hidden = false;
+  // the score swatch only makes sense when the score line is actually drawn
+  const scoreKey = $('ranktrendlegend-score');
+  if (scoreKey) scoreKey.hidden = !hasScore;
+  const d = (trend || {}).deltas || {};
+  const part = (label, field, unit, dec) => {
+    const v = d[label] && d[label][field];
+    if (v == null) return null;
+    return (v > 0 ? '+' : '') + fmt(v, dec) + unit + ' vs ' + label;
+  };
+  foot.textContent = [
+    // a place gained is an improvement, so the rank figure is flipped
+    (() => { const v = d.day && d.day.rank; return v == null ? null
+      : (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' place' : ' places') + ' vs day'; })(),
+    part('day', 'score', ' score', 1),
+    part('week', 'rank', ' places', 0),
+    part('week', 'score', ' score', 1),
+  ].filter(Boolean).join(' · ')
+    || 'no 24 h comparison yet — the line above covers what this dashboard has sampled so far';
+}
+
+function setGauge(id, value) {  $(id).style.setProperty('--pct', Math.max(0, Math.min(100, value || 0)));
 }
 
 function setHealth(id, value, warning = 75, critical = 90) {
@@ -440,6 +525,7 @@ function update(data) {
     $('recent-cadence95').textContent = Number.isFinite(cadence95) && cadence95 > 0 ? `${cadence95.toFixed(1)} s` : '—';
   }
   renderParticipation(network, stakeShare);
+  renderRankTrend(data.rank_trend);
 
   const lag = Math.max(0, Number(status.current_epoch || 0) - Number(status.head_epoch || 0));
   renderConsensusCard({ validator, consensus, round, stage, roundState, lag, activeMember, scheduledMember });

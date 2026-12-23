@@ -968,6 +968,11 @@ def build_snapshot():
         },
         "peers": peer_obj,
         "release": release,
+        # the node's own rank/score series (see snapshot_rank_trend): the
+        # snapshot sampler runs once a second, so this reads the in-memory
+        # history rather than the ranking itself — the performance sampler owns
+        # the sampling and the two therefore cannot disagree
+        "rank_trend": snapshot_rank_trend(),
     }
     return snapshot
 
@@ -1590,6 +1595,14 @@ def _with_perf_history(payload):
         "lowconf": payload["summary"]["low_confidence"],
         "r": {r["address"]: r["rank"] for r in rows_now},
     }
+    # The node's own row, kept whole (address, rank, score): the rank of every
+    # validator is already in `r`, but the score is not stored per sample, and
+    # the main page plots this one node's rank against its score. Three fields
+    # for one address costs ~60 bytes per half hour.
+    own_address = payload.get("own_address")
+    own_row = next((r for r in rows_now if r["address"] == own_address), None)
+    if own_row is not None:
+        point["own"] = [own_address, own_row["rank"], round(float(own_row["score"]), 1)]
     rows = record_perf_history(point, active=set(point["r"]))
     keep = ("t", "med", "top5", "lowconf")
     payload["history"] = [{k: r.get(k) for k in keep} for r in rows]
@@ -1705,6 +1718,65 @@ def snapshot_current_epoch():
     status = value.get("status") or {}
     epoch = status.get("current_epoch") or status.get("head_epoch")
     return int(epoch) if epoch else None
+
+
+def snapshot_rank_trend():
+    """This validator's own position in the /performance ranking, over the same
+    half-hourly history that page plots.
+
+    The node page shows one node, so it needs one series rather than the set
+    median: this address's rank and score per sample. Ranks come from the
+    per-sample `r` map (kept for every validator); the score is only stored for
+    the node's own address (`own`), so the score line starts at the first
+    sample taken after that field was added and the chart simply draws it from
+    there. Returns None until there are two samples to join."""
+    address = load_address()
+    if not address:
+        return None
+    rows = perf_history()[-RANK_HISTORY_POINTS:]
+    series = []
+    for r in rows:
+        rank = score = None
+        own = r.get("own")
+        if isinstance(own, list) and len(own) >= 3 and own[0] == address:
+            rank, score = own[1], own[2]
+        elif isinstance(r.get("r"), dict):
+            # samples written before `own` existed still carry the rank
+            rank = r["r"].get(address)
+        if isinstance(rank, (int, float)):
+            series.append([int(r["t"]), int(rank),
+                           round(float(score), 1) if isinstance(score, (int, float)) else None])
+    if len(series) < 2:
+        return None
+
+    newest = series[-1]
+
+    def at(seconds):
+        target = newest[0] - seconds
+        older = [p for p in series if p[0] <= target]
+        return older[-1] if older else None
+
+    deltas = {}
+    for label, secs in (("day", 86400), ("week", 7 * 86400)):
+        back = at(secs)
+        # a baseline less than an hour old is the same reading, not movement
+        if back is None or newest[0] - back[0] < 3600:
+            deltas[label] = {"rank": None, "score": None, "hours": None}
+            continue
+        deltas[label] = {
+            # a lower rank is a better one, so the delta is places gained
+            "rank": int(back[1] - newest[1]),
+            "score": (round(newest[2] - back[2], 1)
+                      if isinstance(newest[2], (int, float)) and isinstance(back[2], (int, float))
+                      else None),
+            "hours": round((newest[0] - back[0]) / 3600.0, 1),
+        }
+    return {
+        "address": address,
+        "series": series,
+        "deltas": deltas,
+        "span_seconds": newest[0] - series[0][0],
+    }
 
 
 def cached_performance():
