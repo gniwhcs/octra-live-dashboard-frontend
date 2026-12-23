@@ -512,7 +512,8 @@ function renderOwners() {
     const star = mine && !o.label ? ' <span class="star">★</span>' : '';
     return '<tr' + (mine ? ' class="own"' : '') + '>' +
       '<td class="n" data-label="#">' + o._rank + '</td>' +
-      '<td class="addr" data-label="validator" title="' + esc(o.address) + '">' + esc(o.address.slice(0, 8) + '…' + o.address.slice(-4))
+      '<td class="addr" data-label="validator" title="' + esc(o.address) + '">'
+        + '<span class="a">' + esc(o.address.slice(0, 8) + '…' + o.address.slice(-4)) + '</span>'
         + nameChip + bootChip(o, mine ? ' own' : '') + star + '</td>' +
       '<td class="n" data-label="weight (oct)">' + fmt(o.weight, 0) + '</td>' +
       '<td class="n" data-label="share">' + fmt(o.share_pct, 2) + '%</td>' +

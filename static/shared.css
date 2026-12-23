@@ -113,9 +113,9 @@ th .arrow{white-space:nowrap}
    Two things this has to get right:
      - the cap must never be SMALLER than the content at tablet widths, or the
        chips are clipped mid-word ("bootstr…"): 86px-12vw was 108px at 900px
-       while the cell needs ~183px. The floor of 180px is the measured width of
-       an address plus a "bootstrap" chip at 10px mono, so the cap never bites
-       below the content at any width the table fits in.
+       while the cell needs ~183px. The 192px floor is the measured width of
+       the widest cell, so the cap never bites below the content at any width
+       the table fits in.
      - max-width is IGNORED on a table cell under table-layout:auto, so the cap
        is declared as width too (it was there before and did nothing; the
        column simply took whatever the auto layout handed it, 352px at 1280px).
@@ -133,8 +133,10 @@ td.addr{width:clamp(192px,18vw,240px);max-width:clamp(192px,18vw,240px);overflow
    the table 39px past the panel at 760px. */
 @media(max-width:810px){
   td.addr{white-space:normal;width:auto;max-width:none;min-width:0}
-  /* the shortened address itself stays on one line; only the chips may wrap */
-  td.addr::first-line{white-space:nowrap}
+  /* the shortened address itself stays whole on its own line; only the chips
+     beside it wrap below (the markup puts the address in a span so a break
+     cannot fall on its ellipsis) */
+  td.addr .a{white-space:nowrap}
 }
 td{font:11px DM Mono;color:var(--ink)}
 td.n,th.n{text-align:right}

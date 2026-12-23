@@ -521,7 +521,10 @@ function renderTable() {
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
     const boot = bootChip(r, own ? ' own' : '');
     const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + r.bonded_epoch + ' · exposed to ' + r.epochs_in_window + ' of ' + D.window.epochs + ' epochs">new · ' + r.epochs_in_window + 'e</span>' : '';
-    const short = esc(r.address.slice(0, 8) + '…' + r.address.slice(-4));
+    // the address, the chips beside it, kept in separate spans so that a narrow
+    // table can wrap the chips below the address without breaking the address
+    // itself at its ellipsis
+    const short = '<span class="a">' + esc(r.address.slice(0, 8) + '…' + r.address.slice(-4)) + '</span>';
     const detail = 'confidence ' + fmt(r.confidence * 100, 0) + '% · share ' + fmt(r.share_pct, 2) + '%'
       + ' · last seal ' + (r.last_sealed_epoch ?? '—') + ' (' + r.epochs_since + ' epochs ago)'
       + ' · max gap ' + r.max_gap + ' · tx/epoch ' + fmt(r.tx_per_epoch, 1)
