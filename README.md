@@ -45,7 +45,7 @@ static/
   common.js                   # helpers shared by all three pages
   script.js
   style.css
-  header.css
+  header.css                  # topbar, type scale, chart primitives, glossary, footer
   hero.css                    # hero, sync card and rings — all three pages
   shared.css                  # CSS shared by performance.html + decentralization.html
 server.py                     # reference backend (all three /api/* endpoints)
@@ -118,6 +118,15 @@ were on. Measured after the change at 1280×900, 1440×900, 1024×768, 1280×600
 1920×1080, 1050, 999, 700, 390 and 340 px: every role resolves to the same
 computed size, weight and tracking on all three pages, and no strip value or KPI
 number overflows the cell it sits in.
+
+The chart primitives — `.panel-body`, `.legend` (and its swatch rules), the bare
+`svg` sizing rule, `.lbl` (axis labels) and `.trendfoot` (the reading under a
+plot) — live in `header.css`, not in `shared.css` where they used to. The node
+page plots a trend of its own and loads `style.css`, `header.css` and `hero.css`
+only, so those rules were unreachable without a copy. `header.css` is linked by
+all three pages, so one definition now serves the node page's rank trend and the
+two sub-page charts. `performance.html` no longer carries its own `.trendfoot`
+or `.legend[hidden]` rule.
 
 `static/shared.css` holds the ~100 rules that were byte-identical in the inline
 `<style>` blocks of `performance.html` and `decentralization.html` (hero,
@@ -352,6 +361,22 @@ lives elsewhere.
     "participation_count": 6
   },
 
+  "rank_trend": {                       // this node's own place in /performance
+    "address": "oct…",
+    // [t, rank, score], one per half-hourly sample, last 24 h. score is null on
+    // samples taken before it was recorded for this address (rank is not).
+    "series": [[1797961200, 9, 96.2], [1797963000, 7, 95.8]],
+    // places gained (+) or lost (-) — a lower rank is better, so the sign is
+    // flipped relative to the rank numbers themselves
+    "deltas": {
+      "day":  { "rank": 3, "score": 4.2, "hours": 24.1 },
+      "week": { "rank": null, "score": null, "hours": null }
+    },
+    // the oldest sample, for a store younger than a day: same idea, real age
+    "oldest": { "rank": -11, "score": null, "hours": 15.3, "usable": true },
+    "span_seconds": 54997
+  },
+
   "performance": {
     "epochs_proposed": 1989,           // lifetime: epochs sealed by this identity (finalized_by == identity)
     "epochs_since_bonded": 73351,      // lifetime denominator: bonded_epoch .. head
@@ -509,9 +534,18 @@ and the score quartiles use a nearest-rank percentile over a **sorted** list.
   "deltas": {
     "day":  { "med": 0.4, "top5": -0.7, "lowconf": 0 },
     "week": { "med": null, "top5": null, "lowconf": null }   // null: no sample that old yet
-  }
+  },
+  // the oldest sample in the store, quoted by both trend captions when the
+  // store is younger than a day and the day/week deltas are still null
+  "oldest": { "med": -0.2, "top5": -4.0, "hours": 15.3, "usable": true }
 }
 ```
+
+A store younger than a day has no day baseline, so both trend captions used to
+print a placeholder for the first 24 h while holding hours of data. They now
+quote the oldest sample with its real age (`usable` is false until it is at
+least an hour old, which is the same one-hour rule `rankBaseline` applies to the
+rank-movement arrows in the table).
 
 `rewards_raw` is **all** reward the validator received in the window, summed
 over every role in `epoch_summaries[].reward_recipients`: the once-a-day
