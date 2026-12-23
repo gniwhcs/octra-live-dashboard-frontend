@@ -79,6 +79,46 @@ moved by 12 px depending on which page you were on. The gap now lives on `.shell
 for every page; measured at 1280×900, 1440×900, 1024×768, 1920×1080 and 390×844,
 every block-to-block gap is identical across the three pages.
 
+### Typography
+
+One type scale, declared once in `static/header.css`, is shared by all three
+pages. A role picks a step off the ladder; nothing else sets a font size:
+
+| token | size | used for |
+| --- | --- | --- |
+| `--t-micro` | `10px` | captions, table headers, meta labels and captions, footer, strip labels and captions |
+| `--t-body` | `11px` | mono body text: table cells, glossary, cell labels, gauge labels |
+| `--t-value` | `clamp(15px, 2vw, 24px)` | the big number in a top strip (`.validator-strip dd`, `.statbox .strip dd`) |
+| `--t-metric` | `clamp(17px, 6.2vw, 27px)` | the big number inside a panel cell (`.gauge-stats b`, `.cpu-graph-head strong`, `.statbox .cell strong`) |
+| `--t-head` | `15px` | panel titles (`.panel-title`, `.cpu-graph-head span`) |
+
+Two font stacks are also named once — `--font-mono` (`"DM Mono", monospace`) and
+`--font-sans` (`"DM Sans", …`) — and every rule reads one of them instead of
+repeating the stack. `html` uses `--font-sans`; all mono text uses `--font-mono`.
+
+The two value steps scale with **width only**. An attempt to make them
+height-aware as well (so a 600 px-tall window would shrink the numbers to match
+its shorter boxes) was reverted: the strip and the KPI cell are as wide in a
+short window as in a tall one, so that only made the type small for no reason —
+the strip value fell to 14 px at 1280×600 where it had always been 24 px.
+
+Weights and tracking travel with the role, not the page: strip and metric values
+are `--w-value: 500`; the tracking `-.035em` belongs to the strip value alone
+(`--ls-value`), the KPI numbers never carried it. `dt` is bold in the UA
+stylesheet, so `.validator-strip dt` / `.statbox .strip dt` set `font-weight:
+400` explicitly — the `font:` shorthand they used to use did that for free.
+
+This ladder replaced numbers that had drifted between pages: the top strip's
+label and caption were 11 px on the node page and 10 px on the sub-pages, the
+strip's value was `clamp(13px, 2.1vw, 24px)` against `clamp(15px, 2vw, 24px)`,
+and the KPI number inside a panel was 27 px with three per-breakpoint caps
+(22/23/24/27 px) on the node page against a flat 32 px on the sub-pages. The
+same fact rendered at a different weight of type depending on which page you
+were on. Measured after the change at 1280×900, 1440×900, 1024×768, 1280×600,
+1920×1080, 1050, 999, 700, 390 and 340 px: every role resolves to the same
+computed size, weight and tracking on all three pages, and no strip value or KPI
+number overflows the cell it sits in.
+
 `static/shared.css` holds the ~100 rules that were byte-identical in the inline
 `<style>` blocks of `performance.html` and `decentralization.html` (hero,
 statbox, panel, sync card, table, chips, chart axes). Each page still carries its

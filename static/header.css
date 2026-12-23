@@ -44,18 +44,18 @@
   --t-metric:clamp(17px,6.2vw,27px);
   --t-head:15px;
   --w-value:500;
-  --ls-value:-.035em;
+  --ls-value:-.035em; /* the strip value only - the KPI numbers never carried tracking */
 }
 /* the strip and the KPI cell are the same two roles on every page, so they use
-   the same steps whether the markup is .validator-strip or .statbox .strip */
-/* dt is bold in the UA stylesheet and the old `font:` shorthand reset it to
-   400; setting families individually means restoring that explicitly */
+   the same steps whether the markup is .validator-strip or .statbox .strip.
+   dt is bold in the UA stylesheet and the `font:` shorthand these rules used to
+   be fed reset it to 400; setting the pieces individually means saying so. */
 .validator-strip dt,.statbox .strip dt{font-weight:400}
 .validator-strip dt,.validator-strip dl small,
 .statbox .strip dt,.statbox .strip dl small{font-size:var(--t-micro)}
 .validator-strip dd,.statbox .strip dd{font-size:var(--t-value);font-weight:var(--w-value);letter-spacing:var(--ls-value)}
 .host-panel .gauge-stats span,.statbox .cell .k,.gauge>span{font-size:var(--t-body)}
-.host-panel .gauge-stats b,.cpu-graph-head strong,.statbox .cell strong{font-size:var(--t-metric);font-weight:var(--w-value);letter-spacing:var(--ls-value)}
+.host-panel .gauge-stats b,.cpu-graph-head strong,.statbox .cell strong{font-size:var(--t-metric);font-weight:var(--w-value)}
 .host-panel .gauge-stats i,.cpu-graph-head small,.statbox .cell small,.gauge>small{font-size:var(--t-micro)}
 .panel-title>div>span,.cpu-graph-head span{font-size:var(--t-head)}
 
