@@ -2321,10 +2321,25 @@ def _with_history(payload):
     }
     rows = record_dec_history(point)
     payload["history"] = [{k: r.get(k) for k in ("t", "hhi", "hhi_norm", "nakamoto", "top1", "top5", "top10", "effective", "gini")} for r in rows]
+    keys = ("hhi", "nakamoto", "top1", "top5", "effective")
     payload["deltas"] = {
-        "day": {k: history_delta(rows, point, k, 86400) for k in ("hhi", "nakamoto", "top1", "top5", "effective")},
-        "week": {k: history_delta(rows, point, k, 7 * 86400) for k in ("hhi", "nakamoto", "top1", "top5", "effective")},
+        "day": {k: history_delta(rows, point, k, 86400) for k in keys},
+        "week": {k: history_delta(rows, point, k, 7 * 86400) for k in keys},
     }
+    # Same fallback the other two charts carry: a store younger than a day has
+    # no day baseline, so the four trend tiles used to print "no 24 h comparison
+    # yet" while holding 17 h of data. Quote the oldest sample and its real age
+    # instead, and leave the placeholder for a store that really is < 1 h old.
+    oldest = rows[0] if rows else None
+    usable = bool(oldest) and point["t"] - int(oldest["t"]) >= 3600
+    payload["oldest"] = {
+        k: (round(point[k] - oldest[k], 2)
+            if usable and isinstance(point.get(k), (int, float))
+            and isinstance(oldest.get(k), (int, float)) else None)
+        for k in keys
+    }
+    payload["oldest"]["hours"] = round((point["t"] - int(oldest["t"])) / 3600.0, 1) if usable else None
+    payload["oldest"]["usable"] = usable
     return payload
 
 

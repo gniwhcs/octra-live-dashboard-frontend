@@ -535,13 +535,23 @@ function renderTrend(D) {
   if (panel) panel.hidden = false;
 
   const d = D.deltas || {};
+  const oldest = D.oldest || {};
   const delta = (key) => {
     const day = d.day ? d.day[key] : null;
     const week = d.week ? d.week[key] : null;
     const parts = [];
     if (day != null) parts.push((day > 0 ? '+' : '') + fmt(day, 2) + ' vs yesterday');
     if (week != null) parts.push((week > 0 ? '+' : '') + fmt(week, 2) + ' vs last week');
-    return parts.length ? parts.join(' · ') : 'no 24 h comparison yet';
+    if (parts.length) return parts.join(' · ');
+    // a store younger than a day has no day baseline yet; the oldest sample is
+    // the only comparison there is, so quote it with its real age rather than
+    // printing a placeholder for the first 24 h (the other two trend captions
+    // already do this)
+    if (oldest.usable && oldest[key] != null) {
+      return (oldest[key] > 0 ? '+' : '') + fmt(oldest[key], 2)
+        + ' since ' + fmt(oldest.hours, 1) + ' h ago';
+    }
+    return 'no 24 h comparison yet';
   };
   $('tr-top5').textContent = fmt(D.top_shares.five, 1) + '%';
   $('tr-top5d').textContent = delta('top5');
@@ -567,10 +577,13 @@ function renderTrend(D) {
   const ysn = v => T + ch * (1 - (nkMax === nkMin ? 0.5 : (v - nkMin) / (nkMax - nkMin)));
 
   // Nakamoto is a count of validators, not a measurement: show it as an
-  // integer, and never print the same tick value twice. With a flat series
-  // (nkMin === nkMax, the normal case over a few samples) the old fixed-scale
-  // axis printed "4.0" on all four gridlines.
-  const nakLabel = v => String(Math.round(v));
+  // integer, and never print the same tick value twice.
+  // A series that never moves (the normal case here: nakamoto is a count of
+  // validators and changes only when the set does) is drawn flat at the middle
+  // of the plot. Its tick used to be emitted at the top of the axis, so the
+  // label pointed at a height the line was not at. Put the flat line's label
+  // beside the line, and keep the axis ticks for a series that really varies.
+  const nakFlat = nkMin === nkMax;
   let svg = '';
   let lastTop = null, lastNak = null;
   for (let i = 0; i <= 3; i++) {
@@ -578,8 +591,12 @@ function renderTrend(D) {
     svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
     const vTop = fmt(yMax - (yMax - yMin) * i / 3, 1) + '%';
     if (vTop !== lastTop) { svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + vTop + '</text>'; lastTop = vTop; }
+    if (nakFlat) continue;   // one label, placed below at the line's own height
     const vNak = nakLabel(nkMax - (nkMax - nkMin) * i / 3);
     if (vNak !== lastNak) { svg += '<text x="' + (W - R + 6) + '" y="' + (y + 3) + '" class="lbl">' + vNak + '</text>'; lastNak = vNak; }
+  }
+  if (nakFlat) {
+    svg += '<text x="' + (W - R + 6) + '" y="' + (ysn(nkMax) + 3) + '" class="lbl">' + nakLabel(nkMax) + '</text>';
   }
   const pathTop = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ys(r.top5).toFixed(1)).join(' ');
   const pathNak = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ysn(r.nakamoto).toFixed(1)).join(' ');
