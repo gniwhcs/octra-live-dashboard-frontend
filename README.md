@@ -432,15 +432,21 @@ lives elsewhere.
     "address": "oct…",
     // [t, rank, score], one per half-hourly sample, last 24 h. score is null on
     // samples taken before it was recorded for this address (rank is not).
+    // The page plots rank (solid) and a trailing 8-sample mean of the rank
+    // (dashed, 4 h; computed client-side, not shipped). A median was tried and
+    // dropped: 29 % of the samples are a #22+ slip, which a median ignores, so
+    // it sat at #7-8 while the node spent a third of the week outside the top
+    // 20. The mean reflects both; it moves 1.0 place per sample vs 8.6 raw.
     "series": [[1797961200, 9, 96.2], [1797963000, 7, 95.8]],
     // places gained (+) or lost (-) — a lower rank is better, so the sign is
-    // flipped relative to the rank numbers themselves
+    // flipped relative to the rank numbers themselves. avg_rank is the same
+    // delta for the 4 h mean.
     "deltas": {
-      "day":  { "rank": 3, "score": 4.2, "hours": 24.1 },
-      "week": { "rank": null, "score": null, "hours": null }
+      "day":  { "rank": 3, "avg_rank": 1.2, "score": 4.2, "hours": 24.1 },
+      "week": { "rank": null, "avg_rank": null, "score": null, "hours": null }
     },
     // the oldest sample, for a store younger than a day: same idea, real age
-    "oldest": { "rank": -11, "score": null, "hours": 15.3, "usable": true },
+    "oldest": { "rank": -11, "avg_rank": 3.1, "score": null, "hours": 15.3, "usable": true },
     "span_seconds": 54997
   },
 

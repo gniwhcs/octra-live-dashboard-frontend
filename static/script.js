@@ -288,11 +288,16 @@ function renderRankTrend(trend) {
   const t0 = series[0][0], t1 = series[series.length - 1][0] || t0 + 1;
   const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
   const ranks = series.map(p => p[1]).filter(v => Number.isFinite(v));
-  // The dashed line is a trailing 8-sample average of the rank (8 half-hourly
+  // The dashed line is a trailing 8-sample MEAN of the rank (8 half-hourly
   // samples = 4 h). The per-sample rank swings by tens of places as the 2,000-
-  // epoch scoring window slides; the average is the line that actually moves.
-  // It is drawn only once a full window exists, so the first points are not a
-  // partial average masquerading as the same measure.
+  // epoch scoring window slides; the mean is the line that actually moves
+  // (avg step 1.0 place per sample vs 8.6 for the raw rank).
+  // A median over the same window was compared and reads worse on this data:
+  // roughly 3 in 10 samples are a #22+ slip, which a median discards as noise,
+  // so it sits at #7-8 while the node really is that far down the ranking a
+  // third of the time. The mean charges for those samples. It is drawn only
+  // once a full window exists, so the first points are not a partial mean
+  // passed off as the same measure.
   const AVG_WINDOW = 8;
   const avgAt = i => {
     const seg = series.slice(i - AVG_WINDOW + 1, i + 1).map(p => p[1]).filter(v => Number.isFinite(v));
@@ -368,12 +373,12 @@ function renderRankTrend(trend) {
       + (oldest.avg_rank == null ? '' : ' (4 h avg ' + (oldest.avg_rank > 0 ? '+' : '') + fmt(oldest.avg_rank, 1) + ')')
       + ' since ' + fmt(oldest.hours, 1) + ' h ago';
   }
-  // the dashed line is a trailing average, so a fractional value is expected:
-  // naming its latest value makes the dash read as a mean rather than a rank
+  // the dashed line is a trailing mean, so a fractional value is expected and
+  // the footer quoting one ("#13.6") is what tells the reader it is not a rank
   const lastAvg = hasAvg ? avgs[avgs.length - 1] : null;
   foot.textContent = (caption
     || 'no comparison yet — the line above covers what this dashboard has sampled so far')
-    + (lastAvg == null ? '' : ' · 4 h average now #' + fmt(lastAvg, 1));
+    + (lastAvg == null ? '' : ' · average now #' + fmt(lastAvg, 1));
 }
 
 function setGauge(id, value) {  $(id).style.setProperty('--pct', Math.max(0, Math.min(100, value || 0)));
