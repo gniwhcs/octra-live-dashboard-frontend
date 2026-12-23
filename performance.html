@@ -101,7 +101,7 @@ tr.openrow td{background:var(--soft)}
       <h2>performance</h2>
       <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
       <div class="hero-meta">
-        <div class="meta-item"><span>block cadence</span><strong id="cadence">—</strong><small>median over the window · p95 <span id="cadence95">—</span></small></div>
+        <div class="meta-item"><span>recent cadence</span><strong id="cadence">—</strong><small>median · last 24 epochs · p95 <span id="cadence95">—</span></small></div>
         <div class="meta-item"><span>scoring window</span><strong id="winlen">—</strong><small>last <span id="winepochs">2,000</span> epochs</small></div>
       </div>
     </div>
@@ -297,8 +297,14 @@ function render(D) {
   // three heroes agree. head_epoch (one behind) stays for the window math.
   $('epoch').textContent = Number(D.current_epoch || D.head_epoch).toLocaleString();
   const w = D.window || {}, s = D.summary || {};
-  if (w.cadence_median_seconds != null) $('cadence').textContent = fmt(w.cadence_median_seconds, 2) + ' s';
-  if (w.cadence_p95_seconds != null) $('cadence95').textContent = fmt(w.cadence_p95_seconds, 1) + ' s';
+  // the same recent-cadence pair the node page prints (median + p95 over the
+  // last 24 epochs); it used to show the 2,000-epoch median here, so the two
+  // pages read 4.43 s and 4.5 s for the same chain
+  const recent = D.recent_cadence || {};
+  const cadMedian = recent.median != null ? recent.median : w.cadence_median_seconds;
+  const cadP95 = recent.p95 != null ? recent.p95 : w.cadence_p95_seconds;
+  if (cadMedian != null) $('cadence').textContent = fmt(cadMedian, 1) + ' s';
+  if (cadP95 != null) $('cadence95').textContent = fmt(cadP95, 1) + ' s';
   if (w.hours != null) $('winlen').textContent = fmt(w.hours, 1) + ' h';
   if (w.epochs != null) $('winepochs').textContent = Number(w.epochs).toLocaleString();
   renderSourceBadge(D.source, 'reading this node\'s local Octra RPC (weights + epoch summaries)');

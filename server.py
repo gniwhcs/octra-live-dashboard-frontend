@@ -581,13 +581,7 @@ class EpochIndex:
                 ours = any(isinstance(r, dict) and r.get("address") == addr for r in recipients)
                 if ours or row.get("finalized_by") == addr:
                     marks.append(eid)
-        cadence = None
-        recent = [rows[e] for e in sorted(rows, reverse=True)[:24] if isinstance(rows.get(e), dict)]
-        times = [float(r["finalized_at"]) for r in recent if isinstance(r.get("finalized_at"), (int, float))]
-        times = sorted(times, reverse=True)
-        diffs = [a - b for a, b in zip(times, times[1:]) if a > b]
-        if diffs:
-            cadence = statistics.median(diffs)
+        cadence, cadence_p95 = cadence_stats(rows)
         return {
             "reward_total_raw": reward_total_raw,
             "updated_at": self.updated_at,
@@ -600,6 +594,7 @@ class EpochIndex:
             "participation_total": participation_total,
             "participation_count": len(marks),
             "recent_cadence_seconds": cadence,
+            "recent_cadence_p95_seconds": cadence_p95,
         }
 
 
@@ -955,6 +950,7 @@ def build_snapshot():
         "price": read_price(),
         "network": {
             "recent_cadence_seconds": epoch["recent_cadence_seconds"],
+            "recent_cadence_p95_seconds": epoch.get("recent_cadence_p95_seconds"),
             "participation_low_epoch": epoch["participation_low_epoch"],
             "participation_high_epoch": epoch["participation_high_epoch"],
             "participation_marks": epoch["participation_marks"],
@@ -1067,6 +1063,26 @@ def perf_history_at(rows, seconds):
     if not older:
         return None
     return older[-1]
+
+
+def cadence_stats(rows, count=24):
+    """Cadence of the chain over the last `count` finalized epochs.
+
+    One definition for all three pages: the node page printed a 24-epoch median
+    ("recent cadence") while /performance printed a 2,000-epoch median plus a
+    p95, so the same chain read 4.5 s on one page and 4.43 s on another. Every
+    page now shows this same pair.
+    """
+    recent = [rows[e] for e in sorted(rows, reverse=True)[:count]
+              if isinstance(rows.get(e), dict)]
+    times = sorted((float(r["finalized_at"]) for r in recent
+                    if isinstance(r.get("finalized_at"), (int, float))), reverse=True)
+    diffs = sorted(a - b for a, b in zip(times, times[1:]) if a > b)
+    if not diffs:
+        return None, None
+    median = statistics.median(diffs)
+    k = math.ceil(0.95 * len(diffs)) - 1
+    return median, diffs[max(0, min(len(diffs) - 1, k))]
 
 
 def _median(seq):
@@ -1656,6 +1672,41 @@ def performance_sampler():
         time.sleep(4.0)
 
 
+def snapshot_cadence():
+    """The recent-cadence pair the node page prints (median, p95 over the last
+    24 epochs). The sub-pages used a 2,000-epoch median instead, so the same
+    chain read 4.5 s on the node page and 4.43 s on /performance. One number
+    everywhere; the scoring window stays a separate fact."""
+    with _SNAP["lock"]:
+        value = _SNAP["value"]
+    if not isinstance(value, dict):
+        return None
+    network = value.get("network") or {}
+    median = network.get("recent_cadence_seconds")
+    if not median:
+        return None
+    return {"median": round(median, 2),
+            "p95": round(network.get("recent_cadence_p95_seconds") or 0, 2) or None}
+
+
+def snapshot_current_epoch():
+    """The epoch the node page is showing right now.
+
+    The snapshot sampler runs every second and the other two samplers every
+    four, so each page was printing its own reading of the same chain: the
+    node page 2,849,309 while /performance still held 2,849,308. The two
+    sub-pages now take the epoch from this single source so the three heroes
+    cannot disagree.
+    """
+    with _SNAP["lock"]:
+        value = _SNAP["value"]
+    if not isinstance(value, dict):
+        return None
+    status = value.get("status") or {}
+    epoch = status.get("current_epoch") or status.get("head_epoch")
+    return int(epoch) if epoch else None
+
+
 def cached_performance():
     with _PERF["lock"]:
         value = _PERF["value"]
@@ -1664,6 +1715,12 @@ def cached_performance():
         return {"error": "warming up"}
     if time.monotonic() - at > 60:
         value = dict(value, stale=True)
+    epoch = snapshot_current_epoch()
+    if epoch:
+        value = dict(value, current_epoch=epoch)
+    recent = snapshot_cadence()
+    if recent:
+        value = dict(value, recent_cadence=recent)
     return value
 
 
@@ -2166,6 +2223,12 @@ def cached_decentralization():
         return {"error": "warming up"}
     if time.monotonic() - at > 90:
         value = dict(value, stale=True)
+    epoch = snapshot_current_epoch()
+    if epoch:
+        value = dict(value, current_epoch=epoch)
+    recent = snapshot_cadence()
+    if recent:
+        value = dict(value, recent_cadence=recent)
     return value
 
 

@@ -89,6 +89,18 @@ a.brand:hover h1{opacity:.75}
 .hero-meta{display:flex;flex-wrap:wrap;align-items:baseline;row-gap:8px;margin-top:13px;font-family:DM Mono,monospace;color:var(--muted)}
 .meta-item{display:flex;align-items:baseline;gap:9px;padding:0 18px;border-left:1px dotted #c4c4e8}
 .meta-item:first-child{padding-left:0;border-left:0}
+/* The strip is a row of dotted-separated facts, and on /performance it has two
+   of them while the other two pages have one. When the column got narrow the
+   second item wrapped but kept its divider and 18px left padding, so it stood
+   indented with a dangling dotted rule in front of it - the misalignment.
+   Stacking the strip as soon as the copy column can no longer hold it on one
+   line fixes that for every page at once, and .hero-copy is already a size
+   container so the breakpoint follows the column, not the viewport. */
+@container (max-width:760px){
+  .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
+  .meta-item{padding:0;border-left:0}
+  .meta-item span{min-width:88px}
+}
 .meta-item span{font-size:10px;text-transform:lowercase;white-space:nowrap}
 .meta-item strong{font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap}
 .meta-item small{font-size:10px;opacity:.8;white-space:nowrap}
