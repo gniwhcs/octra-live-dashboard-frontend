@@ -202,6 +202,10 @@ a.brand:hover h1{opacity:.75}
 .legend i.good{background:var(--good)}
 .legend i.bad{background:var(--bad)}
 .legend i.dash{background:transparent;border-top:1px dashed var(--blue);height:0}
+/* the node page's rank trend draws its trailing average in the same orange the
+   two sub-page charts use for their second series, so the key has to match the
+   line: a blue swatch beside an orange dash reads as two different series */
+.legend i.dash.avg{border-top-color:#b35c00}
 .legend[hidden],.legend [hidden]{display:none}
 svg{display:block;width:100%;height:auto}
 .lbl{font:10px "DM Mono",monospace;fill:var(--muted)}
