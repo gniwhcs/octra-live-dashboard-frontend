@@ -7,9 +7,15 @@
    every page links this file last. */
 @property --pct{syntax:'<number>';inherits:false;initial-value:0}
 :root{
+  /* The ring has to hold its own label, so its size and its inner hole are
+     tied together and both have a floor (see --ring-min below). Band 7% (was
+     9%) leaves an 86% hole instead of 82%: at the 96px floor that is 82px of
+     interior for the widest label, "median score", which is 70.8px of 10px
+     DM Mono — 5-6px of air on each side rather than text touching the band. */
   --ring-size:130px;
-  --ring-value:32px;
-  --ring-band:9%;
+  --ring-min:116px;
+  --ring-value:calc(var(--ring-size)*.245);
+  --ring-band:7%;
   --sync-pad:clamp(18px,min(1.6vw + 10px,2.4vh),34px);
   --sync-gap:calc(var(--sync-pad)*.62);
 }
@@ -66,7 +72,7 @@
   /* the ring follows the viewport height here, so all three pages sit at the
      same size on a laptop instead of the node page shrinking while the two
      sub-pages stayed at 130px */
-  :root{--ring-size:clamp(56px,7.6vh,88px);--ring-value:clamp(15px,2vh,20px)}
+  :root{--ring-size:clamp(var(--ring-min),10.5vh,120px)}
 }
 @media(min-width:681px) and (min-height:820px){
   .hero{padding-top:clamp(8px,2.8vh,48px);padding-bottom:clamp(6px,1vh,22px)}
@@ -83,16 +89,18 @@
     align-items:center;justify-content:normal;gap:calc(var(--sync-gap)*1.1)}
   .sync-copy>small{line-height:1.35;min-height:2.7em}
   .sync-copy>strong{line-height:1.2;min-height:1.2em}
-  :root{--ring-size:clamp(84px,11vh,120px);--ring-value:clamp(22px,3.1vh,30px)}
+  :root{--ring-size:clamp(var(--ring-min),13vh,120px)}
 }
 @media(max-width:680px){
   .hero{padding:28px 0 20px}
   .epoch-row{gap:10px;align-items:flex-end}
   .epoch-label{font-size:12px;padding-bottom:7px}
   .sync-card{gap:calc(var(--sync-gap)*1.15)}
-  :root{--ring-size:clamp(72px,20vw,96px);--ring-value:clamp(18px,4.6vw,24px)}
+  :root{--ring-size:clamp(var(--ring-min),22vw,112px)}
 }
 @media(max-width:400px){
   .sync-card{gap:calc(var(--sync-gap)*0.8)}
-  :root{--ring-size:clamp(58px,17vw,84px);--ring-value:18px}
+  /* the label inside the ring is 10px DM Mono on every page, so the ring
+     cannot shrink with the viewport past the point where it stops fitting */
+  :root{--ring-size:var(--ring-min)}
 }
