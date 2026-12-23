@@ -170,26 +170,27 @@ tr.openrow td{background:var(--soft)}
   <section class="glossary" aria-label="Glossary of terms">
     <h4>legend · what the numbers mean</h4>
     <dl>
-      <div><dt>bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners.</dd></div>
-      <div><dt>seal</dt><dd>one epoch finalized by this validator. Every epoch ends with a weighted leader closing it: that node is the epoch's <code>finalized_by</code>.</dd></div>
-      <div><dt>sealed / expected</dt><dd>epochs finalized vs the number its weight predicts, integrated over the weight it actually held in each epoch of the window.</dd></div>
-      <div><dt>attributed epochs</dt><dd>window epochs sealed by a validator still in the active set. expected is normalised to this so the set sums to it.</dd></div>
-      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %. 100 % means it sealed as often as its stake implies; with few seals it swings wildly.</dd></div>
-      <div><dt>availability (45 %)</dt><dd>efficiency capped at 1.0 — over-proposing buys nothing, only missing expected epochs costs.</dd></div>
-      <div><dt>recency (20 %)</dt><dd>exponential decay of the gap since the last seal, relative to this validator's own expected interval.</dd></div>
-      <div><dt>consistency (20 %)</dt><dd>share of inter-seal gaps within 2× the expected gap, divided by its random baseline (1 − e⁻² ≈ 86.5 %), so chance reads 1.0 — the dashed line in the green band marks that baseline, so the segment fills to it exactly when the validator is at chance.</dd></div>
-      <div><dt>throughput (15 %)</dt><dd>transactions per sealed epoch, shrunk toward the set's median and scaled to its 90th percentile — few reach 100 %.</dd></div>
-      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well-measured the score is. Under 75 % the row is flagged <b style="color:#c56700">low confidence</b>.</dd></div>
-      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), then any excess over the field median is shrunk toward it (25-seal prior). In the chart it is the <b>dark marker</b> on the bar.</dd></div>
+      <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners; they hold most weight.</dd></div>
+      <div><dt data-def="seal">seal</dt><dd>one epoch finalized by this validator: each epoch is closed by a weighted leader, and that node is its <code>finalized_by</code>.</dd></div>
+      <div><dt>sealed / expected</dt><dd>epochs finalized vs the number its weight predicts, integrated over the weight it actually held in each epoch of the window; 100 % is parity.</dd></div>
+      <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the active set. expected, and the table's seal shares, are normalised to this so the set sums to it.</dd></div>
+      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %; 100 % means it sealed exactly as often as its stake implies, and with few seals it swings.</dd></div>
+      <div><dt>availability (45 %)</dt><dd>efficiency capped at 1.0, the largest component of the score: over-proposing buys nothing, only missing expected epochs costs.</dd></div>
+      <div><dt>recency (20 %)</dt><dd>exponential decay of the gap since the last seal, relative to this validator's own expected interval; a fresh seal reads 1.0.</dd></div>
+      <div><dt>consistency (20 %)</dt><dd>share of inter-seal gaps within 2× the expected gap, over its 1 − e⁻² ≈ 86.5 % random baseline; the dashed line marks chance.</dd></div>
+      <div><dt>throughput (15 %)</dt><dd>transactions per sealed epoch, shrunk toward the set's median and scaled to its 90th percentile, so few validators reach 100 %.</dd></div>
+      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well measured the score is. Under 75 % the row is flagged low confidence and its score shrunk.</dd></div>
+      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), excess over the field median shrunk (25-seal prior); the dark marker.</dd></div>
       <div><dt>rewards (window, oct)</dt><dd>everything paid inside the window: the daily validator share plus the proposer fee per sealed epoch; in a 3 h window only fees show.</dd></div>
-      <div><dt>quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent.</dd></div>
-      <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile; the same pair the node page and /decentralization print. Drift above ~4.4 s means the chain is slowing.</dd></div>
-      <div><dt>window</dt><dd>the last 2,000 epochs, ~3 h at the current cadence. Every number here is computed inside it, so readings are short-horizon.</dd></div>
-      <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago. The window rolls, so a move of one or two places is noise.</dd></div>
-      <div><dt>top-5 seal share</dt><dd>share of attributed epochs sealed by the five heaviest validators. Compare with their stake share to see if they over-seal.</dd></div>
-      <div><dt>epochs since / max gap</dt><dd>epochs since this validator's last seal; the longest gap between any two of its seals in the window.</dd></div>
-      <div><dt>expected gap</dt><dd>the mean gap between seals this validator's stake implies: 1 ÷ its share of stake; consistency and stale test 2× it.</dd></div>
-      <div><dt>raw score</dt><dd>the four-component total before the shrink toward the field median: this is the <b>length of the stacked bar</b> (its four segments are the weighted components), while the dark marker is the shrunk score — the details row shows raw → shrunk.</dd></div>
+      <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
+      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.</dd></div>
+      <div><dt>window</dt><dd>the last 2,000 epochs, ~3 h at the current cadence. Every number on this page is computed inside it, so readings are short-horizon.</dd></div>
+      <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago. The window rolls, so a move of one or two places is noise, not a trend.</dd></div>
+      <div><dt>top-5 seal share</dt><dd>share of attributed epochs sealed by the five heaviest validators; compare with their stake share to see whether they over-seal.</dd></div>
+      <div><dt>epochs since / max gap</dt><dd>epochs since this validator's last seal, and the longest gap between any two of its seals inside the window; stale tests the first.</dd></div>
+      <div><dt>expected gap</dt><dd>the mean gap between seals this validator's stake implies: 1 ÷ its share of stake; consistency and stale both test 2× that gap.</dd></div>
+      <div><dt>raw score</dt><dd>the four-component total before the shrink toward the field median: the length of the stacked bar, while the dark marker is the shrunk score.</dd></div>
+          <div><dt>stale</dt><dd>no seal in more than 2× its expected gap, whatever the score says: a real stall rather than a slow one. The count is in the strip above.</dd></div>
     </dl>
   </section>
 
@@ -200,7 +201,7 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
-<script src="static/common.js?v=4"></script>
+<script src="static/common.js?v=5"></script>
 <script>
 
 startPriceTicker();

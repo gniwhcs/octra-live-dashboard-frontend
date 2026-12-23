@@ -300,3 +300,28 @@ function renderRankTrend(trend, ids) {
     || 'no comparison yet — the line above covers what this dashboard has sampled so far')
     + (lastAvg == null ? '' : ' · average now #' + fmt(lastAvg, 1));
 }
+
+// Glossary definitions for the terms that appear on more than one page live
+// here once. The three pages used to describe the same figure three slightly
+// different ways (recent cadence, bootstrap, attributed epochs, quorum / f, a
+// seal). A page's <dt data-def="…"> takes its text from this table at load and
+// may append its own reading of the figure with data-def-extra, so the shared
+// sentence cannot drift again.
+const SHARED_DEFS = {
+  'recent cadence': "median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.",
+  'bootstrap': "opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners; they hold most weight.",
+  'attributed epochs': "window epochs sealed by a validator still in the active set. expected, and the table's seal shares, are normalised to this so the set sums to it.",
+  'quorum / f': "quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and the chain still finalizes.",
+  'seal': "one epoch finalized by this validator: each epoch is closed by a weighted leader, and that node is its <code>finalized_by</code>.",
+};
+
+function applySharedDefs() {
+  for (const dt of document.querySelectorAll('.glossary dt[data-def]')) {
+    const base = SHARED_DEFS[dt.dataset.def];
+    const dd = dt.nextElementSibling;
+    if (!base || !dd || dd.tagName !== 'DD') continue;
+    dd.innerHTML = base + (dt.dataset.defExtra ? ' ' + dt.dataset.defExtra : '');
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySharedDefs);
+else applySharedDefs();

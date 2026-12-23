@@ -102,24 +102,24 @@
     <section class="glossary" aria-label="Glossary of terms">
       <h4>legend · what the numbers mean</h4>
       <dl>
-        <div><dt>epoch</dt><dd>one consensus round, ended by its leader finalizing (sealing) it. Epochs run ~4.4 s on mainnet.</dd></div>
-        <div><dt>recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.</dd></div>
-        <div><dt>validator status</dt><dd>whether this address is in the active set, scheduled for the next set change, or observing only.</dd></div>
-        <div><dt>proposing / prevoting / precommitting</dt><dd>the step the current epoch is in. The tally line counts the votes seen so far for that step.</dd></div>
-        <div><dt>round</dt><dd>retry counter inside one epoch. Normally 0; it only appears when a round failed and the epoch re-ran.</dd></div>
-        <div><dt>reachable validators</dt><dd>how many of the active set this node heard from in the last two minutes. Below quorum it cannot finalize.</dd></div>
-        <div><dt>quorum</dt><dd>validators whose combined weight finalizes an epoch, ⅔ of stake; the card counts them against the set.</dd></div>
-        <div><dt>voting enabled</dt><dd>whether this node is actually casting consensus votes, not just sitting in the set on paper.</dd></div>
-        <div><dt>lifetime rewards</dt><dd>everything this address was ever paid: the daily validator share plus the proposer fee per sealed epoch.</dd></div>
-        <div><dt>bonded stake</dt><dd>the 300,000 OCT bond that puts this address in the set, and its share of the total voting weight.</dd></div>
-        <div><dt>epochs proposed</dt><dd>epochs this node sealed. The line under reads the last 2,000 epochs against what its stake predicts.</dd></div>
-        <div><dt>epochs sealed</dt><dd>last 32 epochs: filled = sealed, empty = not selected, red = past its expected gap, a real stall.</dd></div>
-        <div><dt>memory / disk</dt><dd>usage of the host running the node, not the stake. Percentages are of total; the line gives the absolute.</dd></div>
-        <div><dt>load average</dt><dd>the host's 1-minute run queue with the core count it is measured against. Above the cores, work queues.</dd></div>
-        <div><dt>host uptime / octra-node</dt><dd>machine uptime, with the node service's own uptime beside it, so a restart without a reboot shows.</dd></div>
-        <div><dt>cpu usage</dt><dd>host processor utilisation, sampled once a second across a rolling 60-second window.</dd></div>
-        <div><dt>rank trend</dt><dd>this node's place in the /performance ranking; the dashed line is its 4 h mean. lower is better.</dd></div>
-        <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback when it did not answer.</dd></div>
+        <div><dt>epoch</dt><dd>one consensus round, ended by its leader finalizing (sealing) it; epochs run ~4.4 s on mainnet, and one is always in progress.</dd></div>
+        <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.</dd></div>
+        <div><dt>validator status</dt><dd>whether this address is in the active set, scheduled for the next set change, or only observing the chain from outside.</dd></div>
+        <div><dt>proposing / prevoting / precommitting</dt><dd>the step the current epoch is in: propose, prevote or precommit. The tally line counts the votes seen so far for that step.</dd></div>
+        <div><dt>round</dt><dd>retry counter inside one epoch: normally 0, and shown only when a round failed and the epoch re-ran. Each retry costs time.</dd></div>
+        <div><dt>reachable validators</dt><dd>how many of the active set this node heard from in the last two minutes — the ring number; below quorum it cannot finalize.</dd></div>
+        <div><dt>quorum</dt><dd>validators whose combined weight finalizes an epoch, ⅔ of stake; the card counts them against the set in the footer pair.</dd></div>
+        <div><dt>voting enabled</dt><dd>whether this node is actually casting consensus votes, not just sitting in the set on paper; idle members still count for quorum.</dd></div>
+        <div><dt>lifetime rewards</dt><dd>everything this address was ever paid: the daily validator share plus the proposer fee per sealed epoch, since it joined the set.</dd></div>
+        <div><dt>bonded stake</dt><dd>the 300,000 OCT bond that puts this address in the set, and its share of the total voting weight; weight decides who finalizes.</dd></div>
+        <div><dt>epochs proposed</dt><dd>epochs this node sealed; the line under it reads the last 2,000 epochs against what its stake predicts, so 100 % is parity.</dd></div>
+        <div><dt>epochs sealed</dt><dd>last 32 epochs, newest on the right: filled = sealed, empty = not selected, red = past its expected gap, a real stall not a slow one.</dd></div>
+        <div><dt>memory / disk</dt><dd>usage of the host running the node, not of the stake. Percentages are of total; the absolute figure is printed in the line.</dd></div>
+        <div><dt>load average</dt><dd>the host's 1-minute run queue, with the core count it is measured against; above the core count, work is queueing up.</dd></div>
+        <div><dt>host uptime / octra-node</dt><dd>machine uptime, with the node service's own uptime beside it as the smaller figure, so a restart without a reboot shows.</dd></div>
+        <div><dt>cpu usage</dt><dd>host processor utilisation, sampled once a second across a rolling 60-second window; the node's own share is not separated.</dd></div>
+        <div><dt>rank trend</dt><dd>this node's place in the /performance ranking over time; the dashed line is its 4 h mean, and lower on the chart is better.</dd></div>
+        <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback, shown as the badge beside the connection state.</dd></div>
       </dl>
     </section>
 
@@ -129,7 +129,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/common.js?v=4"></script>
+  <script src="static/common.js?v=5"></script>
   <script src="static/script.js?v=58"></script>
 </body>
 </html>
