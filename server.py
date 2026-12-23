@@ -611,8 +611,18 @@ class EpochIndex:
         except (TypeError, ValueError):
             return None
         with self.lock:
-            a = self.rows.get(first) or {}
-            b = self.rows.get(last) or {}
+            rows = self.rows
+            if not rows:
+                return None
+            # the index trails the chain by a few epochs, and the status head
+            # can be newer than anything scanned: fall back to the newest row we
+            # hold rather than dropping the field for a poll
+            if last not in rows:
+                last = max(rows)
+                if last < first:
+                    return None
+            a = rows.get(first) or {}
+            b = rows.get(last) or {}
         ta, tb = a.get("finalized_at"), b.get("finalized_at")
         if isinstance(ta, (int, float)) and isinstance(tb, (int, float)) and tb > ta:
             return float(tb - ta)
