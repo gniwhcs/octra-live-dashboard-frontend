@@ -107,10 +107,20 @@ th{font:10px DM Mono;color:var(--blue);text-transform:lowercase;background:var(-
 /* the sort arrow sits inline after the wrapped label and must not be pushed to
    a line of its own by a break */
 th .arrow{white-space:nowrap}
-/* the address column is the only elastic one: it holds a shortened address plus
-   optional chips, and it truncates with an ellipsis rather than widening the
-   table past its box (title carries the full address) */
-td.addr{max-width:clamp(86px,12vw,260px);overflow:hidden;text-overflow:ellipsis}
+/* The address column is the only elastic one: a shortened address plus optional
+   chips (own / bootstrap / new), and it truncates with an ellipsis rather than
+   widening the table past its box (title carries the full address).
+   Two things this has to get right:
+     - the cap must never be SMALLER than the content at tablet widths, or the
+       chips are clipped mid-word ("bootstr…"): 86px-12vw was 108px at 900px
+       while the cell needs ~183px. The floor of 180px is the measured width of
+       an address plus a "bootstrap" chip at 10px mono, so the cap never bites
+       below the content at any width the table fits in.
+     - overflow:hidden zeroes a table cell's min-content contribution, so the
+       table will happily shrink this column to nothing. Because the cap now
+       sits above the content, the ellipsis only appears once the cap is really
+       reached, and the cell keeps its natural width at every width we fit. */
+td.addr{max-width:clamp(180px,22vw,260px);overflow:hidden;text-overflow:ellipsis}
 td{font:11px DM Mono;color:var(--ink)}
 td.n,th.n{text-align:right}
 td.addr{color:var(--muted)}
