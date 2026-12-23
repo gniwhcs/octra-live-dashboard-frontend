@@ -432,11 +432,12 @@ lives elsewhere.
     "address": "oct…",
     // [t, rank, score], one per half-hourly sample, last 24 h. score is null on
     // samples taken before it was recorded for this address (rank is not).
-    // The page plots rank (solid) and a trailing 8-sample mean of the rank
-    // (dashed, 4 h; computed client-side, not shipped). A median was tried and
-    // dropped: 29 % of the samples are a #22+ slip, which a median ignores, so
-    // it sat at #7-8 while the node spent a third of the week outside the top
-    // 20. The mean reflects both; it moves 1.0 place per sample vs 8.6 raw.
+    // The page plots rank (solid) and a trailing 8-sample MEAN of the rank
+    // (dashed, 4 h; computed client-side, not shipped). A median over the same
+    // window was compared and reads worse on this data: about 3 in 10 samples
+    // are a #22+ slip, which a median discards as noise, so it sits at #7-8
+    // while the node really is that far down a third of the time. The mean
+    // moves 1.0 place per sample vs 8.6 for the raw rank.
     "series": [[1797961200, 9, 96.2], [1797963000, 7, 95.8]],
     // places gained (+) or lost (-) — a lower rank is better, so the sign is
     // flipped relative to the rank numbers themselves. avg_rank is the same
