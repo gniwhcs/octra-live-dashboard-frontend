@@ -83,7 +83,6 @@
   .validator-strip dl>div{min-height:clamp(64px,9.2vh,96px)}
   .dashboard-grid{gap:clamp(8px,1.1vh,16px)}
   .gauge-ring{width:clamp(54px,6.4vh,84px);height:clamp(54px,6.4vh,84px)}
-  .panel-title{min-height:clamp(48px,6.8vh,86px);padding:clamp(8px,1.2vh,18px) 24px}
   /* the base rule pins the canvas with margin-top:auto and a fixed height,
      which left the spare height of the cell as a white gap between the
      heading and the plot; let the plot take that height instead */
