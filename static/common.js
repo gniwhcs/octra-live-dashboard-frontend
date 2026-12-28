@@ -394,11 +394,11 @@ function drawRankTrend(trend, ids) {
 // may append its own reading of the figure with data-def-extra, so the shared
 // sentence cannot drift again.
 const SHARED_DEFS = {
-  'recent cadence': "median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; a sustained rise means the chain is slowing.",
-  'bootstrap': "opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners; they hold most weight.",
-  'attributed epochs': "window epochs sealed by a validator still in the active set; expected and the table's seal shares are normalised to it so the set sums to it.",
-  'quorum / f': "quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and the chain still finalizes.",
-  'seal': "one epoch finalized by this validator: each epoch is closed by a weighted leader, and that node is its <code>finalized_by</code>.",
+  'recent cadence': "median gap of the last 24 finalized epochs and its p95; a sustained rise means the chain is slowing.",
+  'bootstrap': "opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.",
+  'attributed epochs': "window epochs sealed by a validator still in the set; expected and seal shares are normalised to it.",
+  'quorum / f': "quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.",
+  'seal': "one epoch finalized by this validator: each epoch is closed by a weighted leader, its <code>finalized_by</code>.",
 };
 
 function applySharedDefs() {
@@ -411,3 +411,24 @@ function applySharedDefs() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applySharedDefs);
 else applySharedDefs();
+
+// The glossary is a <details>: closed until opened, and the choice is kept in
+// localStorage so a reader who opened it once does not have to open it on every
+// page. The term count is filled in here because it is the number of entries.
+const LEGEND_KEY = 'octra-dash.legend';
+
+function applyLegendState() {
+  const details = document.querySelector('details.glossary');
+  if (!details) return;
+  const count = details.querySelectorAll('dl > div').length;
+  const badge = details.querySelector('summary .legend-count');
+  if (badge && count) badge.textContent = `\u00b7 ${count} terms`;
+  let saved = null;
+  try { saved = localStorage.getItem(LEGEND_KEY); } catch (e) { /* private mode */ }
+  if (saved === '1') details.open = true;
+  details.addEventListener('toggle', () => {
+    try { localStorage.setItem(LEGEND_KEY, details.open ? '1' : '0'); } catch (e) { /* ignore */ }
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyLegendState);
+else applyLegendState();

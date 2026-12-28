@@ -77,7 +77,7 @@ tr.own .star{display:inline}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .cell{min-height:120px;padding:18px 16px}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}}</style>
-<link rel="stylesheet" href="static/header.css?v=16">
+<link rel="stylesheet" href="static/header.css?v=17">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -211,23 +211,23 @@ tr.own .star{display:inline}
   </section>
 
 
-  <section class="glossary" aria-label="Glossary of terms">
-    <h4>legend · what the numbers mean</h4>
+  <details class="glossary">
+      <summary>legend · what the numbers mean<small class="legend-count"></small></summary>
     <dl>
-      <div><dt>voting weight</dt><dd>a validator's bond in raw units (1 OCT = 1,000,000 raw), from <code>octra_validatorSetProof</code>; the sum is the total voting weight.</dd></div>
-      <div><dt data-def="bootstrap">BOOTSTRAP</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners; they hold most weight.</dd></div>
-      <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction. <b>Higher is more decentralised.</b> Counts addresses, not operators.</dd></div>
-      <div><dt>hhi / hhi norm</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n. <b>hhi norm</b> rescales past that floor: 0 = equal, 1 = one holder.</dd></div>
-      <div><dt>gini</dt><dd>inequality across validator weights: 0 = every validator equal, 1 = one holds everything; hhi norm is the same idea, less tail-sensitive.</dd></div>
-      <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag below the diagonal means concentrated stake.</dd></div>
-      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; a sustained rise means the chain is slowing.</dd></div>
-      <div><dt data-def="seal" data-def-extra="The table counts them over 2,000 epochs.">seals (2k)</dt><dd>one epoch finalized by this validator: each epoch is closed by a weighted leader, and that node is its <code>finalized_by</code>. The table counts them over 2,000 epochs.</dd></div>
-      <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules drawn on the cumulative chart: the validator count where the curve crosses each Nakamoto coefficient.</dd></div>
-      <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
-      <div><dt>trend</dt><dd>half-hourly snapshots kept for a week; the chart plots the top-5 voting share against nakamoto ⅓ (dashed).</dd></div>
-      <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the active set; expected and the table's seal shares are normalised to it so the set sums to it.</dd></div>
+      <div><dt>voting weight</dt><dd>a validator's bond in raw units (1 OCT = 1,000,000 raw), from <code>octra_validatorSetProof</code>.</dd></div>
+      <div><dt data-def="bootstrap">BOOTSTRAP</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
+      <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction; higher is more decentralised.</dd></div>
+      <div><dt>hhi / hhi norm</dt><dd>Σ share² × 10,000, floored at 10,000 ÷ n; <b>hhi norm</b> rescales from 0 = equal to 1 = one holder.</dd></div>
+      <div><dt>gini</dt><dd>inequality across validator weights: 0 = all equal, 1 = one holds everything.</dd></div>
+      <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag means concentrated stake.</dd></div>
+      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95; a sustained rise means the chain is slowing.</dd></div>
+      <div><dt data-def="seal" data-def-extra="The table counts them over 2,000 epochs.">seals (2k)</dt><dd>one epoch finalized by this validator: each epoch is closed by a weighted leader, its <code>finalized_by</code>. The table counts them over 2,000 epochs.</dd></div>
+      <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
+      <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
+      <div><dt>trend</dt><dd>half-hourly snapshots kept for a week: top-5 voting share against nakamoto ⅓ (dashed).</dd></div>
+      <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the set; expected and seal shares are normalised to it.</dd></div>
     </dl>
-  </section>
+  </details>
 
   <footer>
     <span class="release">source: <a id="release-repo" href="https://github.com/octra-labs/lite_node" target="_blank" rel="noopener">octra-labs/lite_node</a> · <span id="release-branch">main</span> @ <b id="release-commit">—</b> · <time id="release-commit-at" datetime="">—</time> · <span id="net-version" hidden></span></span>
@@ -236,7 +236,7 @@ tr.own .star{display:inline}
   </footer>
 </main>
 
-<script src="static/common.js?v=9"></script>
+<script src="static/common.js?v=10"></script>
 <script>
 startPriceTicker();
 

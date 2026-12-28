@@ -218,9 +218,18 @@ svg{display:block;width:100%;height:auto}
 .trendfoot{font:10px/1.5 "DM Mono",monospace;color:var(--muted);margin-top:8px}
 @media(max-width:680px){.panel-body{padding:14px 16px 18px}}
 
-/* glossary — shared by all three pages so a legend looks the same everywhere */
+/* glossary — shared by all three pages so a legend looks the same everywhere.
+   It is a <details>: one summary line until the reader opens it, and the open
+   state is remembered across pages (common.js). */
 .glossary{border:1px solid var(--blue);border-radius:0;margin:0;padding:0}
-.glossary h4{margin:0;padding:14px 20px;border-bottom:1px dotted var(--blue);font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase;font-weight:500;letter-spacing:.04em}
+.glossary>summary{margin:0;padding:14px 20px;font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase;font-weight:500;letter-spacing:.04em;cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none}
+.glossary>summary::-webkit-details-marker{display:none}
+.glossary>summary .legend-count{color:var(--muted);font-weight:400}
+.glossary>summary::after{content:"\25B8";margin-left:auto;font-size:10px;transition:transform .15s}
+.glossary[open]>summary{border-bottom:1px dotted var(--blue)}
+.glossary[open]>summary::after{transform:rotate(90deg)}
+.glossary:not([open])>dl{display:none}
+.glossary>summary:focus-visible{outline:1px dotted var(--blue);outline-offset:-3px}
 .glossary dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
 /* dividers: top rule on every entry except the first row, right rule on every
    entry except the last column. Written this way so a ragged final row (an
