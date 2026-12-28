@@ -32,7 +32,6 @@ th.sortable:hover{text-decoration:underline}
 th.sortable.on{color:var(--ink)}
 /* combined chart: stacked component bar + a dark marker for the final score */
 .crow .ctrack .cmark{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.5px;z-index:4;pointer-events:none;background:linear-gradient(90deg,#fff 0 20%,#111 20% 80%,#fff 80%)}
-.legend i.mark{width:5px;height:10px;background:#111;vertical-align:-1px}
 th .arrow{display:inline-block;margin-left:4px;opacity:.35;font-size:9px}
 th.sortable.on .arrow{opacity:1}
 /* the NEW chip is an initialism too; scoped to this page so the comparison
@@ -88,7 +87,7 @@ tr.openrow td{background:var(--soft)}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .grid .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .grid .cell:nth-child(2n){border-left:1px dotted var(--blue) !important}.statbox .grid .cell:nth-child(-n+2){border-top:0}/* a two-line label on a half-width tile must not push its value below the neighbour's */.statbox .grid .cell .k{min-height:2.4em}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl>div:nth-child(2n+1){border-left:0}.statbox .strip dl>div:nth-child(-n+2){border-top:0}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}.panel-note{padding:10px 16px 12px}}</style>
-<link rel="stylesheet" href="static/header.css?v=20">
+<link rel="stylesheet" href="static/header.css?v=21">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -154,7 +153,7 @@ tr.openrow td{background:var(--soft)}
   <section class="panel">
     <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw composite score (0–100) split into its four components (availability 45% · recency 20% · consistency 20% · throughput 15%), and the dark marker over it is the composite score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#696969">low confidence</b> = confidence under 75 % · each component is defined in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="dash"></i>healthy threshold 80</span><span><i class="dash" style="border-top-color:#007834"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
+      <div class="legend"><span><i></i>availability 45%</span><span><i class="c-blue2"></i>recency 20%</span><span><i class="c-good"></i>consistency 20%</span><span><i class="c-warn"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="guide"></i>healthy threshold 80</span><span><i class="guide c-good"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
       <button class="more-btn" id="chart-more" type="button" hidden></button>
       <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score · dark marker = composite score after shrink · blue dashed = healthy threshold 80 · green dashed = consistency baseline · sealed / expected is in the table below</span></div>

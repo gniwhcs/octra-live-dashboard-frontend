@@ -77,7 +77,7 @@ tr.own .star{display:inline}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .cell{min-height:120px;padding:18px 16px}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}}</style>
-<link rel="stylesheet" href="static/header.css?v=20">
+<link rel="stylesheet" href="static/header.css?v=21">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -145,7 +145,7 @@ tr.own .star{display:inline}
     <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard</small></div></div>
     <div class="panel-body">
       <div id="trendplot">
-        <div class="legend"><span><i class="line"></i>top-5 voting share (left)</span><span><i class="dash avg"></i>nakamoto ⅓ (right)</span></div>
+        <div class="legend"><span><i class="line"></i>top-5 voting share (left)</span><span><i class="dash c-orange"></i>nakamoto ⅓ (right)</span></div>
         <svg id="trend" viewBox="0 0 1000 200" role="img" aria-label="Top-5 share and Nakamoto coefficient over time"></svg>
       </div>
     </div>
@@ -160,14 +160,14 @@ tr.own .star{display:inline}
     <section class="panel">
       <div class="panel-title"><div><span>cumulative voting weight</span><small>share of total weight held by the top k validators · thresholds at ⅓, ½ and ⅔ mark the Nakamoto coefficients</small></div></div>
       <div class="panel-body">
-        <div class="legend"><span><i class="line"></i>cumulative voting weight</span><span><i class="dash bad"></i>⅓ / ½ / ⅔ thresholds</span></div>
+        <div class="legend"><span><i class="line"></i>cumulative voting weight</span><span><i class="guide c-bad"></i>⅓ / ½ / ⅔ thresholds</span></div>
         <svg id="cum" viewBox="0 0 1000 360" role="img" aria-label="Cumulative voting weight by top-k validators"></svg>
       </div>
     </section>
     <section class="panel">
       <div class="panel-title"><div><span>lorenz curve</span><small>share of voting weight held by the bottom x % of validators · the diagonal is perfect equality</small></div></div>
       <div class="panel-body">
-        <div class="legend"><span><i class="line"></i>lorenz curve</span><span><i class="dash" style="border-top-color:#696969"></i>perfect equality</span></div>
+        <div class="legend"><span><i class="line"></i>lorenz curve</span><span><i class="guide c-muted"></i>perfect equality</span></div>
         <svg id="lorenz" viewBox="0 0 640 400" role="img" aria-label="Lorenz curve of voting weight"></svg>
       </div>
     </section>
@@ -184,7 +184,7 @@ tr.own .star{display:inline}
     <div class="panel-title"><div><span>comparison with other chains</span><small id="cmpsub">Nakamoto coefficient (validators needed for &gt;⅓ of stake — <b>higher = more decentralised</b>) · only major proof-of-stake chains, privacy chains and Bitcoin (mining pools, PoW) · Octra highlighted · sources nakaflow.io, mempool.space</small></div></div>
     <div class="panel-body">
       <div class="cmpsum" id="cmpsummary"></div>
-      <div class="legend"><span><i style="background:#b35c00"></i>Octra</span><span><i style="background:#8f8fff"></i>other chains</span><span><i style="background:#8a8a8a"></i>mining pools (PoW)</span></div>
+      <div class="legend"><span><i class="c-orange"></i>Octra</span><span><i class="c-lilac"></i>other chains</span><span><i class="c-slate"></i>mining pools (PoW)</span></div>
       <div class="cmpsort"><span>sort:</span>
         <button type="button" data-cmp="desc" class="on">most decentralised first</button>
         <button type="button" data-cmp="asc">least decentralised first</button>
@@ -316,7 +316,7 @@ function render(D) {
     const maxCount = Math.max(...D.buckets.map(b => b.count), 1);
     const maxShare = Math.max(...D.buckets.map(b => b.share_pct), 1);
     $('buckets').innerHTML = '<div class="legend"><span><i></i>validators in bucket (max ' + maxCount + ')</span>'
-        + '<span><i style="background:#b35c00"></i>share of voting weight (max ' + fmt(maxShare, 1) + '%)</span></div>'
+        + '<span><i class="c-orange"></i>share of voting weight (max ' + fmt(maxShare, 1) + '%)</span></div>'
       + D.buckets.map(b => {
         const cw = Math.max(0, Math.min(100, b.count / maxCount * 100));
         const sw = Math.max(0, Math.min(100, b.share_pct / maxShare * 100));
