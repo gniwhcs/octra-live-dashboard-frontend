@@ -394,9 +394,9 @@ function drawRankTrend(trend, ids) {
 // may append its own reading of the figure with data-def-extra, so the shared
 // sentence cannot drift again.
 const SHARED_DEFS = {
-  'recent cadence': "median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.",
+  'recent cadence': "median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; a sustained rise means the chain is slowing.",
   'bootstrap': "opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners; they hold most weight.",
-  'attributed epochs': "window epochs sealed by a validator still in the active set. expected, and the table's seal shares, are normalised to this so the set sums to it.",
+  'attributed epochs': "window epochs sealed by a validator still in the active set; expected and the table's seal shares are normalised to it so the set sums to it.",
   'quorum / f': "quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and the chain still finalizes.",
   'seal': "one epoch finalized by this validator: each epoch is closed by a weighted leader, and that node is its <code>finalized_by</code>.",
 };
