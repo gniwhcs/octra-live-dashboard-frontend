@@ -8,7 +8,9 @@
   <title>octra network — schnode validator node</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/style.css?v=136">
-  <style>.host-panel .gauge-stats .uptime-notes{display:block;font-style:normal;white-space:nowrap}
+  <style>/* same 10px line box as the single-note tile next to it, and the same 4px top
+   margin its note has, so the two tiles keep one vertical rhythm */
+.host-panel .gauge-stats .uptime-notes{display:block;font-style:normal;white-space:nowrap;font-size:var(--t-micro);line-height:normal;margin-top:4px}
 .host-panel .gauge-stats .uptime-notes i{margin-top:0}
 .host-panel .gauge-stats .uptime-notes i:not([hidden]){display:inline}
 .host-panel .gauge-stats .uptime-notes i:not([hidden])+i:not([hidden])::before{content:" · "}
