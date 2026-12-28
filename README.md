@@ -100,6 +100,11 @@ Rules worth keeping in mind when editing:
   `show top 20 only (42 validators in the set)`). `common.js` `syncMore(id, total,
   open, onToggle)` hides the bar when the set already fits and wires the toggle
   to the page's own flag; sorting the performance table keeps the slice.
+- **One line weight table for every chart.** `common.js` `STROKE_MAIN = 2`,
+  `STROKE_DASH = 1.6`, `STROKE_GUIDE = 1`; the rank trend, cpu usage, cumulative
+  weight, Lorenz and trend charts all draw at their measured CSS pixel box, so
+  these are CSS pixels at every viewport width. Guides and reference lines are
+  the only 1 px lines.
 - **Glossary entries earn their place.** A term belongs there only when the value
   behind it is on screen, the wording is checked against the code that computes
   it, and each entry stays about as long as its neighbours (one row's height is

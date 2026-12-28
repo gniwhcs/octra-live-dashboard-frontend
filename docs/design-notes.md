@@ -94,6 +94,17 @@ with the same `.legend i.dash.avg` swatch: a dashed swatch in that colour,
 rather than the solid orange block or the blue dashed rule those keys used
 before. A key that does not match the line it names is worse than no key.
 
+Line weights are one table in `common.js`: `STROKE_MAIN = 2`, `STROKE_DASH =
+1.6`, `STROKE_GUIDE = 1`. Every line chart draws at its measured CSS pixel box
+(`chartFrame`, or the cpu canvas at the same CSS scale), so those numbers are
+CSS pixels at every viewport width — nothing gets thinner or thicker as the box
+shrinks. They were not always one table: the cumulative voting weight chart used
+2.5 and the Lorenz curve 1.8 while the rank trend, the trend chart and the cpu
+chart used 2, so the same kind of line read at three weights across the site.
+Guides and reference lines (grids, cumulative thresholds, the Lorenz diagonal,
+the cpu axis) are 1 px everywhere, and the legend swatches stay 3 px solid /
+1 px dashed: a swatch is a key, not a data line.
+
 `renderRankTrend` lives in `common.js` and draws the node's rank chart for the
 node page's `rank trend` panel, taking the panel/svg/footer/legend ids as an
 argument. `/performance` no longer has a rank-trend panel at all: the panel,
