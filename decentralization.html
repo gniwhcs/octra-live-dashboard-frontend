@@ -454,7 +454,11 @@ function renderCumulative(D) {
   const svgEl = $('cum');
   if (!svgEl) return;
   const { W, H, narrow } = chartFrame(svgEl, {
-    height: 360, narrowHeight: W => Math.max(190, Math.min(280, Math.round(W * 0.8))),
+    // 0.36 is the design aspect (1000x360), so the desktop panel keeps the
+    // height it had when the chart was a stretched viewBox; a phone gets the
+    // taller 0.8 ratio (the old one rendered 112px of plot there)
+    height: W => Math.max(200, Math.min(360, Math.round(W * 0.36))),
+    narrowHeight: W => Math.max(190, Math.min(280, Math.round(W * 0.8))),
   });
   const L = narrow ? 38 : 62, R = narrow ? 22 : 18, T = 16, B = narrow ? 38 : 46;
   const cw = W - L - R, ch = H - T - B;
@@ -502,7 +506,9 @@ function renderLorenz(D) {
   const { W, H, narrow } = chartFrame(svgEl, {
     height: W => Math.max(190, Math.min(360, Math.round(W * 0.625))),
   });
-  const L = narrow ? 34 : 50, R = narrow ? 14 : 18, T = 14, B = narrow ? 34 : 42;
+  // the left gutter also holds the rotated axis title, so it cannot shrink: at
+  // L=34 the "100%" tick label ran straight through the title on a phone
+  const L = 48, R = narrow ? 14 : 18, T = 14, B = narrow ? 34 : 42;
   const cw = W - L - R, ch = H - T - B;
   const xs = x => L + cw * x / 100, ys = y => T + ch * (1 - y / 100);
   let s = '';
