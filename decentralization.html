@@ -240,7 +240,7 @@ tr.own .star{display:inline}
   </footer>
 </main>
 
-<script src="static/common.js?v=12"></script>
+<script src="static/common.js?v=13"></script>
 <script>
 startPriceTicker();
 
@@ -478,7 +478,7 @@ function renderCumulative(D) {
   const ys = p => T + ch * (1 - p / 100);
   let s = '';
   [0, 25, 50, 75, 100].forEach(v => {
-    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(v) + '" y2="' + ys(v) + '" stroke="#0000db" stroke-opacity=".14"/>';
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(v) + '" y2="' + ys(v) + '" stroke="#0000db" stroke-opacity=".14" stroke-width="' + STROKE_GUIDE + '"/>';
     s += '<text x="' + (L - 8) + '" y="' + (ys(v) + 3) + '" text-anchor="end" class="lbl">' + v + '%</text>';
   });
   [[1/3,'⅓',D.nakamoto.third],[0.5,'½',D.nakamoto.half],[2/3,'⅔',D.nakamoto.twothird]].forEach(([f,lab,k]) => {
@@ -487,15 +487,15 @@ function renderCumulative(D) {
     // keep the annotation inside the plot: right of the marker when there is
     // room, otherwise left of it with an end anchor
     const flip = x + 7 + label.length * 7 > W - R;
-    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#bc0019" stroke-opacity=".55" stroke-dasharray="4 4"/>';
-    s += '<line x1="' + x + '" x2="' + x + '" y1="' + y + '" y2="' + (T + ch) + '" stroke="#bc0019" stroke-opacity=".4" stroke-dasharray="3 3"/>';
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#bc0019" stroke-opacity=".55" stroke-dasharray="4 4" stroke-width="' + STROKE_GUIDE + '"/>';
+    s += '<line x1="' + x + '" x2="' + x + '" y1="' + y + '" y2="' + (T + ch) + '" stroke="#bc0019" stroke-opacity=".4" stroke-dasharray="3 3" stroke-width="' + STROKE_GUIDE + '"/>';
     s += '<circle cx="' + x + '" cy="' + y + '" r="4.5" fill="#bc0019"/>';
     s += '<text x="' + (flip ? x - 8 : x + 7) + '" y="' + Math.max(T + 10, y - 7) + '"'
       + (flip ? ' text-anchor="end"' : '') + ' fill="#bc0019" style="font:600 11px DM Mono,monospace">' + label + '</text>';
   });
   const path = pts.map((p, i) => (i ? 'L' : 'M') + xs(p.k).toFixed(1) + ',' + ys(p.pct).toFixed(1)).join(' ');
   s += '<path d="' + path + ' L' + xs(maxK).toFixed(1) + ',' + ys(0) + ' L' + xs(0).toFixed(1) + ',' + ys(0) + ' Z" fill="#0000db" opacity=".10"/>';
-  s += '<path d="' + path + '" fill="none" stroke="#0000db" stroke-width="2.5"/>';
+  s += '<path d="' + path + '" fill="none" stroke="#0000db" stroke-width="' + STROKE_MAIN + '"/>';
   // fewer k ticks on a narrow plot so the numbers do not touch each other
   for (let i = 0; i <= maxK; i += Math.max(1, Math.ceil(maxK / (narrow ? 6 : 12)))) {
     s += '<text x="' + xs(i) + '" y="' + (H - B + 16) + '" text-anchor="middle" class="lbl">' + i + '</text>';
@@ -523,16 +523,16 @@ function renderLorenz(D) {
   const xs = x => L + cw * x / 100, ys = y => T + ch * (1 - y / 100);
   let s = '';
   [0, 25, 50, 75, 100].forEach(v => {
-    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(v) + '" y2="' + ys(v) + '" stroke="#0000db" stroke-opacity=".12"/>';
-    s += '<line x1="' + xs(v) + '" x2="' + xs(v) + '" y1="' + T + '" y2="' + (T + ch) + '" stroke="#0000db" stroke-opacity=".12"/>';
+    s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + ys(v) + '" y2="' + ys(v) + '" stroke="#0000db" stroke-opacity=".12" stroke-width="' + STROKE_GUIDE + '"/>';
+    s += '<line x1="' + xs(v) + '" x2="' + xs(v) + '" y1="' + T + '" y2="' + (T + ch) + '" stroke="#0000db" stroke-opacity=".12" stroke-width="' + STROKE_GUIDE + '"/>';
     s += '<text x="' + (L - 6) + '" y="' + (ys(v) + 3) + '" text-anchor="end" class="lbl">' + v + '%</text>';
     const anch = v === 0 ? 'start' : v === 100 ? 'end' : 'middle';
     s += '<text x="' + xs(v) + '" y="' + (H - B + 14) + '" text-anchor="' + anch + '" class="lbl">' + v + '%</text>';
   });
-  s += '<line x1="' + xs(0) + '" y1="' + ys(0) + '" x2="' + xs(100) + '" y2="' + ys(100) + '" stroke="#696969" stroke-dasharray="4 4" stroke-opacity=".7"/>';
+  s += '<line x1="' + xs(0) + '" y1="' + ys(0) + '" x2="' + xs(100) + '" y2="' + ys(100) + '" stroke="#696969" stroke-dasharray="4 4" stroke-opacity=".7" stroke-width="' + STROKE_GUIDE + '"/>';
   const path = (D.lorenz || []).map((p, i) => (i ? 'L' : 'M') + xs(p.x).toFixed(1) + ',' + ys(p.y).toFixed(1)).join(' ');
   s += '<path d="' + path + ' L' + xs(100) + ',' + ys(0) + ' L' + xs(0) + ',' + ys(0) + ' Z" fill="#0000db" opacity=".12"/>';
-  s += '<path d="' + path + '" fill="none" stroke="#0000db" stroke-width="1.8"/>';
+  s += '<path d="' + path + '" fill="none" stroke="#0000db" stroke-width="' + STROKE_MAIN + '"/>';
   s += '<text x="' + (L + cw / 2) + '" y="' + (H - 2) + '" text-anchor="middle" class="lbl" style="font-size:9px">bottom x % → cumulative share</text>';
   s += '<text x="9" y="' + (T + ch / 2) + '" transform="rotate(-90 9 ' + (T + ch / 2) + ')" text-anchor="middle" class="lbl" style="font-size:9px">cumulative weight</text>';
   svgEl.innerHTML = s;
@@ -579,7 +579,7 @@ function renderTrend(D) {
   let lastTop = null, lastNak = null;
   for (let i = 0; i <= 3; i++) {
     const y = T + ch * i / 3;
-    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
+    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12" stroke-width="' + STROKE_GUIDE + '"/>';
     const vTop = fmt(yMax - (yMax - yMin) * i / 3, 1) + '%';
     if (vTop !== lastTop) { svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + vTop + '</text>'; lastTop = vTop; }
     if (nakFlat) continue;   // one label, placed below at the line's own height
@@ -591,8 +591,8 @@ function renderTrend(D) {
   }
   const pathTop = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ys(r.top5).toFixed(1)).join(' ');
   const pathNak = rows.map((r, i) => (i ? 'L' : 'M') + xs(r.t).toFixed(1) + ',' + ysn(r.nakamoto).toFixed(1)).join(' ');
-  svg += '<path d="' + pathTop + '" fill="none" stroke="#0000db" stroke-width="2"/>';
-  svg += '<path d="' + pathNak + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
+  svg += '<path d="' + pathTop + '" fill="none" stroke="#0000db" stroke-width="' + STROKE_MAIN + '"/>';
+  svg += '<path d="' + pathNak + '" fill="none" stroke="#b35c00" stroke-width="' + STROKE_DASH + '" stroke-dasharray="4 3"/>';
   // the series is 30 min per point, so a fresh store spans minutes: say "12 min
   // ago" rather than rounding it to "0 h ago"; a full week reads in days
   const spanS = t1 - t0;

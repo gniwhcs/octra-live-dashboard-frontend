@@ -218,6 +218,14 @@ function renderConnection(elementId, dotId, state) {
   if (dot) dot.className = 'live-dot ' + dotClass;
 }
 
+// Line weights for every chart on the site. Charts are drawn at their measured
+// CSS pixel box (chartFrame below), so a stroke-width of 2 is 2 CSS px at every
+// viewport width: main series 2, dashed comparison series 1.6, guides and
+// reference lines 1. The cpu chart is a canvas at the same CSS scale.
+const STROKE_MAIN = 2;
+const STROKE_DASH = 1.6;
+const STROKE_GUIDE = 1;
+
 // Draw a chart svg at its REAL CSS pixel size: the viewBox is set to the box the
 // svg actually fills instead of a fixed design size stretched to fit, so the
 // 10px axis labels stay 10px on a phone (a 1000-unit viewBox scaled them to
@@ -324,7 +332,7 @@ function drawRankTrend(trend, ids) {
   let lastRank = null;
   for (let i = 0; i <= 3; i++) {
     const y = T + ch * i / 3;
-    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#d9d9fa" stroke-width="1" stroke-dasharray="2 4"/>';
+    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#d9d9fa" stroke-width="' + STROKE_GUIDE + '" stroke-dasharray="2 4"/>';
     const rankLbl = '#' + rankTick(i);
     if (rankLbl !== lastRank) {
       svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + rankLbl + '</text>';
@@ -333,7 +341,7 @@ function drawRankTrend(trend, ids) {
   }
   svg += '<path d="' + series.filter(p => Number.isFinite(p[1]))
     .map((p, i) => (i ? 'L' : 'M') + xs(p[0]).toFixed(1) + ',' + yr(p[1]).toFixed(1)).join(' ')
-    + '" fill="none" stroke="#0000db" stroke-width="2"/>';
+    + '" fill="none" stroke="#0000db" stroke-width="' + STROKE_MAIN + '"/>';
   if (hasAvg) {
     // the average starts at the first sample that has a full trailing window,
     // so the path begins there with an M rather than a line back to the left
@@ -342,7 +350,7 @@ function drawRankTrend(trend, ids) {
       if (avgs[i] == null) return;
       pts.push((pts.length ? 'L' : 'M') + xs(p[0]).toFixed(1) + ',' + yr(avgs[i]).toFixed(1));
     });
-    svg += '<path d="' + pts.join(' ') + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
+    svg += '<path d="' + pts.join(' ') + '" fill="none" stroke="#b35c00" stroke-width="' + STROKE_DASH + '" stroke-dasharray="4 3"/>';
   }
   const spanS = t1 - t0;
   // a week-long series reads better in days than as "168.0 h ago"

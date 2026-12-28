@@ -328,7 +328,7 @@ function drawCPUChart(series) {
   context.strokeStyle = '#d9d9fa';
   context.fillStyle = '#696969';
   context.font = '8px "DM Mono", monospace';
-  context.lineWidth = 1;
+  context.lineWidth = STROKE_GUIDE;
   context.textBaseline = 'middle';
   context.setLineDash([2, 4]);
   for (const fraction of [0.25, 0.5, 0.75, 1]) {
@@ -358,7 +358,7 @@ function drawCPUChart(series) {
   const latest = series[series.length - 1] || 0;
   const lineColor = latest >= 90 ? '#bc0019' : latest >= 75 ? '#c56700' : '#0000db';
   context.strokeStyle = lineColor;
-  context.lineWidth = 2;
+  context.lineWidth = STROKE_MAIN;
   context.stroke();
 
   context.lineTo(width, height - padY);
