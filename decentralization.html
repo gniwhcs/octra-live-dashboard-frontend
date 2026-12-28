@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ffffff">
 <title>octra network — decentralization</title>
 <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="static/shared.css?v=1">
+<link rel="stylesheet" href="static/shared.css?v=2">
 <style>.statbox .strip dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
 .statbox .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .statbox .cell{padding:22px 24px;min-height:140px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
@@ -28,6 +28,8 @@
 .topkstrip .tkbar b{display:block;height:100%;background:var(--blue)}
 @media(max-width:680px){.topkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.topkstrip div:nth-child(4n+1){border-left:0}.topkstrip div:nth-child(n+5){border-top:1px dotted var(--blue)}}
 #trendplot[hidden]{display:none}
+/* the BOOTSTRAP kpi label sits in a .k cell whose rule lowercases its text */
+.uc{text-transform:uppercase}
 .up{color:#b35c00}
 .down{color:#007834}
 .flat{color:var(--muted)}
@@ -75,7 +77,7 @@ tr.own .star{display:inline}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}}</style>
-<link rel="stylesheet" href="static/header.css?v=13">
+<link rel="stylesheet" href="static/header.css?v=14">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -190,7 +192,7 @@ tr.own .star{display:inline}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>validator weight ranking</span><small id="winsub">active set ordered by voting weight · cumulative share, bond size, epochs sealed in the window · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#007834">bootstrap</b> = opening validator set from the official node config</small></div></div>
+    <div class="panel-title"><div><span>validator weight ranking</span><small id="winsub">active set ordered by voting weight · cumulative share, bond size, epochs sealed in the window · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#007834">BOOTSTRAP</b> = opening validator set from the official node config</small></div></div>
     <div class="table-wrap">
       <table>
         <thead><tr>
@@ -212,7 +214,7 @@ tr.own .star{display:inline}
     <h4>legend · what the numbers mean</h4>
     <dl>
       <div><dt>voting weight</dt><dd>a validator's bond in raw units (1 OCT = 1,000,000 raw), from <code>octra_validatorSetProof</code>; the sum is the total voting weight.</dd></div>
-      <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners; they hold most weight.</dd></div>
+      <div><dt data-def="bootstrap">BOOTSTRAP</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the node repo's <code>config/network.env</code>. Marks the opening operators, not today's owners; they hold most weight.</dd></div>
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction. <b>Higher is more decentralised.</b> Counts addresses, not operators.</dd></div>
       <div><dt>hhi / hhi norm</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n. <b>hhi norm</b> rescales past that floor: 0 = equal, 1 = one holder.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights: 0 = every validator equal, 1 = one holds everything; hhi norm is the same idea, less tail-sensitive.</dd></div>
@@ -283,13 +285,13 @@ function render(D) {
   // the heaviest validator: label it the way the table does, not just an address
   const top1 = (D.owners || [])[0] || {};
   const top1Who = top1.label ? esc(top1.label)
-    : (top1.category === 'bootstrap' ? 'largest · bootstrap' : 'largest validator');
+    : (top1.category === 'bootstrap' ? 'largest · BOOTSTRAP' : 'largest validator');
   const kpis = [
     ['validators', n, 'quorum ' + D.quorum + ' · f ' + D.f + ' · fault bound'],
     ['top 1 share', fmt(D.top_shares.one, 1) + '%', top1Who],
     ['top 5 share', fmt(D.top_shares.five, 1) + '%', 'cumulative voting weight'],
     ['top 10 share', fmt(D.top_shares.ten, 1) + '%', 'of ' + n + ' validators'],
-    ['bootstrap share', fmt(boot.share_pct, 1) + '%', (boot.count || 0) + ' opening validators · ' + octShort(boot.stake_oct)],
+    ['<span class="uc">BOOTSTRAP</span> share', fmt(boot.share_pct, 1) + '%', (boot.count || 0) + ' opening validators · ' + octShort(boot.stake_oct)],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
@@ -352,7 +354,7 @@ function render(D) {
       + ' member in the last ' + Number(sw.epochs).toLocaleString() + ' epochs ('
       + Number(sw.first).toLocaleString() + ' – ' + Number(sw.last).toLocaleString() + ', '
       + Number(sw.attributed).toLocaleString() + ' attributed) · <b style="color:#b35c00">SCHNODE</b> is this node ·'
-      + ' <b style="color:#007834">bootstrap</b> = opening validator set from the official node config';
+      + ' <b style="color:#007834">BOOTSTRAP</b> = opening validator set from the official node config';
   }
 
   // ---- owners table
@@ -363,7 +365,7 @@ let LAST = null;
 // Opening validator set: the addresses the official node repo ships in
 // config/network.env. Marked as its own category, not as team ownership.
 const bootChip = (r, cls = '') => r.category === 'bootstrap'
-  ? '<span class="chip boot' + cls + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">bootstrap</span>'
+  ? '<span class="chip boot' + cls + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">BOOTSTRAP</span>'
   : '';
 // HIGHER nakamoto coefficient = MORE decentralised: the coefficient is the
 // number of validators that together hold >1/3 of the weight. 26 means it
