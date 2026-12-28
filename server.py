@@ -699,6 +699,89 @@ def node_uptime():
         return 0.0
 
 
+# How many times octra-node has been started (i.e. restarted) lately. The
+# service restarts are not in any RPC the node exposes and the journal is 4 GB,
+# so the dashboard watches the thing it already samples once a second: the
+# service's uptime. A start time (now - uptime) that is not the one seen before
+# is a new start; the events are kept for a month so "restarts in 7 d" is a real
+# count and not "since the dashboard was last restarted".
+NODE_RESTART_FILE = Path(os.environ.get("OCTRA_DASH_RESTARTS",
+    str(STATE_FILE.with_name("node-restarts.json"))))
+NODE_RESTART_KEEP = 30 * 86400
+NODE_RESTART_DEDUPE = 90   # a start time recomputed with jitter is the same start
+_NODE_RESTARTS = {"rows": None, "lock": threading.Lock()}
+
+
+def _load_node_restarts():
+    try:
+        blob = json.loads(NODE_RESTART_FILE.read_text())
+        if isinstance(blob, list):
+            return sorted(int(t) for t in blob if isinstance(t, (int, float)) and t > 0)
+    except Exception:  # noqa: BLE001
+        pass
+    return []
+
+
+def _save_node_restarts(rows):
+    try:
+        NODE_RESTART_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = NODE_RESTART_FILE.with_suffix(NODE_RESTART_FILE.suffix + ".tmp")
+        tmp.write_text(json.dumps(rows, separators=(",", ":")))
+        tmp.replace(NODE_RESTART_FILE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def note_node_start(uptime_seconds):
+    """Record the octra-node start implied by the uptime we just read.
+
+    Called from the sampler that already asks for node_uptime(); an uptime that
+    keeps growing maps to the same start second and is a no-op."""
+    try:
+        up = float(uptime_seconds)
+    except (TypeError, ValueError):
+        return
+    if up <= 0:
+        return
+    started = int(time.time() - up)
+    now = int(time.time())
+    with _NODE_RESTARTS["lock"]:
+        rows = _NODE_RESTARTS["rows"]
+        if rows is None:
+            rows = _load_node_restarts()
+        changed = False
+        if not rows or started > rows[-1] + NODE_RESTART_DEDUPE or started < rows[0] - NODE_RESTART_DEDUPE:
+            if not any(abs(started - t) <= NODE_RESTART_DEDUPE for t in rows):
+                rows.append(started)
+                rows.sort()
+                changed = True
+        keep = [t for t in rows if now - t <= NODE_RESTART_KEEP]
+        if len(keep) != len(rows):
+            rows = keep
+            changed = True
+        _NODE_RESTARTS["rows"] = rows
+        if changed:
+            _save_node_restarts(rows)
+
+
+def node_restarts_summary():
+    """Start events in the windows the node page prints, plus the last one."""
+    now = int(time.time())
+    with _NODE_RESTARTS["lock"]:
+        rows = _NODE_RESTARTS["rows"]
+        if rows is None:
+            rows = _load_node_restarts()
+            _NODE_RESTARTS["rows"] = rows
+        rows = list(rows)
+    return {
+        "count_24h": sum(1 for t in rows if now - t <= 86400),
+        "count_7d": sum(1 for t in rows if now - t <= 7 * 86400),
+        "count_total": len(rows),
+        "last_start": rows[-1] if rows else None,
+        "tracked_since": rows[0] if rows else None,
+    }
+
+
 # Fields that must never regress to "empty" because one RPC call failed:
 # every entry here keeps its last good value from the previous second.
 _STICKY = {
@@ -953,6 +1036,8 @@ def build_snapshot():
 
     release = read_release()
 
+    node_up = node_uptime()
+    note_node_start(node_up)
     snapshot = {
         "online": online or bool(status_obj.get("head_epoch")),
         "source": "local" if source_url == RPC_URL else "public",
@@ -1002,7 +1087,9 @@ def build_snapshot():
             # quote the same efficiency instead of 0.5x vs 104%
             "recent_sealed": epoch["recent_sealed"],
             "recent_total": epoch["recent_total"],
-            "node_uptime_seconds": node_uptime(),
+            "node_uptime_seconds": node_up,
+            # service starts the sampler has seen (see note_node_start)
+            "node_restarts": node_restarts_summary(),
         },
         "peers": peer_obj,
         "release": release,

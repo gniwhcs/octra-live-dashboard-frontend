@@ -498,6 +498,22 @@ function update(data) {
     nodeNote.title = hasHost ? `machine up ${duration(hostUptime)}` : '';
     nodeNote.hidden = !hasHost;
   }
+  // restarts: the service starts the dashboard's own sampler has seen, so the
+  // count is what this process could observe (the tooltip says since when)
+  const restartsNote = $('uptime-restarts');
+  if (restartsNote) {
+    const rs = performance.node_restarts || {};
+    const d7 = Number(rs.count_7d);
+    if (Number.isFinite(d7)) {
+      restartsNote.textContent = (d7 === 0 ? 'no restarts' : `${num(d7)} restart${d7 === 1 ? '' : 's'}`) + ' in 7 d';
+      const since = rs.tracked_since ? new Date(rs.tracked_since * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '';
+      restartsNote.title = `octra-node starts seen by this dashboard: ${num(Number(rs.count_24h) || 0)} in the last 24 h, `
+        + `${num(d7)} in the last 7 d` + (since ? ` · tracking since ${since}` : '');
+      restartsNote.hidden = false;
+    } else {
+      restartsNote.hidden = true;
+    }
+  }
   countTo('epochs-proposed', performance.epochs_proposed, v => num(Math.round(v)));
   renderProposedShare(performance, stakeShare);
 
