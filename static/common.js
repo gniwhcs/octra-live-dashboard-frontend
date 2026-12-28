@@ -184,6 +184,31 @@ function renderConnection(elementId, dotId, state) {
   if (dot) dot.className = 'live-dot ' + dotClass;
 }
 
+// Draw a chart svg at its REAL CSS pixel size: the viewBox is set to the box the
+// svg actually fills instead of a fixed design size stretched to fit, so the
+// 10px axis labels stay 10px on a phone (a 1000-unit viewBox scaled them to
+// ~4px) and the plot keeps the proportions of the cpu canvas beside it. Every
+// chart on the three pages goes through this: the node page's rank trend and
+// the decentralization page's cumulative / lorenz / trend.
+//   spec.height / spec.narrowHeight: px, or width => px; narrowHeight is used
+//   below spec.break (560px). `narrow` is returned so a chart can also tighten
+//   its gutters and thin its tick labels.
+function chartFrame(svgEl, spec) {
+  const s = spec || {};
+  const rect = svgEl.getBoundingClientRect();
+  const W = Math.max(s.minWidth || 240, Math.round(rect.width) || s.fallback || 1000);
+  const narrow = W < (s.break || 560);
+  const size = narrow && s.narrowHeight ? s.narrowHeight : s.height;
+  const H = Math.round(typeof size === 'function' ? size(W) : size);
+  svgEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  return { W, H, narrow };
+}
+
+// the plot height a phone gets for a 30-min series chart: ~125px like the cpu
+// canvas, never below 120px (unreadable) or above 170px (taller than desktop
+// proportionally)
+const narrowPlotHeight = W => Math.max(120, Math.min(170, Math.round(W * 0.46)));
+
 // The node's own ranking trend: its rank among the active set, raw per sample
 // and as a trailing 8-sample (4 h) mean. Rank is inverted so "up" is always
 // better, and both lines share the one axis.
@@ -227,12 +252,8 @@ function drawRankTrend(trend, ids) {
 
   // width of the box the svg fills; narrow viewports get a shorter plot and
   // tighter gutters so the line keeps roughly the cpu chart's proportions
-  const box = svgEl.getBoundingClientRect();
-  const W = Math.max(240, Math.round(box.width) || 1000);
-  const narrow = W < 560;
-  const H = narrow ? Math.max(120, Math.min(170, Math.round(W * 0.46))) : 200;
+  const { W, H, narrow } = chartFrame(svgEl, { height: 200, narrowHeight: narrowPlotHeight });
   const L = narrow ? 30 : 44, R = narrow ? 16 : 46, T = narrow ? 12 : 14, B = narrow ? 24 : 28;
-  svgEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   const cw = W - L - R, ch = H - T - B;
   const t0 = series[0][0], t1 = series[series.length - 1][0] || t0 + 1;
   const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
