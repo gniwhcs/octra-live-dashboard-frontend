@@ -482,19 +482,21 @@ function update(data) {
     coresNote.textContent = cores ? `of ${num(cores)} cores` : '';
     coresNote.hidden = !cores;
   }
-  // two uptimes arrive: the machine's, and the octra-node service's. The tile
-  // says "host uptime" and shows the machine's; the service's is the smaller
-  // number an operator usually wants, so it goes in the note under it.
+  // two uptimes arrive: the octra-node service's, and the machine's. The tile is
+  // "node uptime": the service's own figure is the number an operator wants, so
+  // it is the big one, and the host's uptime sits beside it as the smaller note
+  // (a restart without a reboot then shows as node < host).
   const hostUptime = Number(host.uptime_seconds);
   const nodeUptime = Number(performance.node_uptime_seconds);
-  $('uptime').textContent = duration(hostUptime);
-  $('uptime').title = Number.isFinite(hostUptime) ? `machine up ${duration(hostUptime)}` : '';
+  const hasNode = Number.isFinite(nodeUptime) && nodeUptime > 0;
+  const hasHost = Number.isFinite(hostUptime) && hostUptime > 0;
+  $('uptime').textContent = hasNode ? duration(nodeUptime) : '—';
+  $('uptime').title = hasNode ? `the octra-node service has been up ${duration(nodeUptime)}` : '';
   const nodeNote = $('uptime-node');
   if (nodeNote) {
-    const hasNode = Number.isFinite(nodeUptime) && nodeUptime > 0;
-    nodeNote.textContent = hasNode ? `octra-node ${duration(nodeUptime)}` : '';
-    nodeNote.title = hasNode ? `the octra-node service has been up ${duration(nodeUptime)}` : '';
-    nodeNote.hidden = !hasNode;
+    nodeNote.textContent = hasHost ? `host ${duration(hostUptime)}` : '';
+    nodeNote.title = hasHost ? `machine up ${duration(hostUptime)}` : '';
+    nodeNote.hidden = !hasHost;
   }
   countTo('epochs-proposed', performance.epochs_proposed, v => num(Math.round(v)));
   renderProposedShare(performance, stakeShare);
