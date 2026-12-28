@@ -220,12 +220,12 @@ tr.own .star{display:inline}
       <div><dt>hhi / hhi norm</dt><dd>sum of squared weight shares × 10,000, floored at 10,000 ÷ n. <b>hhi norm</b> rescales past that floor: 0 = equal, 1 = one holder.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights: 0 = every validator equal, 1 = one holds everything; hhi norm is the same idea, less tail-sensitive.</dd></div>
       <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag below the diagonal means concentrated stake.</dd></div>
-      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.</dd></div>
+      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; a sustained rise means the chain is slowing.</dd></div>
       <div><dt data-def="seal" data-def-extra="The table counts them over 2,000 epochs.">seals (2k)</dt><dd>one epoch finalized by this validator: each epoch is closed by a weighted leader, and that node is its <code>finalized_by</code>. The table counts them over 2,000 epochs.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules drawn on the cumulative chart: the validator count where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
-      <div><dt>trend</dt><dd>half-hourly snapshots kept for a week; the trend chart plots the top-5 voting share and nakamoto ⅓ (dashed) across the week.</dd></div>
-      <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the active set. expected, and the table's seal shares, are normalised to this so the set sums to it.</dd></div>
+      <div><dt>trend</dt><dd>half-hourly snapshots kept for a week; the chart plots the top-5 voting share against nakamoto ⅓ (dashed).</dd></div>
+      <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the active set; expected and the table's seal shares are normalised to it so the set sums to it.</dd></div>
     </dl>
   </section>
 
