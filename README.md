@@ -94,6 +94,12 @@ Rules worth keeping in mind when editing:
 - **Tables fit; they do not scroll sideways.** Header cells wrap, padding scales
   with the viewport, the address column is capped, and under 680 px both tables
   switch to the existing card layout.
+- **Long rankings show the top 20.** The performance chart, the ranking table
+  and the weight table each render 20 rows and one `.more-btn` bar under the list
+  opens the full set; the label carries the total (`show all 42 validators`, then
+  `show top 20 only (42 validators in the set)`). `common.js` `syncMore(id, total,
+  open, onToggle)` hides the bar when the set already fits and wires the toggle
+  to the page's own flag; sorting the performance table keeps the slice.
 - **Glossary entries earn their place.** A term belongs there only when the value
   behind it is on screen, the wording is checked against the code that computes
   it, and each entry stays about as long as its neighbours (one row's height is
