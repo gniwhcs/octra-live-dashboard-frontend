@@ -1,0 +1,237 @@
+# Response schemas
+
+The JSON the three `/api/*` endpoints return, as served by `server.py`.
+Individual fields are optional — the UI renders `—` for missing values — but
+responses must stay fast (a few ms) and must not return zeros or empty objects
+on transient upstream errors.
+
+## Snapshot — `GET /api/snapshot`
+
+```jsonc
+{
+  "online": true,                       // drives the LIVE / DEGRADED / OFFLINE pill
+  "generated_at": 1797963098.86,
+  "source": "local",                    // local node RPC or the public fallback
+
+  "status": {                           // node_status
+    "validator": "oct…", "current_epoch": 2845124, "head_epoch": 2845123,
+    "state_root": "…64 hex…", "timestamp": 1797963098.86,
+    "wallet_duty": "waiting", "network_version": "v3.0.0-irmin"
+  },
+  "wallet": { "balance": 55.28, "nonce": 15801 },
+
+  "validator": {                        // octra_validatorSetProof
+    "validators": [ { "address": "oct…", "weight": "250000000000" } ],
+    "n": 40, "f": 13, "quorum": 27, "validator_set_hash": "…",
+    "scheduled": { "activate_epoch": "…", "weighted": true, "count": 40,
+                   "addresses": [ "oct…", … ] }     // optional, next set
+  },
+  "enrollment": {                       // octra_validatorEnrollment
+    "state": "ready",                   // absent | bonded | ready | exiting
+    "bond": 300000000000,               // raw units (1 OCT = 1e6)
+    "bonded_epoch": "2771773", "ready_epoch": "2772036",
+    "exit_epoch": "…", "withdraw_epoch": "…",
+    "duty": { "automatic": true, "last_pulse": "…", "max_gap": "8", "required_span": "64" }
+  },
+  "rewards": {
+    "total": 46.865112, "total_raw": 46865112, "total_oct": "46.865112",
+    "updated_at": 1797963096265        // unix ms; fresh < 15 s reads as "live"
+  },
+  "network": {
+    "recent_cadence_seconds": 5.51, "recent_cadence_p95_seconds": 11.1,
+    "participation_low_epoch": 2845092, "participation_high_epoch": 2845123,
+    "participation_marks": [2845108], "participation_total": 32, "participation_count": 6
+  },
+
+  "rank_trend": {                       // this node's own place in /performance
+    "address": "oct…",
+    "series": [[1797961200, 9, 96.2], [1797963000, 7, 95.8]],   // [t, rank, score]
+    "deltas": {                         // places gained/lost, lower rank is better
+      "day":  { "rank": 3, "avg_rank": 1.2, "score": 4.2, "hours": 24.1 },
+      "week": { "rank": null, "avg_rank": null, "score": null, "hours": null }
+    },
+    "oldest": { "rank": -11, "avg_rank": 3.1, "score": null, "hours": 15.3, "usable": true },
+    "span_seconds": 54997
+  },
+
+  "performance": {
+    "epochs_proposed": 1989,            // lifetime, finalized_by == this identity
+    "epochs_since_bonded": 73351,
+    "recent_sealed": 110, "recent_total": 2000,
+    "node_uptime_seconds": 330302,
+    "node_restarts": { "count_24h": 0, "count_7d": 1, "count_total": 1,
+                       "last_start": 1798404680, "tracked_since": 1798404680 }
+  },
+
+  "peers": {                            // octra_consensusPeerStates
+    "voting": true, "voting_reason": null,
+    "round_state": { "epoch_id": "…", "round": 0, "step": "propose|prevote|precommit" },
+    "round_peer_count": 0, "round_agreed": false,
+    "round_votes": {
+      "quorum": 16, "quorum_weight": "3014488666667",
+      "prevotes": { "voters": 16, "weight": "3037000000000" },   // or null
+      "precommits": null
+    },
+    "reachable_validators": 0,          // set members heard from in the last 2 min
+    "peer_states_known": 0, "p2p_diagnostics": { "connected": 12, "known": 40 }
+  },
+
+  "host": {
+    "memory_total_bytes": 8900000000, "memory_used_bytes": 1500000000, "memory_used_pct": 17.0,
+    "disk_total_bytes": 1000000000000, "disk_used_bytes": 106000000000, "disk_used_pct": 10.6,
+    "cpu_used_pct": 7.58,
+    "cpu_history": [ 4.1, 7.6 ],        // up to 61 samples at 1 s = the 60 s axis
+    "load_1m": 0.52, "cpu_count": 4, "uptime_seconds": 86000
+  },
+
+  "price": {                            // OCT/USD from the on-chain oracle
+    "usd": 0.01460471, "change_24h": null, "updated_at": 1798476668,
+    "quote_epoch": 2934081, "pair": "oct-usd", "source": "oracle"
+  },
+  "release": {
+    "repo": "octra-labs/lite_node", "repo_url": "https://github.com/octra-labs/lite_node",
+    "branch": "mainnet", "commit": "049f9410…", "commit_at": "2026-12-18T19:04:36Z"
+  }
+}
+```
+
+`rank_trend.series` is one sample per half hour, up to 336 (a week); the page
+draws the rank and a trailing 4 h mean. `price.change_24h` compares the current
+quote with the dashboard's own oracle sample from 24 h earlier, so it stays
+`null` until a day of samples exists.
+
+## Performance — `GET /api/performance`
+
+```jsonc
+{
+  "generated_at": 1797963100.12, "source": "local",
+  "current_epoch": 2845109, "head_epoch": 2845108,
+  "release": { …same build stamp as the snapshot… },
+  "network_version": "v3.0.0-irmin",
+  "recent_cadence": { "median": 3.98, "p95": 6.77 },
+  "own_address": "oct…", "own_label": "SCHNODE",
+  "validator_count": 40, "quorum": 27, "f": 13,
+  "total_weight_oct": 5505118.9, "hhi": 766,
+  "opening": {                          // the chain's opening validator set
+    "label": "bootstrap", "count": 7, "stake_oct": 3450000.0, "share_pct": 62.7,
+    "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS"
+  },
+  "window": {                           // the 2,000-epoch scoring window
+    "epochs": 2000, "first": 2843110, "last": 2845109,
+    "hours": 2.52, "seconds": 9068.4, "attributed_epochs": 1958,
+    "cadence_median_seconds": 4.4, "cadence_p95_seconds": 12.9,
+    "tx_per_epoch_mean": 10.78, "tx_per_epoch_median": 6.0,
+    "tx_per_epoch_cap": 12.28, "tx_total": 21558
+  },
+  "summary": {
+    "median_score": 93.6, "mean_score": 85.7, "p25_score": 86.2, "p75_score": 95.3,
+    "median_efficiency_pct": 103.6, "median_raw_score": 90.8,
+    "healthy": 31, "degraded": 6, "at_risk": 3, "stale": 5,
+    "new_validators": 0, "established_validators": 40, "low_confidence": 27,
+    "top5_seal_share_pct": 50.4, "share_distribution_seen": false
+  },
+  "validators": [                       // one row per active-set member
+    {
+      "address": "oct…", "label": "", "category": "",     // "bootstrap" for the opening set
+      "weight": 270000.0, "share_pct": 4.905,
+      "bonded_epoch": 2793149, "epochs_in_window": 2000, "is_new": false,
+      "sealed": 99, "expected": 97.6, "efficiency_pct": 101.5,
+      "last_sealed_epoch": 2845094, "epochs_since": 15,
+      "max_gap": 99, "expected_gap": 20.4,
+      "tx": 1278, "tx_per_epoch": 12.9, "tx_rate_shrunk": 12.28,
+      "rewards_raw": 10536, "rewards_proposer_raw": 10536, "rewards_share_raw": 0,
+      "availability": 1.0, "recency": 1.0, "consistency": 1.0, "throughput": 1.0,
+      "consistency_baseline": 0.865, "confidence": 0.908, "low_confidence": false,
+      "raw_score": 100.0, "score": 99.7, "rank": 1
+    }
+  ],
+  "history": [ { "t": 1797961200, "med": 90.8, "top5": 50.4, "lowconf": 27 } ],
+  "deltas": { "day": { "med": 0.4, "top5": -0.7, "lowconf": 0 },
+              "week": { "med": null, "top5": null, "lowconf": null } },
+  "oldest": { "med": -0.2, "top5": -4.0, "hours": 15.3, "usable": true },
+  "rank_history": { "oct…": [[1797961200, 1]] },     // per validator, last 24 h
+  "rank_trend": { …same object as the snapshot's… }
+}
+```
+
+`history` keeps one point per 30 min for 7 days. A `null` delta means the store
+has no sample that old yet.
+
+**Scoring.** `raw_score = 100 × (0.45·availability + 0.20·recency + 0.20·consistency + 0.15·throughput)`,
+then the optimistic excess over the field median is shrunk by sample size
+(`SCORE_PRIOR` = 25 seals):
+
+    score = raw − (1 − sealed / (sealed + 25)) · max(0, raw − median(raw))
+
+Equal scores break by `confidence` (0.75 or below flags `low_confidence`, i.e.
+under ~30 seals). `expected` integrates the weight each validator actually held
+in each epoch of the window (bond history from `octra_transactionsByEpoch`), so
+a mid-window bond is not scored as missed seals. `throughput` is tx/seal shrunk
+toward the network median and divided by the 90th percentile, capped at 1.
+`consistency` is `pass_rate ÷ (1 − e⁻²)`, the share of inter-seal gaps within 2×
+the expected gap normalised so a healthy validator reads 1.0. `rewards_raw`
+sums every role in `reward_recipients` (proposer fee plus the periodic
+validator share). Details and rationale: [design-notes.md](design-notes.md).
+
+## Decentralization — `GET /api/decentralization`
+
+```jsonc
+{
+  "generated_at": 1797963100.12, "source": "local",
+  "current_epoch": 2845109, "head_epoch": 2845108,
+  "release": { …same build stamp… },
+  "network_version": "v3.0.0-irmin",
+  "recent_cadence": { "median": 3.98, "p95": 6.77 }, "cadence_seconds": 3.22,
+  "own_address": "oct…", "own_label": "SCHNODE",
+  "validator_count": 40, "quorum": 27, "f": 13, "weighted": true,
+  "total_weight_oct": 5505118.9,
+  "opening": { "label": "bootstrap", "count": 7, "stake_oct": 3450000.0,
+               "share_pct": 62.7, "source": "…" },
+  "nakamoto":       { "third": 4, "half": 6, "twothird": 7 },   // by voting weight
+  "nakamoto_seals": { "third": 4, "half": 5, "twothird": 7 },   // by epochs finalized
+  "hhi": 766, "hhi_min": 250.0,         // Σ share² ×10⁴, floor 10⁴/n
+  "hhi_norm": 0.052,                    // (hhi − floor) ÷ (10⁴ − floor): 0 equal, 1 one holder
+  "gini": 0.6708,
+  "effective_validators": 13.1,         // 1 ÷ Σ share²
+  "top_shares": { "one": 9.99, "three": 29.97, "five": 49.95, "seven": 69.03,
+                  "ten": 82.11, "fifteen": 91.76, "twenty": 95.36 },
+  "owners": [                           // stake ranking, one row per validator
+    { "rank": 1, "address": "oct…", "label": "", "category": "bootstrap",
+      "weight": 550000.0, "share_pct": 9.99, "cumulative_pct": 9.99,
+      "bonded_epoch": 2632988, "seals": 187, "seal_share_pct": 9.55 }
+  ],
+  "cumulative": [ { "k": 1, "pct": 9.991 } ],        // top-k cumulative weight %
+  "lorenz":     [ { "x": 0.0, "y": 0.0 } ],          // bottom-x % → weight %
+  "buckets":    [ { "label": "< 20k", "lo": 0, "hi": 20000, "count": 16, "share_pct": 2.97 } ],
+  "operators": {                        // validators grouped by OCTRA_DASH_OPERATORS
+    "mapped": 0, "entities": 41, "merged": 0,
+    "nakamoto": { "third": 4, "half": 6, "twothird": 7 },
+    "hhi": 753, "gini": 0.6708, "effective": 13.3,
+    "top": [ { "name": "oct1W6FTkU…", "weight": 550000.0, "share_pct": 9.9, "validators": 1 } ]
+  },
+  "history": [ { "t": 1797972974, "hhi": 753, "hhi_norm": 0.05, "nakamoto": 4,
+                 "top1": 9.9, "top5": 49.4, "top10": 82.0, "effective": 13.3, "gini": 0.67 } ],
+  "deltas": { "day": { "hhi": null, "nakamoto": 0, "top1": null, "top5": null, "effective": null },
+              "week": { "hhi": null, "nakamoto": null, "top1": null, "top5": null, "effective": null } },
+  "oldest": { "hhi": -33, "nakamoto": 0, "top1": -0.7, "top5": -1.52, "effective": 0.7,
+              "hours": 17.0, "usable": true },
+  "seals_window": { "epochs": 2000, "first": 2843110, "last": 2845109, "attributed": 1958 },
+  "new_validators": 0, "scheduled": { "activate_epoch": "2845110", "count": 40 },
+  "comparison": {                       // other-chain context, cached 30 min
+    "metric": "nakamoto 1/3",
+    "source": "nakaflow.io (Chainflow Nakamoto Coefficient Tracker)",
+    "chains": [ { "name": "Avalanche", "nakamoto": 25, "kind": "major" },
+                { "name": "Namada", "nakamoto": 4, "kind": "privacy" },
+                { "name": "Bitcoin", "nakamoto": 2, "kind": "pow",
+                  "note": "mining pools · 16 pools · 895 blocks" },
+                { "name": "Octra", "nakamoto": 4, "kind": "octra" } ],
+    "octra_rank": 17, "total": 23, "beats": 7, "median_other": 9
+  }
+}
+```
+
+`kind` is `major`, `privacy`, `pow` or `octra`; chain names and pool notes are
+third-party text and must be kept short and plain. `history` keeps one point per
+30 min for 7 days; the trend chart hides itself until there are two samples.
+Nothing on the page reads `nakamoto_seals`, `scheduled`, `oldest` or `operators`
+today — they are shipped for other consumers.
