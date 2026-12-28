@@ -1026,7 +1026,8 @@ PERF_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_PERF_HISTORY",
     str(STATE_FILE.with_name("performance-history.json"))))
 PERF_HISTORY_BUCKET = 1800        # one point per 30 minutes
 PERF_HISTORY_KEEP = 7 * 86400     # one week of history
-RANK_HISTORY_POINTS = 48         # ranks shipped to the page: 24 h of samples
+RANK_HISTORY_POINTS = 48         # per-validator ranks shipped to /performance: 24 h
+RANK_TREND_POINTS = 336          # own rank trend shipped to the node page: a week
 RANK_AVG_WINDOW = 8              # trailing average of the rank: 8 samples = 4 h
 _PERF_HISTORY = {"rows": None, "saved_at": 0.0, "lock": threading.Lock()}
 
@@ -1782,7 +1783,10 @@ def snapshot_current_epoch():
 
 def snapshot_rank_trend():
     """This validator's own position in the /performance ranking, over the same
-    half-hourly history that page plots.
+    half-hourly history that page plots, back to the full week the store keeps
+    (RANK_TREND_POINTS). The per-validator history shipped to /performance stays
+    at RANK_HISTORY_POINTS: that page only compares against six hours ago, while
+    the node page's trend chart is the one read across days.
 
     The node page shows one node, so it needs one series rather than the set
     median: this address's rank and score per sample. Ranks come from the
@@ -1793,7 +1797,7 @@ def snapshot_rank_trend():
     address = load_address()
     if not address:
         return None
-    rows = perf_history()[-RANK_HISTORY_POINTS:]
+    rows = perf_history()[-RANK_TREND_POINTS:]
     series = []
     for r in rows:
         rank = score = None
@@ -1834,7 +1838,10 @@ def snapshot_rank_trend():
     for label, secs in (("day", 86400), ("week", 7 * 86400)):
         back = at(secs)
         # a baseline less than an hour old is the same reading, not movement
-        if back is None or newest[0] - back[0][0] < 3600:
+        # (back is (index, point); the point's own timestamp is back[1][0] —
+        # the old code dereferenced the index as if it were the point, which
+        # only ever ran once the series reached back a day)
+        if back is None or newest[0] - back[1][0] < 3600:
             deltas[label] = {"rank": None, "avg_rank": None, "score": None, "hours": None}
             continue
         bi, b = back

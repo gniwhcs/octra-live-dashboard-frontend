@@ -92,7 +92,7 @@
     </section>
 
     <section class="panel" id="ranktrendpanel" hidden>
-      <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the /performance ranking · half-hourly, last 24 h</small></div></div>
+      <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the /performance ranking · half-hourly, last 7 days</small></div></div>
       <div class="panel-body">
         <div class="legend" id="ranktrendlegendkey"><span><i></i>rank, lower is better</span><span id="ranktrendlegend-avg"><i class="dash avg"></i>4 h average, dashed</span></div>
         <svg id="ranktrend" viewBox="0 0 1000 200"></svg>
@@ -121,7 +121,7 @@
         <div><dt>load average</dt><dd>the host's 1-minute run queue, with the core count it is measured against; above the core count, work is queueing up.</dd></div>
         <div><dt>host uptime / octra-node</dt><dd>machine uptime, with the node service's own uptime beside it as the smaller figure, so a restart without a reboot shows.</dd></div>
         <div><dt>cpu usage</dt><dd>host processor utilisation, sampled once a second across a rolling 60-second window; the node's own share is not separated.</dd></div>
-        <div><dt>rank trend</dt><dd>this node's place in the /performance ranking over time; the dashed line is its 4 h mean, and lower on the chart is better.</dd></div>
+        <div><dt>rank trend</dt><dd>this node's place in the /performance ranking over time, half-hourly for the last week; the dashed line is its 4 h mean, and lower on the chart is better.</dd></div>
         <div><dt>price ticker</dt><dd>OCT in USD from CoinGecko, refreshed every 30 seconds, with the 24-hour move beside it; it prices the dashboard only.</dd></div>
         <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback, shown as the badge beside the connection state.</dd></div>
       </dl>

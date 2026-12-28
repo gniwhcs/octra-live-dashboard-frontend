@@ -188,11 +188,33 @@ function renderConnection(elementId, dotId, state) {
 // and as a trailing 8-sample (4 h) mean. Rank is inverted so "up" is always
 // better, and both lines share the one axis.
 //
-// One implementation for the two pages that show it — the node page's "rank
-// trend" panel and /performance's "ranking trend" panel. They plot the same
-// series from the same helper with the same wording; only the element ids
-// differ, so the two charts cannot drift apart the way the hero once did.
+// The node page's "rank trend" panel and /performance's "ranking trend" panel
+// plot the same series from this one helper with the same wording; only the
+// element ids differ, so the two charts cannot drift apart the way the hero
+// once did.
+//
+// The plot is drawn in REAL CSS pixels (the viewBox is the measured box, not a
+// fixed 1000x200 stretched to fit). The cpu canvas beside it keeps its 8px
+// labels and 125px height on a phone; a scaled viewBox shrank these 10px labels
+// to ~4px and the plot to ~70px there. Measuring means one unit is one pixel,
+// so type and stroke widths stay the same on every viewport.
+let rankTrendInput = null;
+let rankTrendTimer = null;
+function scheduleRankTrendRedraw() {
+  if (rankTrendTimer || !rankTrendInput) return;
+  rankTrendTimer = setTimeout(() => {
+    rankTrendTimer = null;
+    if (rankTrendInput) drawRankTrend(rankTrendInput.trend, rankTrendInput.ids);
+  }, 120);
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', scheduleRankTrendRedraw);
+
 function renderRankTrend(trend, ids) {
+  rankTrendInput = { trend, ids };
+  drawRankTrend(trend, ids);
+}
+
+function drawRankTrend(trend, ids) {
   const id = ids || {};
   const panel = $(id.panel || 'ranktrendpanel');
   const svgEl = $(id.svg || 'ranktrend');
@@ -203,7 +225,14 @@ function renderRankTrend(trend, ids) {
   if (series.length < 2) { panel.hidden = true; return; }
   panel.hidden = false;
 
-  const W = 1000, H = 200, L = 44, R = 46, T = 14, B = 28;
+  // width of the box the svg fills; narrow viewports get a shorter plot and
+  // tighter gutters so the line keeps roughly the cpu chart's proportions
+  const box = svgEl.getBoundingClientRect();
+  const W = Math.max(240, Math.round(box.width) || 1000);
+  const narrow = W < 560;
+  const H = narrow ? Math.max(120, Math.min(170, Math.round(W * 0.46))) : 200;
+  const L = narrow ? 30 : 44, R = narrow ? 16 : 46, T = narrow ? 12 : 14, B = narrow ? 24 : 28;
+  svgEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
   const cw = W - L - R, ch = H - T - B;
   const t0 = series[0][0], t1 = series[series.length - 1][0] || t0 + 1;
   const xs = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
@@ -240,7 +269,7 @@ function renderRankTrend(trend, ids) {
   let lastRank = null;
   for (let i = 0; i <= 3; i++) {
     const y = T + ch * i / 3;
-    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#0000db" stroke-opacity=".12"/>';
+    svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="#d9d9fa" stroke-width="1" stroke-dasharray="2 4"/>';
     const rankLbl = '#' + rankTick(i);
     if (rankLbl !== lastRank) {
       svg += '<text x="' + (L - 6) + '" y="' + (y + 3) + '" text-anchor="end" class="lbl">' + rankLbl + '</text>';
@@ -261,7 +290,9 @@ function renderRankTrend(trend, ids) {
     svg += '<path d="' + pts.join(' ') + '" fill="none" stroke="#b35c00" stroke-width="1.6" stroke-dasharray="4 3"/>';
   }
   const spanS = t1 - t0;
-  const spanLbl = spanS >= 3600 ? fmt(spanS / 3600, 1) + ' h ago'
+  // a week-long series reads better in days than as "168.0 h ago"
+  const spanLbl = spanS >= 2 * 86400 ? fmt(spanS / 86400, 1) + ' d ago'
+    : spanS >= 3600 ? fmt(spanS / 3600, 1) + ' h ago'
     : spanS >= 60 ? Math.round(spanS / 60) + ' min ago' : 'just now';
   svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + spanLbl + '</text>';
   svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
