@@ -20,8 +20,13 @@
 .crow .cname .chip.boot{border-color:#0f6f6f;color:#0f6f6f}
 .crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18);z-index:2;pointer-events:none}
 .crow .ctrack .seg{display:block;height:100%;float:left;position:relative;z-index:1}
-.chartlegend .bootlegend{color:#0f6f6f;border:1px solid #0f6f6f;padding:0 6px;margin-left:8px;vertical-align:1px;display:inline-block}
-.chartlegend .bootlegend[hidden]{display:none}
+.bootlegend{display:inline-block;color:#0f6f6f;border:1px solid #0f6f6f;padding:1px 7px;font:10px "DM Mono",monospace;white-space:nowrap;letter-spacing:.02em}
+.bootlegend[hidden]{display:none}
+/* the chips the ranking rows carry get their own key in the panel header:
+   on a wide screen it sits right of the description, on a phone it wraps below it */
+.panel-title.rankhead{flex-wrap:wrap;gap:10px 24px}
+.rankhead>div{flex:1 1 280px;min-width:0}
+.rankhead .bootlegend{flex:none;align-self:flex-start}
 th.sortable{cursor:pointer;user-select:none}
 th.sortable:hover{text-decoration:underline}
 th.sortable.on{color:var(--ink)}
@@ -147,11 +152,11 @@ tr.openrow td{background:var(--soft)}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw composite score (0–100) split into its four components (availability 45% · recency 20% · consistency 20% · throughput 15%), and the dark marker over it is the composite score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#696969">low confidence</b> = confidence under 75 % · each component is defined in the glossary below</small></div></div></div></div>
+    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw composite score (0–100) split into its four components (availability 45% · recency 20% · consistency 20% · throughput 15%), and the dark marker over it is the composite score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#696969">low confidence</b> = confidence under 75 % · each component is defined in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
     <div class="panel-body">
       <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="dash"></i>healthy threshold 80</span><span><i class="dash" style="border-top-color:#007834"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
-      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score · dark marker = composite score after shrink · blue dashed = healthy threshold 80 · green dashed = consistency baseline · sealed / expected is in the table below<span id="bootlegend" class="bootlegend" hidden></span></span></div>
+      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score · dark marker = composite score after shrink · blue dashed = healthy threshold 80 · green dashed = consistency baseline · sealed / expected is in the table below</span></div>
     </div>
   </section>
 
