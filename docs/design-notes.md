@@ -102,8 +102,14 @@ shrinks. They were not always one table: the cumulative voting weight chart used
 2.5 and the Lorenz curve 1.8 while the rank trend, the trend chart and the cpu
 chart used 2, so the same kind of line read at three weights across the site.
 Guides and reference lines (grids, cumulative thresholds, the Lorenz diagonal,
-the cpu axis) are 1 px everywhere, and the legend swatches stay 3 px solid /
-1 px dashed: a swatch is a key, not a data line.
+the cpu axis) are 1 px everywhere. The legend keys carry the same weights, so a
+swatch and the line it names cannot disagree: `.legend i.line` is 2 px, the
+dashed comparison key `.legend i.dash.avg` is a 1.6 px repeating gradient with
+the chart's own 4/3 dash (a 1.6 px border would snap to a whole device pixel),
+and the guide key `.legend i.dash` stays the 1 px dashed rule. Block keys — the
+stacked-bar components, the comparison bars, the bucket bars — are still 3 px
+slabs because the bars they name are thick; only the marker key (`.legend
+i.mark`) is its own size.
 
 `renderRankTrend` lives in `common.js` and draws the node's rank chart for the
 node page's `rank trend` panel, taking the panel/svg/footer/legend ids as an

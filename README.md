@@ -104,7 +104,8 @@ Rules worth keeping in mind when editing:
   `STROKE_DASH = 1.6`, `STROKE_GUIDE = 1`; the rank trend, cpu usage, cumulative
   weight, Lorenz and trend charts all draw at their measured CSS pixel box, so
   these are CSS pixels at every viewport width. Guides and reference lines are
-  the only 1 px lines.
+  the only 1 px lines. The legend keys use the same weights (`.legend i.line`
+  2 px, `i.dash.avg` 1.6 px dashed, `i.dash` 1 px guide); bar keys stay 3 px.
 - **Glossary entries earn their place.** A term belongs there only when the value
   behind it is on screen, the wording is checked against the code that computes
   it, and each entry stays about as long as its neighbours (one row's height is
