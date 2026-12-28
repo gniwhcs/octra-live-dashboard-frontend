@@ -114,14 +114,29 @@ shrinks. They were not always one table: the cumulative voting weight chart used
 2.5 and the Lorenz curve 1.8 while the rank trend, the trend chart and the cpu
 chart used 2, so the same kind of line read at three weights across the site.
 Guides and reference lines (grids, cumulative thresholds, the Lorenz diagonal,
-the cpu axis) are 1 px everywhere. The legend keys carry the same weights, so a
-swatch and the line it names cannot disagree: `.legend i.line` is 2 px, the
-dashed comparison key `.legend i.dash.avg` is a 1.6 px repeating gradient with
-the chart's own 4/3 dash (a 1.6 px border would snap to a whole device pixel),
-and the guide key `.legend i.dash` stays the 1 px dashed rule. Block keys — the
-stacked-bar components, the comparison bars, the bucket bars — are still 3 px
-slabs because the bars they name are thick; only the marker key (`.legend
-i.mark`) is its own size.
+the cpu axis) are 1 px everywhere.
+
+The legend keys use one vocabulary, so a swatch and the thing it names cannot
+disagree. Every key is 16 px wide and `.legend > span` is `inline-flex` with
+`align-items: center`, which is what centres a 1 px guide and a 14 px marker on
+the same line without the `vertical-align` / `margin-bottom` nudges that used to
+put the thinner keys 0.5 px above the rest. Weights: `.legend i.line` 2 px
+(solid series), `.legend i.dash` 1.6 px (dashed comparison series),
+`.legend i.guide` 1 px (reference line), `.legend i` 3 px (block key for a bar),
+`.legend i.mark` 5x14 px. Dashes are a `repeating-linear-gradient`, never a
+dashed border: a 1.6 px border snaps to a whole device pixel, and a border dash
+has a browser-defined length, so the old `.dash` keys read differently in
+Chrome and Firefox. `.dash` carries the charts' 4/3 dash and `.guide` their 4/4
+dash, the same `stroke-dasharray` the svg draws. The marker key is the chart's
+own gradient (white 20 %, ink 60 %, white 20 %) at the bar's 14 px height, so
+it reads as the tick it names rather than a black block.
+
+Colours are classes, not inline styles, and each one is the variable the chart
+uses: `c-blue2` (--blue2), `c-good` (--good), `c-warn` (--warn), `c-bad`
+(--bad), `c-muted` (--muted), `c-orange` (#b35c00, the SCHNODE / second-series
+colour), `c-lilac` (#8f8fff, other chains), `c-slate` (#8a8a8a, mining pools).
+A dashed key takes its colour from `--sw`, which the class sets, so a `guide`
+or `dash` name only has to change its class to change both line and swatch.
 
 `renderRankTrend` lives in `common.js` and draws the node's rank chart for the
 node page's `rank trend` panel, taking the panel/svg/footer/legend ids as an
