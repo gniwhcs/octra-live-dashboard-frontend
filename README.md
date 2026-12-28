@@ -208,7 +208,7 @@ runs on the same host.
 
 **Endpoints** — `GET /`, `/performance`, `/decentralization` (static pages) and
 `GET /api/snapshot`, `/api/performance`, `/api/decentralization` (JSON, rebuilt
-in background threads every 1 s / 4 s / 4 s and served from memory). No POST, no
+in background threads every 1 s / 6 s / 6 s and served from memory). No POST, no
 passthrough: `/rpc` is 404 and every POST is 405.
 
 **Security notes**
@@ -229,7 +229,7 @@ passthrough: `/rpc` is 404 and every POST is 405.
 ## Data model
 
 Each page polls its endpoint from the same origin with `cache: 'no-store'`
-(`/` every 4 s, the sub-pages every 4 s for data and 30 s for the ticker). A
+(`/` every 6 s, the sub-pages every 6 s for data and 30 s for the ticker). A
 compatible backend must return the JSON described below. Individual fields are
 optional — the UI renders `—` for missing values — but responses must stay fast
 (a few ms) and must not return zeros or empty objects on transient upstream
