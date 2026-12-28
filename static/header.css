@@ -201,14 +201,17 @@ a.brand:hover h1{opacity:.75}
    pieces here. */
 .panel-body{padding:18px 24px 22px}
 .legend{font:10px DM Mono;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;padding:0 0 10px}
+/* block keys (bars, markers) are 3 px slabs; a key for a line carries that
+   line's weight instead, see .line and .dash.avg below */
 .legend i{display:inline-block;width:16px;height:3px;background:var(--blue);margin:0 5px 2px 0;vertical-align:middle}
+.legend i.line{height:2px;margin-bottom:3px}
 .legend i.good{background:var(--good)}
 .legend i.bad{background:var(--bad)}
 .legend i.dash{background:transparent;border-top:1px dashed var(--blue);height:0}
 /* the node page's rank trend draws its trailing average in the same orange the
    two sub-page charts use for their second series, so the key has to match the
    line: a blue swatch beside an orange dash reads as two different series */
-.legend i.dash.avg{border-top-color:#b35c00}
+.legend i.dash.avg{background:repeating-linear-gradient(90deg,#b35c00 0 4px,transparent 4px 7px);border-top:0;height:1.6px;margin-bottom:3px}
 /* dashed swatch for a dashed reference line, whatever its colour */
 .legend i.dash.bad{border-top-color:var(--bad)}
 .legend[hidden],.legend [hidden]{display:none}

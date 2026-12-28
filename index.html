@@ -15,7 +15,7 @@
 .host-panel .gauge-stats .uptime-notes i:not([hidden]){display:inline}
 .host-panel .gauge-stats .uptime-notes i:not([hidden])+i:not([hidden])::before{content:" · "}
 @media(max-width:680px){.host-panel .gauge-stats .uptime-notes{letter-spacing:-.02em}}</style>
-<link rel="stylesheet" href="static/header.css?v=19">
+<link rel="stylesheet" href="static/header.css?v=20">
   <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body>
@@ -101,7 +101,7 @@
     <section class="panel" id="ranktrendpanel" hidden>
       <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the /performance ranking · half-hourly, last 7 days</small></div></div>
       <div class="panel-body">
-        <div class="legend" id="ranktrendlegendkey"><span><i></i>rank, lower is better</span><span id="ranktrendlegend-avg"><i class="dash avg"></i>4 h average, dashed</span></div>
+        <div class="legend" id="ranktrendlegendkey"><span><i class="line"></i>rank, lower is better</span><span id="ranktrendlegend-avg"><i class="dash avg"></i>4 h average, dashed</span></div>
         <svg id="ranktrend" viewBox="0 0 1000 200"></svg>
         <div class="trendfoot" id="ranktrendfoot"></div>
       </div>

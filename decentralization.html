@@ -77,7 +77,7 @@ tr.own .star{display:inline}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .cell{min-height:120px;padding:18px 16px}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}}</style>
-<link rel="stylesheet" href="static/header.css?v=19">
+<link rel="stylesheet" href="static/header.css?v=20">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -145,7 +145,7 @@ tr.own .star{display:inline}
     <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard</small></div></div>
     <div class="panel-body">
       <div id="trendplot">
-        <div class="legend"><span><i></i>top-5 voting share (left)</span><span><i class="dash avg"></i>nakamoto ⅓ (right)</span></div>
+        <div class="legend"><span><i class="line"></i>top-5 voting share (left)</span><span><i class="dash avg"></i>nakamoto ⅓ (right)</span></div>
         <svg id="trend" viewBox="0 0 1000 200" role="img" aria-label="Top-5 share and Nakamoto coefficient over time"></svg>
       </div>
     </div>
@@ -160,7 +160,7 @@ tr.own .star{display:inline}
     <section class="panel">
       <div class="panel-title"><div><span>cumulative voting weight</span><small>share of total weight held by the top k validators · thresholds at ⅓, ½ and ⅔ mark the Nakamoto coefficients</small></div></div>
       <div class="panel-body">
-        <div class="legend"><span><i></i>cumulative voting weight</span><span><i class="dash bad"></i>⅓ / ½ / ⅔ thresholds</span></div>
+        <div class="legend"><span><i class="line"></i>cumulative voting weight</span><span><i class="dash bad"></i>⅓ / ½ / ⅔ thresholds</span></div>
         <svg id="cum" viewBox="0 0 1000 360" role="img" aria-label="Cumulative voting weight by top-k validators"></svg>
       </div>
     </section>
