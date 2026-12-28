@@ -144,7 +144,8 @@ td.addr{color:var(--muted)}
 tr.own td{background:#fff7e6}
 tr.own td.addr{color:#b35c00;font-weight:500}
 .chip{display:inline-block;margin-left:7px;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;letter-spacing:.02em;vertical-align:1px}
-.chip.own{background:#b35c00;color:#fff}
+/* the node's own label (SCHNODE) is an initialism, not a lowercase label */
+.chip.own{background:#b35c00;color:#fff;text-transform:uppercase}
 .chip.new{border-color:#1737f7;color:#1737f7}
 .chip.new.own{background:#1737f7;color:#fff}
 /* opening validator set: the addresses the official node config ships */
