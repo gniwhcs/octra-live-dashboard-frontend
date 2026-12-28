@@ -8,7 +8,12 @@
   <title>octra network — schnode validator node</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/style.css?v=136">
-  <link rel="stylesheet" href="static/header.css?v=15">
+  <style>.host-panel .gauge-stats .uptime-notes{display:block;font-style:normal;white-space:nowrap}
+.host-panel .gauge-stats .uptime-notes i{margin-top:0}
+.host-panel .gauge-stats .uptime-notes i:not([hidden]){display:inline}
+.host-panel .gauge-stats .uptime-notes i:not([hidden])+i:not([hidden])::before{content:" · "}
+@media(max-width:680px){.host-panel .gauge-stats .uptime-notes{letter-spacing:-.02em}}</style>
+<link rel="stylesheet" href="static/header.css?v=15">
   <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body>
@@ -81,7 +86,7 @@
         </div>
         <div class="gauge-stats">
           <span>1m load average <b id="load">—</b><i id="load-cores" hidden>cores</i></span>
-          <span>node uptime <b id="uptime">—</b><i id="uptime-node" hidden></i><i id="uptime-restarts" hidden></i></span>
+          <span>node uptime <b id="uptime">—</b><em class="uptime-notes"><i id="uptime-restarts" hidden></i><i id="uptime-node" hidden></i></em></span>
         </div>
         <div class="cpu-graph">
           <div class="cpu-graph-head"><div><span>cpu usage</span><small>rolling 60-second utilization</small></div><strong id="cpu-pct">—</strong></div>
