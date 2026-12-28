@@ -1926,7 +1926,10 @@ def performance_sampler():
                     _PERF["at"] = time.monotonic()
         except Exception:  # noqa: BLE001
             pass
-        time.sleep(4.0)
+        # one build per client poll: all three pages poll at REFRESH_MS (6 s,
+        # common.js), so a shorter loop would only re-serve a payload the
+        # browser already rendered
+        time.sleep(6.0)
 
 
 def snapshot_cadence():
@@ -2581,11 +2584,11 @@ def decentralization_sampler():
                     _DEC["at"] = time.monotonic()
         except Exception:  # noqa: BLE001
             pass
-        # matches the 4 s cadence all three pages poll at (and the performance
-        # sampler); the RPCs behind it are cached 1-5 s so the extra loop mostly
-        # re-reads the cache. A 6 s loop left every other poll serving a value
-        # the client had already rendered.
-        time.sleep(4.0)
+        # matches the 6 s cadence all three pages poll at (and the performance
+        # sampler): one build per poll. The RPCs behind it are cached 1-5 s, so
+        # a shorter loop mostly re-read the cache and every other poll served a
+        # value the client had already rendered.
+        time.sleep(6.0)
 
 
 def cached_decentralization():

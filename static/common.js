@@ -8,7 +8,7 @@
 
 // one refresh cadence for all three pages; the footer prints this same value so
 // the label can never drift from what the poller actually does
-const REFRESH_MS = 4000;
+const REFRESH_MS = 6000;
 
 const elements = new Map();
 const $ = id => {
@@ -104,7 +104,7 @@ function renderPrice(price) {
 
 // The two secondary pages poll the whole snapshot only for the ticker (every
 // 30 s, so the price cannot lag the main dashboard by much); the index page
-// already refetches the snapshot every 4 s and calls renderPrice directly.
+// already refetches the snapshot on REFRESH_MS and calls renderPrice directly.
 async function refreshPrice() {
   try {
     const res = await fetch('/api/snapshot', {cache: 'no-store'});
