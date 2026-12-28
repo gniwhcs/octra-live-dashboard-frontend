@@ -94,6 +94,9 @@ a.brand:hover h1{opacity:.75}
 .price-ticker strong{font-size:12px;font-weight:500}
 .price-ticker small.positive{color:var(--good)}
 .price-ticker small.negative{color:var(--bad)}
+/* quote older than five minutes: muted figure, dashed box, reason in the title */
+.price-ticker.stale{border-style:dashed}
+.price-ticker.stale strong,.price-ticker.stale small{opacity:.5}
 /* one box instead of three loose items: the connection state, the data source
    and the clock are all "how am I reading this page right now", so they share a
    single bordered pill with dotted dividers. Previously each was its own box

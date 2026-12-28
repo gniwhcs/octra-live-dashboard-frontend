@@ -85,7 +85,8 @@ on transient upstream errors.
   },
 
   "price": {                            // OCT/USD from the on-chain oracle
-    "usd": 0.01460471, "change_24h": null, "updated_at": 1798476668,
+    "usd": 0.01460471, "change_24h": null,
+    "updated_at": 1798476668,           // last successful read, unix seconds
     "quote_epoch": 2934081, "pair": "oct-usd", "source": "oracle"
   },
   "release": {
@@ -98,7 +99,10 @@ on transient upstream errors.
 `rank_trend.series` is one sample per half hour, up to 336 (a week); the page
 draws the rank and a trailing 4 h mean. `price.change_24h` compares the current
 quote with the dashboard's own oracle sample from 24 h earlier, so it stays
-`null` until a day of samples exists.
+`null` until a day of samples exists. `updated_at` is when the backend last
+read a fresh quote: the oracle only answers while its quote is under 60 epochs
+old, so during a posting gap the last value is kept and the page mutes the
+ticker once `updated_at` is more than five minutes behind.
 
 ## Performance — `GET /api/performance`
 

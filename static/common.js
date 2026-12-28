@@ -59,11 +59,29 @@ function usdPrice(value) {
   return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)}`;
 }
 
-function priceTitle(price) {
+// The oracle rewrites its quote about once a minute and get_price only answers
+// while the stored quote is under 60 epochs old (~4 min), so a ticker that has
+// not been re-read for five minutes is showing a stale quote: mute it and say
+// so in the tooltip rather than blanking the number.
+const PRICE_STALE_SECONDS = 300;
+
+function priceAgeSeconds(price) {
+  const t = Number(price && price.updated_at);
+  return Number.isFinite(t) && t > 0 ? Math.max(0, Math.floor(Date.now() / 1000 - t)) : null;
+}
+
+function fmtPriceAge(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+function priceTitle(price, age) {
   const parts = ['OCT/USD from the Arkenstone Labs oracle program'];
   const epoch = Number(price.quote_epoch);
   if (price.quote_epoch != null && Number.isFinite(epoch)) parts.push(`quoted at epoch ${fmt(epoch, 0)}`);
   if (price.updated_at) parts.push(`read ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`);
+  if (age != null && age > PRICE_STALE_SECONDS) parts.push(`stale: no fresh quote for ${fmtPriceAge(age)}`);
   return parts.join(' \u00b7 ');
 }
 
@@ -71,13 +89,17 @@ function renderPrice(price) {
   if (!price) return;
   const change = Number(price.change_24h);
   const known = price.change_24h != null && Number.isFinite(change);
+  const age = priceAgeSeconds(price);
+  const stale = age != null && age > PRICE_STALE_SECONDS;
+  const ticker = document.querySelector('.price-ticker');
+  if (ticker) ticker.classList.toggle('stale', stale);
   $('oct-price').textContent = usdPrice(price.usd);
   $('price-change').textContent = known ? `${change >= 0 ? '+' : ''}${fmt(change)}%` : '\u2014';
   $('price-change').className = known ? (change >= 0 ? 'positive' : 'negative') : '';
   $('price-change').title = known
     ? '24 h move: this quote against the dashboard\u2019s own sample from a day earlier'
     : '24 h move appears once the dashboard has a day of oracle samples';
-  if (price.usd != null) $('oct-price').title = priceTitle(price);
+  if (price.usd != null) $('oct-price').title = priceTitle(price, age);
 }
 
 // The two secondary pages poll the whole snapshot only for the ticker (every
