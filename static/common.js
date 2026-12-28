@@ -332,7 +332,7 @@ function drawRankTrend(trend, ids) {
   const both = (label, suffix) => {
     const v = d[label] || {};
     if (v.rank == null) return null;
-    const avg = v.avg_rank == null ? '' : ' (4 h avg ' + (v.avg_rank > 0 ? '+' : '') + fmt(v.avg_rank, 1) + ')';
+    const avg = v.avg_rank == null ? '' : ' (4 h average ' + (v.avg_rank > 0 ? '+' : '') + fmt(v.avg_rank, 1) + ')';
     return places(v.rank) + suffix.replace(' vs', avg + ' vs');
   };
   let caption = [both('day', ' vs day'), both('week', ' vs week')].filter(Boolean).join(' · ');
@@ -342,7 +342,7 @@ function drawRankTrend(trend, ids) {
   const oldest = (trend || {}).oldest;
   if (!caption && oldest && oldest.usable) {
     caption = places(oldest.rank)
-      + (oldest.avg_rank == null ? '' : ' (4 h avg ' + (oldest.avg_rank > 0 ? '+' : '') + fmt(oldest.avg_rank, 1) + ')')
+      + (oldest.avg_rank == null ? '' : ' (4 h average ' + (oldest.avg_rank > 0 ? '+' : '') + fmt(oldest.avg_rank, 1) + ')')
       + ' since ' + fmt(oldest.hours, 1) + ' h ago';
   }
   // the dashed line is a trailing mean, so a fractional value is expected and

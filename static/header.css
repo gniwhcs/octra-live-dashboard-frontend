@@ -206,6 +206,8 @@ a.brand:hover h1{opacity:.75}
    two sub-page charts use for their second series, so the key has to match the
    line: a blue swatch beside an orange dash reads as two different series */
 .legend i.dash.avg{border-top-color:#b35c00}
+/* dashed swatch for a dashed reference line, whatever its colour */
+.legend i.dash.bad{border-top-color:var(--bad)}
 .legend[hidden],.legend [hidden]{display:none}
 svg{display:block;width:100%;height:auto}
 .lbl{font:10px "DM Mono",monospace;fill:var(--muted)}

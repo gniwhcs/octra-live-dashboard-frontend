@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ffffff">
 <title>octra network — validator performance</title>
 <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="static/shared.css?v=3">
+<link rel="stylesheet" href="static/shared.css?v=4">
 <style>.statbox .strip dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
 /* six tiles, three columns: two full rows, so the dotted rules form an
    unbroken grid. The figures the hero row above already prints (median score,
@@ -17,22 +17,23 @@
 .statbox .cell{padding:22px 24px;min-height:132px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
 .statbox .cell:nth-child(3n+1){border-left:0}
 .statbox .cell:nth-child(-n+3){border-top:0}
-.crow .cname .chip.boot{border-color:#007834;color:#007834}
+.crow .cname .chip.boot{border-color:#0f6f6f;color:#0f6f6f}
 .crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18);z-index:2;pointer-events:none}
 .crow .ctrack .seg{display:block;height:100%;float:left;position:relative;z-index:1}
-.legend .bootlegend{color:#007834;border:1px solid #007834;padding:0 6px;margin-left:auto}
+.chartlegend .bootlegend{color:#0f6f6f;border:1px solid #0f6f6f;padding:0 6px;margin-left:8px;vertical-align:1px;display:inline-block}
+.chartlegend .bootlegend[hidden]{display:none}
 th.sortable{cursor:pointer;user-select:none}
 th.sortable:hover{text-decoration:underline}
 th.sortable.on{color:var(--ink)}
 /* combined chart: stacked component bar + a dark marker for the final score */
 .crow .ctrack .cmark{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.5px;z-index:4;pointer-events:none;background:linear-gradient(90deg,#fff 0 20%,#111 20% 80%,#fff 80%)}
-.legend i.mark{width:4px;height:10px;background:#111;vertical-align:-1px}
+.legend i.mark{width:5px;height:10px;background:#111;vertical-align:-1px}
 th .arrow{display:inline-block;margin-left:4px;opacity:.35;font-size:9px}
 th.sortable.on .arrow{opacity:1}
 /* the NEW chip is an initialism too; scoped to this page so the comparison
    chart's privacy chip (also class "chip new") keeps its lowercase word */
 .chip.new,.chip.new.own{text-transform:uppercase}
-.chip.boot.own{background:#007834;color:#fff}
+.chip.boot.own{background:#0f6f6f;color:#fff}
 td .rk{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.15}
 td .rk em{font-style:normal;font-size:9px;color:var(--muted)}
 td .rk em.up{color:var(--good)}
@@ -40,7 +41,7 @@ td .rk em.down{color:var(--bad)}
 /* data-source badge next to the connection pill (local node vs public RPC) */
 .badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px;letter-spacing:.02em;white-space:nowrap}
 /* low-confidence flag: the score rests on a thin sample */
-.chip.lowconf{border:1px dashed #c56700;color:#c56700;text-transform:lowercase}
+.chip.lowconf{border:1px dashed #696969;color:#696969;text-transform:lowercase}
 /* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
 /* tap-to-expand detail strip: ten facts in a fixed five-column grid, so the
    two rows are always full. The previous rules were worse in opposite
@@ -82,7 +83,7 @@ tr.openrow td{background:var(--soft)}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}.panel-note{padding:10px 16px 12px}}</style>
-<link rel="stylesheet" href="static/header.css?v=14">
+<link rel="stylesheet" href="static/header.css?v=15">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -120,10 +121,10 @@ tr.openrow td{background:var(--soft)}
       </div>
     </div>
     <div class="sync-card">
-      <div class="sync-ring" id="ring"><div><strong id="ring-val">—</strong><small>median score</small></div></div>
+      <div class="sync-ring" id="ring"><div><strong id="ring-val">—</strong><small>median composite score</small></div></div>
       <div class="sync-copy">
         <p>validator performance</p>
-        <strong>score 0–100</strong>
+        <strong>composite score 0–100</strong>
         <small>45% availability · 20% recency · 20% consistency · 15% throughput, shrunk to the field median</small>
         <div class="sync-quorum">
           <div><span>quorum / validators</span><small id="quorum-detail">2/3 of bonded stake</small></div>
@@ -146,11 +147,11 @@ tr.openrow td{background:var(--soft)}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw 0–100 score split into its four components (availability 45 % · recency 20 % · consistency 20 % · throughput 15 %), and the dark marker over it is the final score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#1737f7">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#007834">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#c56700">low confidence</b> = confidence under 75 % · each component is defined in the glossary below</small></div></div></div></div>
+    <div class="panel-title"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw composite score (0–100) split into its four components (availability 45% · recency 20% · consistency 20% · throughput 15%), and the dark marker over it is the composite score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#696969">low confidence</b> = confidence under 75 % · each component is defined in the glossary below</small></div></div></div></div>
     <div class="panel-body">
-      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="dash"></i>80 threshold</span><span><i class="dash" style="border-top-color:#007834"></i><span id="baselegend">consistency baseline ≈ 86.5 % → reads 1.0</span></span><span id="bootlegend" class="bootlegend" hidden></span></div>
+      <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="dash"></i>healthy threshold 80</span><span><i class="dash" style="border-top-color:#007834"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
-      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score · dark marker = final composite score · dashed = healthy threshold 80 · sealed / expected is in the table below</span></div>
+      <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score · dark marker = composite score after shrink · blue dashed = healthy threshold 80 · green dashed = consistency baseline · sealed / expected is in the table below<span id="bootlegend" class="bootlegend" hidden></span></span></div>
     </div>
   </section>
 
@@ -162,7 +163,7 @@ tr.openrow td{background:var(--soft)}
         <thead><tr>
           <th class="n sortable on" data-sort="rank">#<span class="arrow">▾</span></th>
           <th class="sortable" data-sort="address">validator<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="score">score<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="score">composite score<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="weight">weight (oct)<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="sealed">sealed / exp<span class="arrow">▾</span></th>
           <th class="n sortable" data-sort="efficiency_pct">efficiency<span class="arrow">▾</span></th>
@@ -183,13 +184,14 @@ tr.openrow td{background:var(--soft)}
       <div><dt data-def="seal">seal</dt><dd>one epoch finalized by this validator: each epoch is closed by a weighted leader, and that node is its <code>finalized_by</code>.</dd></div>
       <div><dt>sealed / expected</dt><dd>epochs finalized vs the number its weight predicts, integrated over the weight it actually held in each epoch of the window; 100 % is parity.</dd></div>
       <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the active set. expected, and the table's seal shares, are normalised to this so the set sums to it.</dd></div>
+      <div><dt>weight (oct)</dt><dd>the validator's bond in OCT (1 OCT = 1,000,000 raw), from <code>octra_validatorSetProof</code>; the sum over the set is the total voting weight, and weight decides who is chosen to close each epoch.</dd></div>
       <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %; 100 % means it sealed exactly as often as its stake implies, and with few seals it swings.</dd></div>
-      <div><dt>availability (45 %)</dt><dd>efficiency capped at 1.0, the largest component of the score: over-proposing buys nothing, only missing expected epochs costs.</dd></div>
-      <div><dt>recency (20 %)</dt><dd>exponential decay of the gap since the last seal, relative to this validator's own expected interval; a fresh seal reads 1.0.</dd></div>
-      <div><dt>consistency (20 %)</dt><dd>share of inter-seal gaps within 2× the expected gap, over its 1 − e⁻² ≈ 86.5 % random baseline; the dashed line marks chance.</dd></div>
-      <div><dt>throughput (15 %)</dt><dd>transactions per sealed epoch, shrunk toward the set's median and scaled to its 90th percentile, so few validators reach 100 %.</dd></div>
+      <div><dt>availability (45%)</dt><dd>efficiency capped at 1.0, the largest component of the score: over-proposing buys nothing, only missing expected epochs costs.</dd></div>
+      <div><dt>recency (20%)</dt><dd>exponential decay of the gap since the last seal, relative to this validator's own expected interval; a fresh seal reads 1.0.</dd></div>
+      <div><dt>consistency (20%)</dt><dd>share of inter-seal gaps within 2× the expected gap, over its 1 − e⁻² ≈ 86.5 % random baseline; the green dashed line marks chance.</dd></div>
+      <div><dt>throughput (15%)</dt><dd>transactions per sealed epoch, shrunk toward the set's median and scaled to its 90th percentile, so few validators reach 100 %.</dd></div>
       <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): how well measured the score is. Under 75 % the row is flagged low confidence and its score shrunk.</dd></div>
-      <div><dt>score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), excess over the field median shrunk (25-seal prior); the dark marker.</dd></div>
+      <div><dt>composite score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), excess over the field median shrunk (25-seal prior); the dark marker.</dd></div>
       <div><dt>rewards (window, oct)</dt><dd>everything paid inside the window: the daily validator share plus the proposer fee per sealed epoch; in a 3 h window only fees show.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: validators whose combined weight finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and the chain still finalizes.</dd></div>
       <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap between the last 24 finalized epochs, with its 95th percentile (p95) beside it; drift above ~4.4 s means the chain is slowing.</dd></div>
@@ -210,7 +212,7 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
-<script src="static/common.js?v=5"></script>
+<script src="static/common.js?v=6"></script>
 <script>
 
 startPriceTicker();
@@ -273,7 +275,7 @@ function render(D) {
   const kpis = [
     ['validators', D.validator_count, 'quorum ' + D.quorum + ' · f ' + (D.f ?? '—')
       + ' · ' + (s.new_validators ?? 0) + ' bonded mid-window'],
-    ['median score', fmt(med, 1), 'mean ' + fmt(s.mean_score, 1)
+    ['median composite score', fmt(med, 1), 'mean ' + fmt(s.mean_score, 1)
       + ' · interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)
       + ' · ' + (s.low_confidence ?? 0) + ' of ' + D.validator_count + ' below 75 % confidence (shrunk)'],
     ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs · short horizon'],
@@ -302,7 +304,7 @@ function render(D) {
   const nameCell = r => {
     const own = r.address === D.own_address;
     const label = esc(own ? (r.label || D.own_label || 'own') : r.address.slice(0, 10) + '…');
-    const tag = r.is_new ? '<span class="chip">NEW · ' + r.epochs_in_window + 'e</span>' : '';
+    const tag = r.is_new ? '<span class="chip new">NEW · ' + r.epochs_in_window + 'e</span>' : '';
     // the low-confidence chip belongs to the table (it has a confidence column);
     // repeating 28 identical chips in the chart is noise, so it stays out here
     return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + bootChip(r) + '</span>')(r._rank);
@@ -319,7 +321,7 @@ function render(D) {
   const basePos = (0.45 + 0.20) * 100 + 0.20 * 100 * Math.max(0, Math.min(1, baseline));
   const baseMark = '<span class="gridline" style="left:' + basePos.toFixed(1) + '%;border-left:1px dashed rgba(0,120,52,.85)"></span>';
   const bleg = document.getElementById('baselegend');
-  if (bleg) bleg.textContent = 'baseline ' + fmt(baseline * 100, 1) + ' % of gaps within 2× → reads 1.0';
+  if (bleg) bleg.textContent = 'consistency baseline ' + fmt(baseline * 100, 1) + '% of gaps within 2× → reads 1.0';
   $('chart').innerHTML = R.map(r => {
     const own = r.address === D.own_address;
     const segs = parts.map(([key, wt, col]) => {
@@ -336,7 +338,7 @@ function render(D) {
       '<span class="ctrack" title="' + tip + '">' + gridlines + baseMark + segs +
         '<span class="cmark" style="left:' + scorePos.toFixed(1) + '%"></span>' +
       '</span>' +
-      '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="final composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>' +
+      '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>' +
       '</div>';
   }).join('');
 
@@ -467,7 +469,7 @@ function renderTable() {
       '<td class="n" data-label="weight (oct)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + r.sealed + ' / ' + fmt(r.expected, 1) + '</td>' +
       '<td class="n" data-label="efficiency" title="' + fmt(r.sealed) + ' sealed vs ' + fmt(r.expected, 1) + ' expected (bar capped at 200 %)"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +
-      '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? '#c56700' : 'inherit') + '">' + fmt(r.confidence * 100, 0) + '%</span>' + (r.low_confidence ? ' ' + lowChip(r) : '') + '</td>' +
+      '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? 'var(--muted)' : 'inherit') + '">' + fmt(r.confidence * 100, 0) + '%</span>' + (r.low_confidence ? ' ' + lowChip(r) : '') + '</td>' +
       '<td class="n" data-label="throughput" title="throughput component: tx/seal shrunk toward network median / p90 of set"><span class="eff ' + (r.throughput >= 0.999 ? 'over' : 'under') + '"><i style="width:' + Math.max(2, Math.min(100, r.throughput * 100)) * 0.5 + 'px"></i>' + fmt(r.throughput * 100, 0) + '%</span></td>' +
       '<td class="n" data-label="rewards (window, oct)" title="' + esc(rewardTip) + '">' + fmt(r.rewards_raw / 1e6, 4) + (shareZero ? ' <span style="color:var(--muted)">†</span>' : '') + '</td>' +
       '<td class="n" data-label="details"><button class="xbtn" type="button" data-detail="' + esc(r.address) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="show details for ' + esc(r.address) + '">' + (open ? '−' : '+') + '</button></td>' +

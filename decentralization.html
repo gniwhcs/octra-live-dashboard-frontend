@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#ffffff">
 <title>octra network — decentralization</title>
 <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="static/shared.css?v=3">
+<link rel="stylesheet" href="static/shared.css?v=4">
 <style>.statbox .strip dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
 .statbox .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .statbox .cell{padding:22px 24px;min-height:140px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
@@ -77,7 +77,7 @@ tr.own .star{display:inline}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:1fr}.statbox .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:1px dotted var(--blue)}.statbox .cell:first-child{border-top:0}.statbox .strip dl{grid-template-columns:1fr}.statbox .strip dl>div{border-left:0;border-top:1px dotted currentColor;padding:14px 16px}.statbox .strip dl>div:first-child{border-top:0}.panel-title{padding:17px}}</style>
-<link rel="stylesheet" href="static/header.css?v=14">
+<link rel="stylesheet" href="static/header.css?v=15">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -145,7 +145,7 @@ tr.own .star{display:inline}
     <div class="panel-title"><div><span>trend</span><small>half-hourly snapshots kept for a week by this dashboard</small></div></div>
     <div class="panel-body">
       <div id="trendplot">
-        <div class="legend"><span><i></i>top-5 share (left)</span><span><i class="dash avg"></i>nakamoto ⅓, dashed (right)</span></div>
+        <div class="legend"><span><i></i>top-5 voting share (left)</span><span><i class="dash avg"></i>nakamoto ⅓ (right)</span></div>
         <svg id="trend" viewBox="0 0 1000 200" role="img" aria-label="Top-5 share and Nakamoto coefficient over time"></svg>
       </div>
     </div>
@@ -160,7 +160,7 @@ tr.own .star{display:inline}
     <section class="panel">
       <div class="panel-title"><div><span>cumulative voting weight</span><small>share of total weight held by the top k validators · thresholds at ⅓, ½ and ⅔ mark the Nakamoto coefficients</small></div></div>
       <div class="panel-body">
-        <div class="legend"><span><i></i>cumulative weight</span><span><i class="bad"></i>⅓ / ½ / ⅔ thresholds</span></div>
+        <div class="legend"><span><i></i>cumulative voting weight</span><span><i class="dash bad"></i>⅓ / ½ / ⅔ thresholds</span></div>
         <svg id="cum" viewBox="0 0 1000 360" role="img" aria-label="Cumulative voting weight by top-k validators"></svg>
       </div>
     </section>
@@ -183,6 +183,7 @@ tr.own .star{display:inline}
     <div class="panel-title"><div><span>comparison with other chains</span><small id="cmpsub">Nakamoto coefficient (validators needed for &gt;⅓ of stake — <b>higher = more decentralised</b>) · only major proof-of-stake chains, privacy chains and Bitcoin (mining pools, PoW) · Octra highlighted · sources nakaflow.io, mempool.space</small></div></div>
     <div class="panel-body">
       <div class="cmpsum" id="cmpsummary"></div>
+      <div class="legend"><span><i style="background:#b35c00"></i>Octra</span><span><i style="background:#8f8fff"></i>other chains</span><span><i style="background:#8a8a8a"></i>mining pools (PoW)</span></div>
       <div class="cmpsort"><span>sort:</span>
         <button type="button" data-cmp="desc" class="on">most decentralised first</button>
         <button type="button" data-cmp="asc">least decentralised first</button>
@@ -192,7 +193,7 @@ tr.own .star{display:inline}
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>validator weight ranking</span><small id="winsub">active set ordered by voting weight · cumulative share, bond size, epochs sealed in the window · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#007834">BOOTSTRAP</b> = opening validator set from the official node config</small></div></div>
+    <div class="panel-title"><div><span>validator weight ranking</span><small id="winsub">active set ordered by voting weight · cumulative share, bond size, epochs sealed in the window · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config</small></div></div>
     <div class="table-wrap">
       <table>
         <thead><tr>
@@ -235,7 +236,7 @@ tr.own .star{display:inline}
   </footer>
 </main>
 
-<script src="static/common.js?v=5"></script>
+<script src="static/common.js?v=6"></script>
 <script>
 startPriceTicker();
 
@@ -309,8 +310,8 @@ function render(D) {
   (function () {
     const maxCount = Math.max(...D.buckets.map(b => b.count), 1);
     const maxShare = Math.max(...D.buckets.map(b => b.share_pct), 1);
-    $('buckets').innerHTML = '<div class="legend"><span><i></i>validators in bucket (rail = ' + maxCount + ')</span>'
-        + '<span><i style="background:#b35c00"></i>share of voting weight (rail = ' + fmt(maxShare, 1) + '%)</span></div>'
+    $('buckets').innerHTML = '<div class="legend"><span><i></i>validators in bucket (max ' + maxCount + ')</span>'
+        + '<span><i style="background:#b35c00"></i>share of voting weight (max ' + fmt(maxShare, 1) + '%)</span></div>'
       + D.buckets.map(b => {
         const cw = Math.max(0, Math.min(100, b.count / maxCount * 100));
         const sw = Math.max(0, Math.min(100, b.share_pct / maxShare * 100));
@@ -354,7 +355,7 @@ function render(D) {
       + ' member in the last ' + Number(sw.epochs).toLocaleString() + ' epochs ('
       + Number(sw.first).toLocaleString() + ' – ' + Number(sw.last).toLocaleString() + ', '
       + Number(sw.attributed).toLocaleString() + ' attributed) · <b style="color:#b35c00">SCHNODE</b> is this node ·'
-      + ' <b style="color:#007834">BOOTSTRAP</b> = opening validator set from the official node config';
+      + ' <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config';
   }
 
   // ---- owners table
@@ -387,8 +388,8 @@ function renderComparison() {
   const max = Math.max(...list.map(x => x.nakamoto), 1);
   $('cmp').innerHTML = list.map(x =>
     (() => {
-      const tag = x.kind === 'privacy' ? ' <span class="chip new">privacy</span>'
-        : x.kind === 'pow' ? ' <span class="chip" title="' + esc(x.note || 'proof of work') + '">mining pools</span>' : '';
+      const tag = x.kind === 'privacy' ? ' <span class="chip kind">privacy</span>'
+        : x.kind === 'pow' ? ' <span class="chip kind" title="' + esc(x.note || 'proof of work') + '">mining pools</span>' : '';
       const what = x.kind === 'pow' ? ' mining pools for >⅓ of blocks' : ' validators for >⅓ of stake';
       return '<div class="cmprow' + (x.octra ? ' octra' : '') + (x.kind === 'pow' ? ' pow' : '') + '" title="' +
         esc(x.name) + (x.kind ? ' · ' + esc(x.kind) : '') + ' · ' + x.nakamoto + what + (x.note ? ' · ' + esc(x.note) : '') + '">' +

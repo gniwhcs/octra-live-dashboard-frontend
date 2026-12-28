@@ -40,9 +40,11 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
 .crow .cnum{grid-area:num;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
 .crow.own{background:rgba(179,92,0,.09);border-radius:2px}
 .crow.own .cname,.crow.own .cnum{color:#b35c00;font-weight:600}
-.crow.isnewrow .cname{color:#1737f7}
+.crow.isnewrow .cname{color:var(--ink)}
 .crow .cname .tag{color:#1737f7}
-.crow .cname .chip{display:inline-block;margin-left:6px;padding:0 5px;border:1px dashed #1737f7;color:#1737f7;font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.05em}
+.crow .cname .chip{display:inline-block;margin-left:6px;padding:0 5px;border:1px dashed var(--muted);color:var(--muted);font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.05em}
+/* NEW keeps its ink colour in the chart too; see .chip.new below */
+.crow .cname .chip.new{border-color:var(--ink);color:var(--ink)}
 .crow .ctrack .thr{position:absolute;top:0;bottom:0;left:80%;border-left:1px dashed rgba(0,0,219,.55)}
 .chartaxis{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr) 128px;grid-template-areas:"name ticks num";gap:4px 10px;font:10px "DM Mono",monospace;color:var(--muted);margin-top:3px}
 .chartaxis .ticks{grid-area:ticks;display:flex;justify-content:space-between;border-top:1px dotted var(--blue);padding-top:4px}
@@ -146,13 +148,18 @@ tr.own td.addr{color:#b35c00;font-weight:500}
 .chip{display:inline-block;margin-left:7px;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;letter-spacing:.02em;vertical-align:1px}
 /* the node's own label (SCHNODE) is an initialism, not a lowercase label */
 .chip.own{background:#b35c00;color:#fff;text-transform:uppercase}
-.chip.new{border-color:#1737f7;color:#1737f7}
-.chip.new.own{background:#1737f7;color:#fff}
-/* opening validator set: the addresses the official node config ships */
-.chip.boot{border-color:#007834;color:#007834;font-weight:500;text-transform:uppercase}
+/* NEW = bonded inside the 2,000-epoch window: ink and dashed, because the four
+   chart-component colours (blue, blue2, green, amber) are taken by measures */
+.chip.new{border-color:var(--ink);color:var(--ink);border-style:dashed}
+.chip.new.own{background:var(--ink);color:#fff;border-style:solid}
+/* chain-kind tag in the comparison list: neutral, it is not a highlight */
+.chip.kind{border-color:var(--muted);color:var(--muted)}
+/* opening validator set: the addresses the official node config ships; teal so
+   it is not read as the green consistency segment */
+.chip.boot{border-color:#0f6f6f;color:#0f6f6f;font-weight:500;text-transform:uppercase}
 tr.newrow td{color:var(--muted)}
 tr.newrow td.addr{color:var(--muted)}
-.newtag{display:inline-block;margin-left:7px;padding:1px 6px;border:1px dashed #1737f7;color:#1737f7;font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.06em;vertical-align:2px}
+.newtag{display:inline-block;margin-left:7px;padding:1px 6px;border:1px dashed var(--ink);color:var(--ink);font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.06em;vertical-align:2px}
 @media(max-width:680px){tr.own td{background:#fff7e6}}
 /* the bar is a visual cue, not a measurement: capped so the percentage next to
    it sets the column width (it was up to 50px wide, which is what pushed the
