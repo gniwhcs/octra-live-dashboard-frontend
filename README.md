@@ -97,7 +97,9 @@ Rules worth keeping in mind when editing:
 - **Glossary entries earn their place.** A term belongs there only when the value
   behind it is on screen, the wording is checked against the code that computes
   it, and each entry stays about as long as its neighbours (one row's height is
-  its tallest entry).
+  its tallest entry). The glossary is a `<details>` closed by default — one
+  summary line and a term count — and `common.js` remembers the open state
+  across pages.
 
 The reasoning and measurements behind these rules are in
 [docs/design-notes.md](docs/design-notes.md).
