@@ -100,6 +100,10 @@ Rules worth keeping in mind when editing:
   `show top 20 only (42 validators in the set)`). `common.js` `syncMore(id, total,
   open, onToggle)` hides the bar when the set already fits and wires the toggle
   to the page's own flag; sorting the performance table keeps the slice.
+- **Paired charts get equal columns and one height rule.** `.grid2` is
+  `repeat(2, minmax(0, 1fr))`; the cumulative and Lorenz charts both use
+  `pairedPlotHeight` (0.46 of width, 200–340 px) with `PAIRED_BREAK` 460, so the
+  two plots are the same size and line up inside their panels.
 - **One line weight table for every chart.** `common.js` `STROKE_MAIN = 2`,
   `STROKE_DASH = 1.6`, `STROKE_GUIDE = 1`; the rank trend, cpu usage, cumulative
   weight, Lorenz and trend charts all draw at their measured CSS pixel box, so

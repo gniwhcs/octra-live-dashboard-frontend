@@ -250,6 +250,14 @@ function chartFrame(svgEl, spec) {
 // canvas, never below 120px (unreadable) or above 170px (taller than desktop
 // proportionally)
 const narrowPlotHeight = W => Math.max(120, Math.min(170, Math.round(W * 0.46)));
+// The cumulative and Lorenz charts share one row in equal columns, so they get
+// one height rule as well: same width, same height, and the two panels line up
+// row for row. break 460 because the column is half the shell wide, not the
+// shell (the default 560 would switch a desktop half-column to phone gutters).
+const pairedPlotHeight = W => Math.max(200, Math.min(340, Math.round(W * 0.46)));
+const pairedPlotHeightNarrow = W => Math.max(190, Math.min(280, Math.round(W * 0.8)));
+const PAIRED_BREAK = 460;
+
 
 // The node's own ranking trend: its rank among the active set, raw per sample
 // and as a trailing 8-sample (4 h) mean. Rank is inverted so "up" is always

@@ -54,7 +54,7 @@
 .cmprow.octra .fl{background:#b35c00}
 .cmprow .vv{text-align:right;font-variant-numeric:tabular-nums}
 .cmprow.octra .vv{color:#b35c00;font-weight:600}
-.grid2{display:grid;grid-template-columns:1.65fr 1fr;gap:var(--gap-section);align-items:stretch}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-section);align-items:stretch}
 .lorenz-wrap svg{width:100%;height:auto;display:block}
 @media(max-width:1100px){.grid2{grid-template-columns:1fr}}
 .star{color:#b35c00;font-size:11px}
@@ -167,6 +167,7 @@ tr.own .star{display:inline}
     <section class="panel">
       <div class="panel-title"><div><span>lorenz curve</span><small>share of voting weight held by the bottom x % of validators · the diagonal is perfect equality</small></div></div>
       <div class="panel-body">
+        <div class="legend"><span><i class="line"></i>lorenz curve</span><span><i class="dash" style="border-top-color:#696969"></i>perfect equality</span></div>
         <svg id="lorenz" viewBox="0 0 640 400" role="img" aria-label="Lorenz curve of voting weight"></svg>
       </div>
     </section>
@@ -240,7 +241,7 @@ tr.own .star{display:inline}
   </footer>
 </main>
 
-<script src="static/common.js?v=13"></script>
+<script src="static/common.js?v=14"></script>
 <script>
 startPriceTicker();
 
@@ -467,8 +468,9 @@ function renderCumulative(D) {
     // 0.36 is the design aspect (1000x360), so the desktop panel keeps the
     // height it had when the chart was a stretched viewBox; a phone gets the
     // taller 0.8 ratio (the old one rendered 112px of plot there)
-    height: W => Math.max(200, Math.min(360, Math.round(W * 0.36))),
-    narrowHeight: W => Math.max(190, Math.min(280, Math.round(W * 0.8))),
+    height: pairedPlotHeight,
+    narrowHeight: pairedPlotHeightNarrow,
+    break: PAIRED_BREAK,
   });
   const L = narrow ? 38 : 62, R = narrow ? 22 : 18, T = 16, B = narrow ? 38 : 46;
   const cw = W - L - R, ch = H - T - B;
@@ -514,7 +516,9 @@ function renderLorenz(D) {
   const svgEl = $('lorenz');
   if (!svgEl) return;
   const { W, H, narrow } = chartFrame(svgEl, {
-    height: W => Math.max(190, Math.min(360, Math.round(W * 0.625))),
+    height: pairedPlotHeight,
+    narrowHeight: pairedPlotHeightNarrow,
+    break: PAIRED_BREAK,
   });
   // the left gutter also holds the rotated axis title, so it cannot shrink: at
   // L=34 the "100%" tick label ran straight through the title on a phone

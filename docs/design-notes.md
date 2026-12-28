@@ -94,6 +94,18 @@ with the same `.legend i.dash.avg` swatch: a dashed swatch in that colour,
 rather than the solid orange block or the blue dashed rule those keys used
 before. A key that does not match the line it names is worse than no key.
 
+`.grid2` on the decentralization page is two equal columns
+(`repeat(2, minmax(0, 1fr))`) around the cumulative and Lorenz panels; it was
+`1.65fr 1fr`, which gave the cumulative chart 60 % of the row and Lorenz a
+squeezed column with 6px labels in its original 640x400 viewBox. Equal columns
+means the two charts get the same measured width, so they also share one height
+rule (`pairedPlotHeight`, 0.46 of the width clamped to 200-340, and 0.8 clamped
+to 190-280 below `PAIRED_BREAK` = 460). The break is 460 rather than the default
+560 because the chart sits in a half-width column: at the 1101 px edge the svg
+is 434 px, which a 560 break would treat as a phone. The Lorenz panel carries
+its own legend row (`lorenz curve`, `perfect equality`) so both plots start and
+end on the same line inside their panels.
+
 Line weights are one table in `common.js`: `STROKE_MAIN = 2`, `STROKE_DASH =
 1.6`, `STROKE_GUIDE = 1`. Every line chart draws at its measured CSS pixel box
 (`chartFrame`, or the cpu canvas at the same CSS scale), so those numbers are
