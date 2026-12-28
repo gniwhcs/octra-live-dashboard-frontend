@@ -564,11 +564,7 @@ function update(data) {
       : 'needs a bond, a bonded history and a reward total';
   }
 
-  const change = Number(price.change_24h);
-  $('oct-price').textContent = usdPrice(price.usd);
-  $('price-change').textContent = Number.isFinite(change) ? `${change >= 0 ? '+' : ''}${fixed(change)}%` : '—';
-  $('price-change').className = Number.isFinite(change) ? (change >= 0 ? 'positive' : 'negative') : '';
-  if (price.updated_at) $('oct-price').title = `Updated ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`;
+  renderPrice(price);
 
   // footer: the epoch this snapshot is at, and the refresh cadence the poller
   // actually uses (one constant, so the printed number cannot go stale)

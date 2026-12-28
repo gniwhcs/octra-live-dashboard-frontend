@@ -5,7 +5,7 @@ Serves the static frontend from ./web and a live JSON snapshot at
 GET /api/snapshot (polled every 2 s by the UI). Data comes from:
   - the local Octra node JSON-RPC (http://127.0.0.1:32010/rpc)
   - host /proc metrics and disk usage
-  - CoinGecko for the OCT/USD ticker
+  - the Arkenstone Labs OCT/USD oracle program on mainnet for the ticker
 """
 import concurrent.futures
 import copy
@@ -334,28 +334,123 @@ def read_release():
 
 
 # ----------------------------------------------------------------- price ticker
+# OCT/USD is read from the Arkenstone Labs oracle program on mainnet with a
+# read-only call: the program keeps one quote per pair ("oct-usd", 8 decimals)
+# that its signer quorum refreshes about once a minute, and get_price(pair,
+# ttl) exposes it while the quote is no older than ttl seconds (the program
+# refuses any ttl above 60). A revert therefore means "the stored quote is
+# stale", not "the oracle is gone": the last price we did read stays on screen
+# with its old timestamp rather than blanking the ticker.
+ORACLE_PROGRAM = os.environ.get("OCTRA_DASH_ORACLE_PROGRAM",
+    "oct3y7BqVLAJQ1y8koGdDwEAxkpnRtknh7MZFUrm6h1SN48")
+ORACLE_PAIR = os.environ.get("OCTRA_DASH_ORACLE_PAIR", "oct-usd")
+ORACLE_TTL = 60      # the staleness window asked for, capped at 60 by the program
+ORACLE_SAMPLE_EVERY = 30
+# Our own samples are what the 24 h move is computed from, so it keeps working
+# without any off-chain price API once a day of samples has accumulated.
+PRICE_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_PRICE_HISTORY",
+    str(STATE_FILE.with_name("price-history.json"))))
+PRICE_HISTORY_KEEP = 26 * 3600
+_PRICE_HISTORY = {"rows": None, "lock": threading.Lock()}
 _price = {"value": {"usd": None, "change_24h": None, "updated_at": None}, "at": 0.0, "lock": threading.Lock()}
 
 
+def _oracle_view(method, args):
+    """Read-only call into the oracle program; returns the string result."""
+    params = [ORACLE_PROGRAM, method, args]
+    value, err = try_rpc("octra_programCall", params, timeout=3.0)
+    if value is None and PUBLIC_RPC_FALLBACK:
+        value, err = try_rpc("octra_programCall", params, url=PUBLIC_RPC_FALLBACK, timeout=5.0)
+    if isinstance(value, dict):
+        value = value.get("result")
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        return value
+    raise RuntimeError(err or "oracle call failed")
+
+
+def _oracle_price():
+    """(usd, quote_epoch) from the oracle, raising when the quote is stale."""
+    raw = int(_oracle_view("get_price", [ORACLE_PAIR, ORACLE_TTL]))
+    exponent = int(_oracle_view("get_exponent", [ORACLE_PAIR]))
+    usd = raw / (10 ** -exponent) if exponent < 0 else raw * (10 ** exponent)
+    if usd <= 0:
+        raise RuntimeError("oracle returned a non-positive price")
+    try:
+        quote_epoch = int(_oracle_view("get_last_update_epoch", [ORACLE_PAIR]))
+    except Exception:  # noqa: BLE001
+        quote_epoch = None
+    return usd, quote_epoch
+
+
+def _load_price_history():
+    rows = []
+    try:
+        blob = json.loads(PRICE_HISTORY_FILE.read_text())
+    except Exception:  # noqa: BLE001
+        return rows
+    if isinstance(blob, list):
+        for row in blob:
+            if isinstance(row, list) and len(row) == 2:
+                t, p = row
+                if isinstance(t, (int, float)) and isinstance(p, (int, float)) and p > 0:
+                    rows.append([int(t), float(p)])
+    rows.sort()
+    return rows
+
+
+def _save_price_history(rows):
+    try:
+        PRICE_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PRICE_HISTORY_FILE.with_suffix(PRICE_HISTORY_FILE.suffix + ".tmp")
+        tmp.write_text(json.dumps(rows, separators=(",", ":")))
+        tmp.replace(PRICE_HISTORY_FILE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _price_change_24h(now, usd, rows):
+    """Percent move over 24 h from our own samples; None until we have one
+    within three hours of a day old (so the first day after a fresh start
+    shows a dash instead of a misleading short-window move)."""
+    target = now - 86400
+    best = None
+    for t, p in rows:
+        if best is None or abs(t - target) < abs(best[0] - target):
+            best = (t, p)
+    if best is None or abs(best[0] - target) > 3 * 3600 or best[1] <= 0:
+        return None
+    return (usd - best[1]) / best[1] * 100.0
+
+
 def price_sampler():
-    url = ("https://api.coingecko.com/api/v3/simple/price"
-           "?ids=octra&vs_currencies=usd&include_24hr_change=true")
     while True:
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "octra-dashboard/1.0"})
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                data = json.loads(resp.read().decode())
-            octra = data.get("octra") or {}
+            usd, quote_epoch = _oracle_price()
+            now = int(time.time())
+            with _PRICE_HISTORY["lock"]:
+                rows = _PRICE_HISTORY["rows"]
+                if rows is None:
+                    rows = _load_price_history()
+                rows.append([now, usd])
+                cutoff = now - PRICE_HISTORY_KEEP
+                rows = [r for r in rows if r[0] >= cutoff]
+                _PRICE_HISTORY["rows"] = rows
             with _price["lock"]:
                 _price["value"] = {
-                    "usd": octra.get("usd"),
-                    "change_24h": octra.get("usd_24h_change"),
-                    "updated_at": int(time.time()),
+                    "usd": usd,
+                    "change_24h": _price_change_24h(now, usd, rows),
+                    "updated_at": now,
+                    "quote_epoch": quote_epoch,
+                    "pair": ORACLE_PAIR,
+                    "source": "oracle",
                 }
                 _price["at"] = time.monotonic()
+            _save_price_history(rows)
         except Exception:  # noqa: BLE001
             pass
-        time.sleep(60)
+        time.sleep(ORACLE_SAMPLE_EVERY)
 
 
 def read_price():

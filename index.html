@@ -26,7 +26,7 @@
         <img class="brand-logo" src="static/logo.svg?v=1" alt="">
         <div><h1>octra</h1><p>node dashboard</p></div></a>
       <div class="top-actions">
-        <div class="price-ticker" title="OCT price in USD via CoinGecko"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
+        <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="statusbox" id="statusbox">
           <span class="status-live"><span class="live-dot" id="live-dot"></span><span id="connection">connecting</span></span>
           <span id="srcbadge" hidden></span>
@@ -129,7 +129,7 @@
         <div><dt>node uptime / host</dt><dd>how long the octra-node service itself has been up, with the machine's uptime beside it as the smaller figure, so a restart without a reboot shows as node under host. The line under that counts the service's starts (restarts) in the last 24 hours and 7 days, as seen by this dashboard.</dd></div>
         <div><dt>cpu usage</dt><dd>host processor utilisation, sampled once a second across a rolling 60-second window; the node's own share is not separated.</dd></div>
         <div><dt>rank trend</dt><dd>this node's place in the /performance ranking over time, half-hourly for the last week; the dashed line is its 4 h average, and lower on the chart is better.</dd></div>
-        <div><dt>price ticker</dt><dd>OCT in USD from CoinGecko, refreshed every 30 seconds, with the 24-hour move beside it; it prices the dashboard only.</dd></div>
+        <div><dt>price ticker</dt><dd>OCT in USD read from the Arkenstone Labs oracle program on mainnet (pair <code>oct-usd</code>), quoted on-chain by its signer set about once a minute and polled every 30 seconds; the 24-hour move beside it compares the current quote with the dashboard's own sample from a day earlier, so it stays blank for the first day of collecting. It prices the dashboard only.</dd></div>
         <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback, shown as the badge beside the connection state.</dd></div>
       </dl>
     </section>
@@ -140,7 +140,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/common.js?v=6"></script>
-  <script src="static/script.js?v=61"></script>
+  <script src="static/common.js?v=7"></script>
+  <script src="static/script.js?v=62"></script>
 </body>
 </html>

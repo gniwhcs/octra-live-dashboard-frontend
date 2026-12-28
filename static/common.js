@@ -59,13 +59,25 @@ function usdPrice(value) {
   return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)}`;
 }
 
+function priceTitle(price) {
+  const parts = ['OCT/USD from the Arkenstone Labs oracle program'];
+  const epoch = Number(price.quote_epoch);
+  if (price.quote_epoch != null && Number.isFinite(epoch)) parts.push(`quoted at epoch ${fmt(epoch, 0)}`);
+  if (price.updated_at) parts.push(`read ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`);
+  return parts.join(' \u00b7 ');
+}
+
 function renderPrice(price) {
   if (!price) return;
   const change = Number(price.change_24h);
+  const known = price.change_24h != null && Number.isFinite(change);
   $('oct-price').textContent = usdPrice(price.usd);
-  $('price-change').textContent = Number.isFinite(change) ? `${change >= 0 ? '+' : ''}${fmt(change)}%` : '—';
-  $('price-change').className = Number.isFinite(change) ? (change >= 0 ? 'positive' : 'negative') : '';
-  if (price.updated_at) $('oct-price').title = `Updated ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`;
+  $('price-change').textContent = known ? `${change >= 0 ? '+' : ''}${fmt(change)}%` : '\u2014';
+  $('price-change').className = known ? (change >= 0 ? 'positive' : 'negative') : '';
+  $('price-change').title = known
+    ? '24 h move: this quote against the dashboard\u2019s own sample from a day earlier'
+    : '24 h move appears once the dashboard has a day of oracle samples';
+  if (price.usd != null) $('oct-price').title = priceTitle(price);
 }
 
 // The two secondary pages poll the whole snapshot only for the ticker (every
