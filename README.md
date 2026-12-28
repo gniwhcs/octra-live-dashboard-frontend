@@ -99,7 +99,10 @@ Rules worth keeping in mind when editing:
   it, and each entry stays about as long as its neighbours (one row's height is
   its tallest entry). The glossary is a `<details>` closed by default — one
   summary line and a term count — and `common.js` remembers the open state
-  across pages.
+  across pages. Entries are alphabetical by term, case-insensitive; terms used
+  on more than one page (`active set`, `bond`, `recent cadence`, `bootstrap`,
+  `attributed epochs`, `quorum / f`, `seal`) are defined once in
+  `SHARED_DEFS` and overwrite the page copy at load.
 
 The reasoning and measurements behind these rules are in
 [docs/design-notes.md](docs/design-notes.md).
