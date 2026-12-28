@@ -88,7 +88,7 @@ tr.openrow td{background:var(--soft)}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .grid .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .grid .cell:nth-child(2n){border-left:1px dotted var(--blue) !important}.statbox .grid .cell:nth-child(-n+2){border-top:0}/* a two-line label on a half-width tile must not push its value below the neighbour's */.statbox .grid .cell .k{min-height:2.4em}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl>div:nth-child(2n+1){border-left:0}.statbox .strip dl>div:nth-child(-n+2){border-top:0}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}.panel-note{padding:10px 16px 12px}}</style>
-<link rel="stylesheet" href="static/header.css?v=18">
+<link rel="stylesheet" href="static/header.css?v=19">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -156,6 +156,7 @@ tr.openrow td{background:var(--soft)}
     <div class="panel-body">
       <div class="legend"><span><i></i>availability 45%</span><span><i style="background:#1737f7"></i>recency 20%</span><span><i style="background:#007834"></i>consistency 20%</span><span><i style="background:#c56700"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="dash"></i>healthy threshold 80</span><span><i class="dash" style="border-top-color:#007834"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
+      <button class="more-btn" id="chart-more" type="button" hidden></button>
       <div class="chartaxis"><span class="ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></span><span class="chartlegend">stacked contribution to the 0–100 score · dark marker = composite score after shrink · blue dashed = healthy threshold 80 · green dashed = consistency baseline · sealed / expected is in the table below</span></div>
     </div>
   </section>
@@ -180,6 +181,7 @@ tr.openrow td{background:var(--soft)}
         <tbody id="tbody"></tbody>
       </table>
     </div>
+    <button class="more-btn" id="table-more" type="button" hidden></button>
   </section>
 
   <details class="glossary">
@@ -224,7 +226,7 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
-<script src="static/common.js?v=11"></script>
+<script src="static/common.js?v=12"></script>
 <script>
 
 startPriceTicker();
@@ -245,6 +247,8 @@ const lowChip = r => r.low_confidence
   ? '<span class="chip lowconf" title="confidence ' + fmt(r.confidence * 100, 0) + '% · only ' + r.sealed
     + ' seals: the score has been shrunk toward the field median (raw ' + fmt(r.raw_score, 1) + ')">low</span>'
   : '';
+let CHART_ALL = false;   // false = chart shows the top 20 only
+let TABLE_ALL = false;   // same for the ranking table
 let LAST_DATA = null;
 
 function render(D) {
@@ -334,7 +338,8 @@ function render(D) {
   const baseMark = '<span class="gridline" style="left:' + basePos.toFixed(1) + '%;border-left:1px dashed rgba(0,120,52,.85)"></span>';
   const bleg = document.getElementById('baselegend');
   if (bleg) bleg.textContent = 'consistency baseline ' + fmt(baseline * 100, 1) + '% of gaps within 2× → reads 1.0';
-  $('chart').innerHTML = R.map(r => {
+  const chartRows = CHART_ALL ? R : R.slice(0, MORE_LIMIT);
+  $('chart').innerHTML = chartRows.map(r => {
     const own = r.address === D.own_address;
     const segs = parts.map(([key, wt, col]) => {
       const val = Math.max(0, Math.min(100, (r[key] || 0) * wt * 100));
@@ -353,6 +358,7 @@ function render(D) {
       '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>' +
       '</div>';
   }).join('');
+  syncMore('chart-more', R.length, CHART_ALL, v => { CHART_ALL = v; render(LAST_DATA); });
 
   // ---- table (sortable; default rank, details on tap/click)
   LAST_DATA = D;
@@ -452,7 +458,8 @@ function renderTable() {
       rn.hidden = true;
     }
   }
-  $('tbody').innerHTML = R.map(r => {
+  const shown = TABLE_ALL ? R : R.slice(0, MORE_LIMIT);
+  $('tbody').innerHTML = shown.map(r => {
     // efficiency bar is capped at 200 %: at 5–15 seals the ratio swings to 0–170 %
     // and an uncapped bar just says "very noisy" in bar-shaped form
     const bw = Math.max(2, Math.min(200, r.efficiency_pct)) / 4;
@@ -488,6 +495,7 @@ function renderTable() {
       '</tr>' +
       (open ? '<tr class="detailrow"><td colspan="10" data-label="details">' + detailGrid(r) + '</td></tr>' : '');
   }).join('');
+  syncMore('table-more', R.length, TABLE_ALL, v => { TABLE_ALL = v; renderTable(); });
   document.querySelectorAll('thead th.sortable').forEach(th => {
     const on = th.dataset.sort === SORT.key;
     th.classList.toggle('on', on);

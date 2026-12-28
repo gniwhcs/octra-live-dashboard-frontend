@@ -417,6 +417,22 @@ else applySharedDefs();
 // The glossary is a <details>: closed until opened, and the choice is kept in
 // localStorage so a reader who opened it once does not have to open it on every
 // page. The term count is filled in here because it is the number of entries.
+// The three ranking lists show the top 20 and one button opens the full set;
+// the label states the total so the size of the set is visible either way.
+// Pages call this with the element id and their own open flag.
+const MORE_LIMIT = 20;
+
+function syncMore(id, total, open, onToggle, limit) {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  const n = limit || MORE_LIMIT;
+  if (!total || total <= n) { btn.hidden = true; btn.onclick = null; return; }
+  btn.hidden = false;
+  btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  btn.textContent = open ? `show top ${n} only (${total} validators in the set)` : `show all ${total} validators`;
+  btn.onclick = () => onToggle(!open);
+}
+
 const LEGEND_KEY = 'octra-dash.legend';
 
 function applyLegendState() {

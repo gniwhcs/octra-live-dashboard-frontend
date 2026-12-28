@@ -77,7 +77,7 @@ tr.own .star{display:inline}
   tbody tr.newrow{background:rgba(23,55,247,.03)}
 }
 @media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .cell{min-height:120px;padding:18px 16px}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}}</style>
-<link rel="stylesheet" href="static/header.css?v=18">
+<link rel="stylesheet" href="static/header.css?v=19">
 <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body id="top">
@@ -208,6 +208,7 @@ tr.own .star{display:inline}
         <tbody id="tbody"></tbody>
       </table>
     </div>
+    <button class="more-btn" id="owners-more" type="button" hidden></button>
   </section>
 
 
@@ -239,7 +240,7 @@ tr.own .star{display:inline}
   </footer>
 </main>
 
-<script src="static/common.js?v=11"></script>
+<script src="static/common.js?v=12"></script>
 <script>
 startPriceTicker();
 
@@ -365,6 +366,7 @@ function render(D) {
   renderOwners();
 }
 
+let OWNERS_ALL = false;   // the weight ranking shows the top 20 until opened
 let LAST = null;
 // Opening validator set: the addresses the official node repo ships in
 // config/network.env. Marked as its own category, not as team ownership.
@@ -433,7 +435,8 @@ function renderOwners() {
   if (!D) return;
   // fixed order: by voting weight, as the backend returns them
   const rows = D.owners.map(o => ({ ...o, _rank: o.rank }));
-  $('tbody').innerHTML = rows.map(o => {
+  const shown = OWNERS_ALL ? rows : rows.slice(0, MORE_LIMIT);
+  $('tbody').innerHTML = shown.map(o => {
     const mine = D.own_address && o.address === D.own_address;
     const nameChip = o.label
       ? '<span class="chip' + (mine ? ' own' : '') + '">' + esc(o.label) + '</span>' : '';
@@ -450,6 +453,7 @@ function renderOwners() {
       '<td class="n" data-label="seal share">' + fmt(o.seal_share_pct, 2) + '%</td>' +
       '</tr>';
   }).join('');
+  syncMore('owners-more', rows.length, OWNERS_ALL, v => { OWNERS_ALL = v; renderOwners(); });
 }
 
 // Cumulative voting weight by top k. Drawn at the measured box (see chartFrame
