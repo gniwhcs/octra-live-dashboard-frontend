@@ -41,6 +41,7 @@ const state = {
   gifExportJobId: 0,
   gifExportKind: null,
   gifExportPromise: null,
+  forumCopy: null,
 };
 
 const elements = {
@@ -78,6 +79,8 @@ const elements = {
   downloadImage: document.querySelector("#downloadImage"),
   downloadText: document.querySelector("#downloadText"),
   resetControls: document.querySelector("#resetControls"),
+  forumCheck: document.querySelector("#forumCheck"),
+  forumInfo: document.querySelector("#forumInfo"),
   pfpDialog: document.querySelector("#pfpDialog"),
   closePfpDialog: document.querySelector("#closePfpDialog"),
   cropCanvas: document.querySelector("#cropCanvas"),
@@ -237,6 +240,7 @@ function render() {
   updateButtons();
 
   const settings = getSettings();
+  scheduleForumCheck(settings);
 
   if (!hasLoadedMedia()) {
     cancelGifRenderJob();
@@ -581,6 +585,7 @@ function updateControls() {
   elements.cellSizeValue.textContent = elements.cellSize.value;
   elements.fontSizeValue.textContent = elements.fontSize.value;
   elements.resetControls.disabled = atControlDefaults();
+  elements.forumCheck.disabled = isAscii || !hasLoadedMedia();
 }
 
 function imageDataToCanvas(imageData) {
@@ -607,13 +612,15 @@ function getCanvasContext(canvas) {
 }
 
 function drawPreview() {
-  if (!state.finalCanvas) {
+  const artwork = state.forumCopy ? state.forumCopy.canvas : state.finalCanvas;
+
+  if (!artwork) {
     return;
   }
 
-  resizeOutputCanvas(state.finalCanvas);
+  resizeOutputCanvas(artwork);
   outputContext.clearRect(0, 0, elements.outputCanvas.width, elements.outputCanvas.height);
-  outputContext.drawImage(state.finalCanvas, 0, 0);
+  outputContext.drawImage(artwork, 0, 0);
 }
 
 function ensureGifAnimation() {
@@ -739,6 +746,193 @@ function buildGifAsciiMeta(frame, settings) {
   const processorLabel =
     settings.processor === "dither" ? `${settings.processor} / ${settings.ditherStyle}` : settings.processor;
   return `${buildAsciiMeta(frame)} - ${processorLabel} animated GIF (${state.gifFrames.length} frames)`;
+}
+
+// octra.forum re-encodes every image in the browser before it is uploaded (its
+// uploader was read for this): the longest side steps 1024 -> 800 -> 640 -> 480
+// -> 360 -> 240 px, each size is tried as webp then jpeg at quality 0.82 ->
+// 0.70 -> 0.56 -> 0.42 -> 0.30, and the first result that fits the payload cap
+// wins. The cap comes from the circle's max_media_kb (60 on octra.forum, held
+// between 8 and 60) measured on the base64 payload, capped at 44,000 raw bytes.
+// The forum check below runs that same ladder on the artwork here and paints
+// the file the forum would store, decoded, so the damage is visible before
+// uploading. It only reads: the download stays a lossless png at up to 1024 px.
+const FORUM_MAX_KB = 60;
+const FORUM_MAX_RAW_BYTES = Math.max(
+  4000,
+  Math.min(44000, Math.floor((FORUM_MAX_KB * 1000 * 3) / 4) - 16),
+);
+const FORUM_SCALES = [1024, 800, 640, 480, 360, 240];
+const FORUM_MIMES = ["image/webp", "image/jpeg"];
+const FORUM_QUALITIES = [0.82, 0.7, 0.56, 0.42, 0.3];
+const FORUM_CHECK_DELAY = 180;
+let forumCheckTimer = null;
+let forumCheckJob = 0;
+let forumCheckCache = { key: "", entry: null };
+
+function canvasToBlob(canvas, mime, quality) {
+  return new Promise((resolve) => {
+    canvas.toBlob(resolve, mime, quality);
+  });
+}
+
+function forumCheckOn() {
+  return Boolean(elements.forumCheck && elements.forumCheck.checked);
+}
+
+function forumCheckIdleNote() {
+  if (getOutputMode() === "ascii") {
+    return "bluescale only";
+  }
+
+  if (!hasLoadedMedia()) {
+    return "load an image to check it";
+  }
+
+  return "read-only · the download stays a lossless png";
+}
+
+function forumCheckKey(settings) {
+  const image = state.image;
+  return JSON.stringify([
+    state.mediaType,
+    state.imageName,
+    image ? image.naturalWidth : 0,
+    image ? image.naturalHeight : 0,
+    settings,
+  ]);
+}
+
+function setForumNote(text, isResult) {
+  if (!elements.forumInfo) {
+    return;
+  }
+
+  elements.forumInfo.textContent = text;
+  elements.forumInfo.classList.toggle("out", Boolean(isResult));
+}
+
+function forumKind(mime) {
+  return mime.replace("image/", "");
+}
+
+function forumPayloadBytes(size) {
+  return Math.ceil(size / 3) * 4;
+}
+
+function forumCopySummary(copy) {
+  const kb = (copy.blob.size / 1000).toFixed(1);
+  const payload = (forumPayloadBytes(copy.blob.size) / 1000).toFixed(1);
+  return `${forumKind(copy.mime)} q ${copy.quality} · ${copy.width} x ${copy.height} · ${kb} KB · payload ${payload} of ${FORUM_MAX_KB} KB`;
+}
+
+function forumCopyMeta(copy) {
+  const still = state.mediaType === "gif" ? " · still frame" : "";
+  return `${forumKind(copy.mime)} q ${copy.quality} - ${copy.width} x ${copy.height} · octra.forum would store this${still}`;
+}
+
+// the loop octra.forum's compressImageFile() runs on the file it is handed
+async function forumStoredCopy(source) {
+  const scaled = createCanvas(1, 1);
+  const context = getCanvasContext(scaled);
+
+  for (const maxDim of FORUM_SCALES) {
+    let width = source.width;
+    let height = source.height;
+
+    if (width > maxDim || height > maxDim) {
+      const scale = maxDim / Math.max(width, height);
+      width = Math.max(1, Math.round(width * scale));
+      height = Math.max(1, Math.round(height * scale));
+    }
+
+    scaled.width = width;
+    scaled.height = height;
+    context.clearRect(0, 0, width, height);
+    context.drawImage(source, 0, 0, width, height);
+
+    // the forum tries the mimes and qualities one after the other; the encodes
+    // are independent, so run this size's attempts together and still pick the
+    // first fitting one in the forum's order
+    const attempts = FORUM_MIMES.flatMap((mime) =>
+      FORUM_QUALITIES.map((quality) => ({ mime, quality })),
+    );
+    const blobs = await Promise.all(attempts.map((attempt) => canvasToBlob(scaled, attempt.mime, attempt.quality)));
+
+    for (let index = 0; index < attempts.length; index += 1) {
+      const blob = blobs[index];
+      const attempt = attempts[index];
+
+      if (blob && blob.type === attempt.mime && blob.size <= FORUM_MAX_RAW_BYTES) {
+        return { blob, mime: attempt.mime, quality: attempt.quality, width, height };
+      }
+    }
+  }
+
+  return null;
+}
+
+function scheduleForumCheck(settings) {
+  window.clearTimeout(forumCheckTimer);
+  forumCheckTimer = null;
+  forumCheckJob += 1;
+  state.forumCopy = null;
+  setForumNote(forumCheckIdleNote(), false);
+
+  if (!forumCheckOn() || settings.mode === "ascii" || !hasLoadedMedia()) {
+    return;
+  }
+
+  const job = forumCheckJob;
+  forumCheckTimer = window.setTimeout(() => {
+    refreshForumCopy(job, settings);
+  }, FORUM_CHECK_DELAY);
+}
+
+async function refreshForumCopy(job, settings) {
+  const key = forumCheckKey(settings);
+  let entry = forumCheckCache.key === key ? forumCheckCache.entry : null;
+
+  if (!entry) {
+    const source = state.finalCanvas;
+
+    if (!source || job !== forumCheckJob) {
+      return;
+    }
+
+    const copy = await forumStoredCopy(source);
+
+    if (job !== forumCheckJob) {
+      return;
+    }
+
+    if (!copy) {
+      setForumNote("too large for octra.forum's ladder", true);
+      return;
+    }
+
+    const bitmap = await createImageBitmap(copy.blob);
+
+    if (job !== forumCheckJob) {
+      return;
+    }
+
+    const canvas = createCanvas(bitmap.width, bitmap.height);
+    getCanvasContext(canvas).drawImage(bitmap, 0, 0);
+    entry = { canvas, copy };
+    forumCheckCache = { key, entry };
+  }
+
+  if (job !== forumCheckJob || !forumCheckOn()) {
+    return;
+  }
+
+  state.forumCopy = entry;
+  // the stored copy is lossy, so it is scaled smoothly: no two-tone pixelating
+  elements.previewStage.className = "preview-stage has-image mode-image";
+  drawPreview();
+  elements.renderMeta.textContent = forumCopyMeta(entry.copy);
+  setForumNote(forumCopySummary(entry.copy), true);
 }
 
 function getOutputMode() {
@@ -1229,6 +1423,7 @@ function captureControlDefaults() {
     autoCellSize: elements.autoCellSize.checked,
     cellSize: elements.cellSize.value,
     fontSize: elements.fontSize.value,
+    forumCheck: elements.forumCheck.checked,
   };
 }
 
@@ -1265,6 +1460,7 @@ function resetControls() {
   elements.autoCellSize.checked = controlDefaults.autoCellSize;
   elements.cellSize.value = controlDefaults.cellSize;
   elements.fontSize.value = controlDefaults.fontSize;
+  elements.forumCheck.checked = controlDefaults.forumCheck;
   render();
 }
 
@@ -1748,6 +1944,7 @@ function bindEvents() {
 
   elements.downloadImage.addEventListener("click", downloadCanvas);
   elements.resetControls.addEventListener("click", resetControls);
+  elements.forumCheck.addEventListener("change", render);
   elements.downloadText.addEventListener("click", downloadAsciiText);
   elements.preparePfp.addEventListener("click", openPfpDialog);
   elements.closePfpDialog.addEventListener("click", closePfpDialog);

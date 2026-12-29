@@ -52,7 +52,19 @@ Four pages share one header and link to each other:
   to the value the page shipped with (read from the DOM at load, so the HTML
   stays the single source of defaults) without touching the loaded image; it is
   dimmed while nothing has changed, and auto cell size is not counted as a
-  change because it rewrites its own slider from the image. Nothing leaves the
+  change because it rewrites its own slider from the image. Ticking `forum
+  check` (`preview`, under the tone controls) shows what octra.forum would do
+  to that artwork: its uploader re-encodes every image in the browser before
+  it goes on chain, stepping the longest side 1024 -> 800 -> 640 -> 480 -> 360
+  -> 240 px and trying webp then jpeg at quality 0.82 -> 0.70 -> 0.56 -> 0.42
+  -> 0.30, storing the first result that fits the circle's payload cap (44,000
+  raw bytes for the 60 KB default, base64 included). The page runs that same
+  ladder locally and paints the result decoded, so the preview shows the bytes
+  the forum would keep (`jpeg q 0.3 - 640 x 480 · octra.forum would store
+  this`, with the size, quality and payload in the line below). It is
+  read-only: the download still saves the lossless PNG at up to 1024 px, and
+  the assumptions (the 60 KB default cap; a post shows media contained in
+  560 × 350) are stated in the tooltip and the legend. Nothing leaves the
   tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
   shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE

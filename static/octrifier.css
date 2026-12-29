@@ -96,6 +96,10 @@ button:disabled{opacity:.4;cursor:not-allowed}
 button:not(:disabled):hover,button:not(:disabled):focus-visible{background:#fff;color:var(--blue)}
 button.secondary-button:not(:disabled):hover,button.secondary-button:not(:disabled):focus-visible{background:rgba(0,0,255,.04);color:var(--ink)}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:1px dotted var(--blue);outline-offset:2px}
+/* the forum check line: the caveat in grey, the stored file in blue */
+.note{margin:0;font:10px/1.5 var(--font-mono);color:var(--muted)}
+.note.out{color:var(--blue)}
+
 .button-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .button-row button{min-width:0}
 

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="static/shared.css?v=4">
 <link rel="stylesheet" href="static/header.css?v=25">
 <link rel="stylesheet" href="static/hero.css?v=4">
-<link rel="stylesheet" href="static/octrifier.css?v=5">
+<link rel="stylesheet" href="static/octrifier.css?v=6">
 </head>
 <body id="top">
 <main class="shell">
@@ -127,6 +127,14 @@
           </label>
         </div>
 
+        <div class="control-group" id="forumCheckGroup">
+          <div class="group-head">
+            <h2>forum check</h2>
+            <label class="check-control" title="octra.forum re-encodes every image in the browser before it is uploaded: longest side 1024 → 800 → 640 → 480 → 360 → 240 px, webp then jpeg at quality 0.82 → 0.70 → 0.56 → 0.42 → 0.30, first result under the cap wins. this runs that same ladder on this artwork and shows the file it would store, decoded, in the preview; it assumes octra.forum's 60 KB default cap and that a post shows media contained in 560 × 350. read-only: the download stays a lossless png at up to 1024 px"><input id="forumCheck" type="checkbox"><span>preview</span></label>
+          </div>
+          <p class="note" id="forumInfo" aria-live="polite">load an image to check it</p>
+        </div>
+
         <div class="button-row">
           <button id="preparePfp" class="secondary-button" type="button">twitter pfp</button>
           <button id="downloadImage" type="button">download png</button>
@@ -158,6 +166,7 @@
       <div><dt>cell size</dt><dd>ascii sampling grid in pixels; auto picks it from the image so the text fits the export canvas.</dd></div>
       <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
+      <div><dt>forum check</dt><dd>runs octra.forum's own upload ladder (1024 → 240 px, webp then jpeg, q 0.82 → 0.30, under 44,000 bytes) on this artwork and previews the file it would store; the download is unchanged.</dd></div>
       <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
       <div><dt>size cap</dt><dd>downloads stop at 1024 px on the longest side: the artwork is rendered at that size, so the preview is the same pixels as the file.</dd></div>
@@ -214,7 +223,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=13"></script>
+<script type="module" src="static/octrifier/app.js?v=14"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>
