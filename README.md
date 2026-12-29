@@ -78,6 +78,10 @@ docs/design-notes.md          # layout rationale, scoring detail, payload notes
 
 All pages link the same `header.css`, so their topbars (brand, page
 navigation behind a hamburger, price ticker, status pill) are pixel-identical.
+Every bordered box in the bar — ticker, status pill and the hamburger — takes
+its height from `--top-box` on `.topbar` (34 px; 40 px on phones, where it is
+also the button's tap target), so the three line up edge to edge; the pill's
+spans stretch to fill it, which keeps the dotted dividers border to border.
 `common.js` holds the helpers they share: `$`, `REFRESH_MS`, `fmt`, `esc`,
 `octShort`/`octCompact`, `usdPrice`/`renderPrice`, `refreshPrice`,
 `renderRelease`, `tick`, `renderSourceBadge`, `renderConnection`.

@@ -59,7 +59,12 @@
 .host-panel .gauge-stats i,.cpu-graph-head small,.statbox .cell small,.gauge>small{font-size:var(--t-micro)}
 .panel-title>div>span,.cpu-graph-head span{font-size:var(--t-head)}
 
-.topbar{height:70px;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"brand actions";align-items:center;gap:0 18px}
+/* every bordered box in the bar (ticker, status pill, hamburger) is one height,
+   so the row reads as a single band of controls instead of three boxes that
+   nearly line up: the ticker is 34px from its own padding, the pill and the
+   button were 32px. One variable drives all three; phones raise it to 40px for
+   the tap target (see the phone block). */
+.topbar{--top-box:34px;height:70px;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"brand actions";align-items:center;gap:0 18px}
 .brand{grid-area:brand;display:flex;align-items:center;gap:17px;color:inherit;text-decoration:none}
 a.brand{border:0}
 a.brand:hover h1{opacity:.75}
@@ -74,7 +79,7 @@ a.brand:hover h1{opacity:.75}
    row at every width, and the links open in a panel anchored under the
    button. */
 .menu{position:relative;display:flex}
-.menu-toggle{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:32px;height:32px;padding:0;border:1px solid var(--blue);background:none;color:var(--blue);cursor:pointer}
+.menu-toggle{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:var(--top-box);height:var(--top-box);padding:0;border:1px solid var(--blue);background:none;color:var(--blue);cursor:pointer}
 .menu-toggle span{display:block;width:15px;height:2px;background:currentColor}
 .menu-toggle:hover{background:var(--soft)}
 .menu-toggle[aria-expanded="true"]{background:var(--blue);color:#fff}
@@ -88,7 +93,7 @@ a.brand:hover h1{opacity:.75}
 .top-nav a.here{opacity:.5}
 .top-nav a:hover,.top-nav a:focus-visible{background:var(--soft);outline:none}
 .top-actions{grid-area:actions;justify-self:end;display:flex;align-items:center;gap:18px}
-.price-ticker{display:flex;align-items:baseline;gap:8px;border:1px solid var(--blue);padding:8px 11px;color:var(--blue);font-family:DM Mono,monospace;white-space:nowrap}
+.price-ticker{display:flex;align-items:baseline;gap:8px;border:1px solid var(--blue);padding:8px 11px;height:var(--top-box);color:var(--blue);font-family:DM Mono,monospace;white-space:nowrap}
 .price-ticker span,.price-ticker small{font-size:10px}
 .price-ticker span{opacity:.7}
 .price-ticker strong{font-size:12px;font-weight:500}
@@ -102,11 +107,12 @@ a.brand:hover h1{opacity:.75}
    single bordered pill with dotted dividers. Previously each was its own box
    (or bare text), which read as three unrelated things and cost three gaps. */
 .statusbox{
-  display:inline-flex;align-items:center;gap:0;
+  display:inline-flex;align-items:stretch;gap:0;height:var(--top-box);
   border:1px solid var(--blue);color:var(--blue);
   font:11px DM Mono,monospace;white-space:nowrap;
 }
-.statusbox>span{padding:8px 11px;line-height:1}
+/* the spans fill the pill so the dotted dividers run border to border */
+.statusbox>span{display:inline-flex;align-items:center;padding:0 11px;line-height:1}
 .statusbox>span+span{border-left:1px dotted var(--blue)}
 .statusbox .status-live{display:inline-flex;align-items:center}
 .statusbox #srcbadge{color:var(--muted);text-transform:lowercase}
@@ -139,8 +145,9 @@ a.brand:hover h1{opacity:.75}
 @media(max-width:680px){
   .brand p{display:none}
   .top-actions{gap:8px}
+  .topbar{--top-box:40px}
   .statusbox{font-size:10px}
-  .statusbox>span{padding:7px 8px}
+  .statusbox>span{padding:0 8px}
   .statusbox #srcbadge{display:none}
   .statusbox .clock{padding-right:9px;font-size:10px}
   /* only hh:mm on the narrowest screens; the seconds and "UTC" are in the
@@ -151,9 +158,9 @@ a.brand:hover h1{opacity:.75}
      a full-width column so a stray tap cannot close it by hitting a gap */
   .top-nav{right:-8px;min-width:200px}
   .top-nav a{padding:12px 14px}
-  /* a 32px square is below a comfortable finger target; the bar has room on a
-     phone because the ticker is gone, so the button grows to 40px there */
-  .menu-toggle{width:40px;height:40px}
+  /* the 40px box (--top-box above) is also the button's tap target: the phone
+     bar has room because the ticker is gone, and the pill next to it is the
+     same height */
 }
 /* hero meta strip — the one line under the epoch number on every page. It was
    three separate implementations (.cadence-row as a flex in style.css, as a grid
