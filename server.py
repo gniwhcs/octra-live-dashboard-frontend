@@ -2855,8 +2855,6 @@ BURN_RECORDED = {"total": 351548510.984, "count": 1, "source": "recorded", "item
     "op_type": "op01_burn", "from": "oct7xCozDD9JEsbeVpo5C7HXp2BJbKqfmNUHmDDCCTtWcGb"}]}
 ECON_COINGECKO_FILE = Path(os.environ.get("OCTRA_DASH_COINGECKO",
     str(STATE_FILE.with_name("coingecko.json"))))
-ECON_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_SUPPLY_HISTORY",
-    str(STATE_FILE.with_name("supply-history.jsonl"))))
 ECON_CACHE_TTL = 30          # a read-only aggregate; 30 s is plenty
 
 _ETH_KRC = [0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
@@ -3039,50 +3037,6 @@ def _econ_median(vals):
 
 _ECON_SAMPLES = []      # (ts, total_supply) over the last half hour
 _ECON_LOCK = threading.Lock()
-_ECON_HIST_AT = [0.0]
-
-
-def econ_record_history(now, sup, vault):
-    """One compact row every 30 s: ts, total, encrypted, remaining, vault."""
-    row = [round(now, 1), round(float(sup.get("total_supply") or 0), 3),
-           round(float(sup.get("encrypted_supply") or 0), 3),
-           round(float(sup.get("supply_remaining") or 0), 3),
-           round(vault or 0, 3)]
-    try:
-        ECON_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with open(ECON_HISTORY_FILE, "a") as fh:
-            fh.write(json.dumps(row) + "\n")
-    except Exception:                                 # noqa: BLE001
-        pass
-
-
-def econ_read_history(keep=14 * 86400, max_points=420):
-    try:
-        rows = [json.loads(line) for line in open(ECON_HISTORY_FILE) if line.strip()]
-    except Exception:                                 # noqa: BLE001
-        return []
-    cut = time.time() - keep
-    rows = [r for r in rows if r and r[0] >= cut]
-    if len(rows) > max_points:
-        step = (len(rows) - 1) / (max_points - 1)
-        rows = [rows[int(round(i * step))] for i in range(max_points)]
-    return rows
-
-
-def econ_ghost_row():
-    """A row from at least an hour ago (preferably a day), for the ghost bar."""
-    rows = econ_read_history(keep=14 * 86400, max_points=100000)
-    now = time.time()
-    if not rows:
-        return None
-    # the newest sample that is at least a day old, else an hour, else ten minutes;
-    # the label prints the real age, so a short history still shows a ghost bar
-    for want in (86400, 3600, 600):
-        cand = [r for r in rows if now - r[0] >= want]
-        if cand:
-            r = cand[-1]
-            return {"ago_s": now - r[0], "total": r[1], "encrypted": r[2], "remaining": r[3], "vault": r[4]}
-    return None
 
 
 def econ_supply_rate(total):
@@ -3144,14 +3098,6 @@ def econ_sampler():
             with _ECON_LOCK:
                 _ECON_SAMPLES.append((now, float(sup.get("total_supply") or 0)))
                 _ECON_SAMPLES[:] = [x for x in _ECON_SAMPLES if now - x[0] <= 1800]
-            if now - _ECON_HIST_AT[0] >= 30:
-                vault = None
-                try:
-                    vault = float(rpc("octra_balance", [OCTRA_VAULT], timeout=6.0)["balance"])
-                except Exception:                     # noqa: BLE001
-                    pass
-                econ_record_history(now, sup, vault)
-                _ECON_HIST_AT[0] = now
         except Exception:                             # noqa: BLE001
             pass
         time.sleep(5)
@@ -3252,8 +3198,6 @@ def build_economics():
         "burns": build_burns(),
         "measured": econ_supply_rate(total_supply),
         "flow": fl,
-        "history": econ_read_history(),
-        "ghost": econ_ghost_row(),
         "ep_span": ([tx[0][0], tx[-1][0]] if tx else None),
     }
 

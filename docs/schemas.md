@@ -284,16 +284,13 @@ Aggregated on the server every 30 s; the page polls it at the same pace.
   "bridge":   { "vault_oct", "woct_supply", "woct_max", "coverage_pct", "eth_source", … },
   "burns":    { "total", "count", "source", "items": [ { "epoch", "amount", "ts", … } ] },
   "measured": { "per_day", "span_s", "delta", "samples" } | null,   // net supply drift, last 30 min
-  "flow":     { "issued_day", "returned_day", "net_day", "step_oct", "step_gap_s" } | null,
-  "history":  [ [ts, total, encrypted, remaining, vault], … ],
-  "ghost":    { "ago_s", "total", "encrypted", "remaining", "vault" } | null
+  "flow":     { "issued_day", "returned_day", "net_day", "step_oct", "step_gap_s" } | null
 }
 ```
 
-`flow` splits the sampled supply series into reward-window steps (issuance) and
-fee returns; until five minutes of samples exist it is `null` and the page falls
-back to `net.per_day_oct` and a fee-based estimate. `ghost` is the newest sample
-at least a day (else an hour, else ten minutes) old, drawn as the ghost bar under
-the supply bar. `burns`, `bridge` and `ath` are cached 10 min / 2 min / 1 h
+`flow` splits the sampled supply series (in memory, last 30 min) into
+reward-window steps (issuance) and fee returns; until five minutes of samples
+exist it is `null` and the page falls back to `net.per_day_oct` and a fee-based
+estimate. `burns`, `bridge` and `ath` are cached 10 min / 2 min / 1 h
 respectively, and every one of them degrades to a stale or recorded value rather
 than an error.

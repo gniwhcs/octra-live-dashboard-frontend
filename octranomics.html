@@ -82,7 +82,6 @@
       </div>
       <div class="panel-body">
         <div class="legend" id="supply-legend"><span data-k="free"><i class="sw"></i>transparent</span><span data-k="bond"><i class="sw bond"></i>bonded to validators</span><span data-k="vault"><i class="sw hatch"></i>bridge vault</span><span data-k="enc"><i class="sw c-lilac"></i>encrypted</span><span data-k="rem"><i class="sw hatch muted"></i>still to mint</span></div>
-        <div id="ghostwrap" hidden><div class="ghostbar ctrack" id="ghostbar"></div><div class="ghostlbl" id="ghostlbl"></div></div>
         <div class="capbar ctrack" id="capbar" role="img" aria-label="The 1B OCT cap: transparent free, bonded to validators, bridge vault, encrypted and the supply still to mint"></div>
         <div class="ruler" id="ruler" aria-hidden="true"></div>
         <div class="trendfoot" id="supply-foot"></div>
@@ -361,25 +360,6 @@ function render(D) {
   ].join('');
   $('ruler').innerHTML = [0, .25, .5, .75, 1].map(f => '<span class="' + (f === 0 ? '' : f === 1 ? 'end' : 'mid') + '" style="left:'
     + (f * 100).toFixed(1) + '%">' + (f === 0 ? '0' : fmt(cap * f / 1e6, 0) + ' M') + '</span>').join('');
-
-  // ghost bar: the same composition at an older sample (a day ago, or the oldest we have past an hour)
-  const gh = D.ghost;
-  if (gh && gh.total) {
-    const gEnc = Math.min(gh.encrypted || 0, gh.total), gPub = Math.max(0, gh.total - gEnc);
-    const gLock = Math.min(gh.vault || 0, gPub), gFree = Math.max(0, gPub - gLock);
-    const agoLbl = gh.ago_s >= 86400 ? fmt(gh.ago_s / 86400, 1) + ' d' : fmt(gh.ago_s / 3600, 1) + ' h';
-    $('ghostwrap').hidden = false;
-    $('ghostbar').innerHTML = [
-      seg('c-free', gFree / cap * 100, '', 'free'), seg('c-vault', gLock / cap * 100, '', 'vault'),
-      seg('c-enc', gEnc / cap * 100, '', 'enc'), seg('c-rem', gh.remaining / cap * 100, '', 'rem'),
-    ].join('');
-    const dTot = s.circulating - gh.total, dRem = s.remaining - gh.remaining;
-    $('ghostlbl').textContent = agoLbl + ' ago · ' + oct(gh.total, 0) + ' issued (' + fmt(gh.total / cap * 100, 2) + '%) · since then '
-      + (dTot >= 0 ? '+' : '') + oct(dTot, 1) + ' issued, ' + (dRem <= 0 ? '−' : '+') + oct(Math.abs(dRem), 1) + ' from the reserve';
-  } else {
-    $('ghostwrap').hidden = true;
-  }
-
 
   const me = D.measured;
   const fl = D.flow;
@@ -776,7 +756,6 @@ function jitterEcon(D) {
     last[1] = wob(last[1], 0.03);
   }
   if (Array.isArray(D.tx)) D.tx.slice(-6).forEach(r => { r[1] = Math.max(0, Math.round(wob(r[1], 0.25))); });
-  if (Array.isArray(D.history)) D.history.slice(-3).forEach(r => { if (typeof r.total === 'number') r.total = Math.round(wob(r.total, 0.0008)); });
   return D;
 }
 

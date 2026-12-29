@@ -81,11 +81,6 @@
 .ruler span.mid{transform:translateX(-50%)}
 .ruler span.end{transform:translateX(-100%)}
 
-/* the same composition at an older sample */
-.ghostbar{display:flex;height:14px;border:1px solid rgba(0,0,255,.35);margin-bottom:5px}
-.ghostbar i{display:block;height:100%;opacity:.55}
-.ghostlbl{font:9px/1.5 DM Mono,monospace;color:var(--muted);margin-bottom:8px}
-
 /* ---------- market cap: the chart, its range strip and labels ---------- */
 .range{padding:2px 0 10px}
 .range-track{position:relative;height:8px;background:rgba(0,0,255,.1);border:1px solid rgba(0,0,255,.3)}
