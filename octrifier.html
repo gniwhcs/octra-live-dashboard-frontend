@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="static/shared.css?v=4">
 <link rel="stylesheet" href="static/header.css?v=25">
 <link rel="stylesheet" href="static/hero.css?v=4">
-<link rel="stylesheet" href="static/octrifier.css?v=9">
+<link rel="stylesheet" href="static/octrifier.css?v=10">
 </head>
 <body id="top">
 <main class="shell">
@@ -50,7 +50,7 @@
 
   <section class="octrifier-workspace" aria-label="Image processor">
     <aside class="panel control-panel" aria-label="Controls">
-      <div class="panel-title"><div><span>controls</span><small>bluescale or ascii · any image</small></div><button id="resetControls" class="secondary-button" type="button">reset</button></div>
+      <div class="panel-title"><div><span>controls</span><small>re-renders as you change</small></div><button id="resetControls" class="secondary-button" type="button" title="put every control back to its default">reset</button></div>
       <div class="panel-body">
         <label class="upload-target" for="imageInput" id="dropZone">
           <input id="imageInput" type="file" accept="image/*">
@@ -60,23 +60,13 @@
 
         <div class="control-group">
           <div class="group-head">
-            <h2>output</h2>
-            <label class="check-control"><input id="flipPalette" type="checkbox"><span>flip palette</span></label>
+            <h2>artwork</h2>
+            <label class="check-control" title="swaps blue and white, inverting the artwork and the ascii ramp"><input id="flipPalette" type="checkbox"><span>flip palette</span></label>
           </div>
-          <div class="segmented" role="radiogroup" aria-label="output mode">
-            <label><input type="radio" name="outputMode" value="image" checked><span>bluescale</span></label>
+          <div class="segmented" role="radiogroup" aria-label="artwork mode">
+            <label><input type="radio" name="outputMode" value="image" checked><span>artwork</span></label>
             <label><input type="radio" name="outputMode" value="ascii"><span>ascii</span></label>
           </div>
-          <label class="stacked-control"><span>image scale</span>
-            <select id="imageScale" title="longest side of the artwork, in pixels. these are the same steps octra.forum's uploader shrinks to, so a size picked here is the one it keeps instead of one it shrinks down to.">
-              <option value="1024" selected>1024 px (full)</option>
-              <option value="800">800 px</option>
-              <option value="640">640 px</option>
-              <option value="480">480 px</option>
-              <option value="360">360 px</option>
-              <option value="240">240 px</option>
-            </select>
-          </label>
         </div>
 
         <div class="control-group" id="toneOptions">
@@ -84,7 +74,7 @@
           <div class="pair">
             <label class="stacked-control"><span>processor</span>
               <select id="processor">
-                <option value="smooth">smooth bluescale</option>
+                <option value="smooth">smooth</option>
                 <option value="threshold">hard two-tone</option>
                 <option value="dither" selected>dither</option>
               </select>
@@ -101,19 +91,19 @@
             </label>
           </div>
           <label class="range-control" id="thresholdControl">
-            <span>threshold <output id="thresholdValue">128</output></span>
+            <span>threshold <output id="thresholdValue">128/255</output></span>
             <input id="threshold" type="range" min="0" max="255" value="128">
           </label>
           <label class="range-control" id="ditherSpreadControl">
-            <span>dither spread <output id="ditherValue">96</output></span>
+            <span>dither spread <output id="ditherValue">96/192</output></span>
             <input id="ditherSpread" type="range" min="0" max="192" value="96">
           </label>
-          <label class="range-control" id="ditherScaleControl">
-            <span>dither scale <output id="ditherScaleValue">1×</output></span>
+          <label class="range-control" id="ditherScaleControl" title="size of one dither cell in pixels: 1 px decides every pixel, larger cells average each block and shrink the png — see legend">
+            <span>dither cell <output id="ditherScaleValue">1 px</output></span>
             <input id="ditherScale" type="range" min="1" max="4" step="1" value="1">
           </label>
-          <label class="range-control">
-            <span>flashbang ×<output id="flashbangValue">1.00</output></span>
+          <label class="range-control" id="flashbangControl" title="brightness multiplier before the threshold; above 1× highlights burn to white">
+            <span>flashbang <output id="flashbangValue">1.00/12</output></span>
             <input id="flashbang" type="range" min="1" max="12" step="0.25" value="1">
           </label>
         </div>
@@ -141,18 +131,30 @@
           </label>
         </div>
 
-        <div class="control-group" id="forumCheckGroup">
-          <div class="group-head">
-            <h2><a href="https://octra.forum" target="_blank" rel="noopener">octra.forum check</a></h2>
-            <label class="check-control" title="octra.forum re-encodes every image in the browser before it is uploaded: longest side 1024 → 800 → 640 → 480 → 360 → 240 px, webp then jpeg at quality 0.82 → 0.70 → 0.56 → 0.42 → 0.30, first result under the cap wins. this runs that same ladder on this artwork and shows the file it would store, decoded, in the preview; it assumes octra.forum's 60 KB default cap and that a post shows media contained in 560 × 350. read-only: the download stays a lossless png at up to 1024 px"><input id="forumCheck" type="checkbox"><span>preview</span></label>
+        <div class="controls-spacer" aria-hidden="true"></div>
+
+        <div class="control-group" id="exportOptions">
+          <div class="group-head"><h2>export</h2></div>
+          <label class="stacked-control"><span>size</span>
+            <select id="imageScale" title="longest side of the exported artwork: the steps octra.forum's uploader shrinks to, so a size picked here is one it keeps instead of one it shrinks down to — see legend">
+              <option value="1024" selected>1024 px (full)</option>
+              <option value="800">800 px</option>
+              <option value="640">640 px</option>
+              <option value="480">480 px</option>
+              <option value="360">360 px</option>
+              <option value="240">240 px</option>
+            </select>
+          </label>
+          <div class="export-check">
+            <h3><a href="https://octra.forum" target="_blank" rel="noopener">octra.forum check</a></h3>
+            <label class="check-control" title="runs octra.forum's upload ladder on this artwork and shows the file it would store, decoded, in the preview; read-only: the download is unchanged — see legend"><input id="forumCheck" type="checkbox"><span>show stored copy</span></label>
           </div>
           <p class="note" id="forumInfo" aria-live="polite">load an image to check it</p>
-        </div>
-
-        <div class="button-row">
-          <button id="openCrop" class="secondary-button" type="button">crop &amp; scale</button>
-          <button id="downloadImage" type="button">download png</button>
-          <button id="downloadText" class="secondary-button" type="button">download txt</button>
+          <div class="button-row" id="buttonRow">
+            <button id="downloadImage" type="button">download png</button>
+            <button id="openCrop" class="secondary-button" type="button" title="crop a square and pick its size">crop &amp; scale</button>
+            <button id="downloadText" class="secondary-button" type="button" hidden>download txt</button>
+          </div>
         </div>
       </div>
     </aside>
@@ -175,18 +177,17 @@
   <details class="glossary">
     <summary>legend · controls and limits<small class="legend-count"></small></summary>
     <dl>
+      <div><dt>artwork</dt><dd>output mode: the picture mapped onto the Octra blue and white pair in two tones.</dd></div>
       <div><dt>ascii</dt><dd>output mode: one character per cell from the cell's average brightness; no dither or flashbang.</dd></div>
-      <div><dt>bluescale</dt><dd>output mode: the picture mapped onto the Octra blue and white pair in two tones.</dd></div>
       <div><dt>cell size</dt><dd>ascii sampling grid in pixels; auto picks it from the image so the text fits the export canvas.</dd></div>
-      <div><dt>crop &amp; scale</dt><dd>square crop in a dialog; the image scale there sets the exported square's side — 400 px, the size the twitter avatar is displayed at, by default.</dd></div>
-      <div><dt>dither scale</dt><dd>dither only: 1× decides every pixel; 2× or more averages each block of n × n pixels into one tone, dithers that grid and fills each block flat, so the pattern turns chunky and the png much smaller.</dd></div>
+      <div><dt>crop &amp; scale</dt><dd>square crop in a dialog; the export size there sets the exported square's side — 400 px, the size the twitter avatar is displayed at, by default.</dd></div>
+      <div><dt>dither cell</dt><dd>dither only: 1 px decides every pixel; 2 px or more averages each block of n × n pixels into one tone, dithers that grid and fills every block flat, so the pattern turns chunky and the png much smaller.</dd></div>
       <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
+      <div><dt>flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
-      <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
-      <div><dt>image scale</dt><dd>longest side of the artwork, 1024 px down to 240 px — the steps octra.forum's uploader shrinks to: the artwork is rendered at that size, so the preview is the same pixels as the file.</dd></div>
-      <div><dt>octra.forum check</dt><dd>runs octra.forum's own upload ladder (1024 → 240 px, webp then jpeg, q 0.82 → 0.30, under 44,000 bytes) on this artwork and previews the file it would store; the download is unchanged.</dd></div>
+      <div><dt>octra.forum check</dt><dd>runs octra.forum's own upload ladder (longest side 1024 → 240 px, webp then jpeg, q 0.82 → 0.30, first result under 44,000 bytes — the 60 KB default cap after base64) on this artwork and previews the file it would store, decoded; the download stays a lossless png and is unchanged.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
-      <div><dt>size cap</dt><dd>downloads stop at 1024 px on the longest side: the artwork is rendered at that size, so the preview is the same pixels as the file.</dd></div>
+      <div><dt>size</dt><dd>longest side of the exported artwork, 1024 px (full) down to 240 px — the steps octra.forum's uploader shrinks to: the artwork is rendered at that size, so the preview is the same pixels as the file.</dd></div>
     </dl>
   </details>
 
@@ -208,7 +209,7 @@
     <span>crop size (px)<output id="cropSizeValue">0</output></span>
     <input id="cropSize" type="range" min="1" max="1" value="1">
   </label>
-  <label class="stacked-control"><span>image scale</span>
+  <label class="stacked-control"><span>export size</span>
     <select id="cropScale" title="side of the exported square, in pixels: 400 is the size the twitter avatar is displayed at, the rest are the steps octra.forum's uploader shrinks to, so a size picked here is one it keeps">
       <option value="1024">1024 px</option>
       <option value="800">800 px</option>
@@ -250,7 +251,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=18"></script>
+<script type="module" src="static/octrifier/app.js?v=20"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>

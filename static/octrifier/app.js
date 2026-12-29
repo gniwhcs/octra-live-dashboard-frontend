@@ -84,6 +84,8 @@ const elements = {
   downloadImage: document.querySelector("#downloadImage"),
   downloadText: document.querySelector("#downloadText"),
   resetControls: document.querySelector("#resetControls"),
+  controlPanel: document.querySelector(".control-panel"),
+  buttonRow: document.querySelector("#buttonRow"),
   forumCheck: document.querySelector("#forumCheck"),
   forumInfo: document.querySelector("#forumInfo"),
   cropDialog: document.querySelector("#cropDialog"),
@@ -110,7 +112,7 @@ const monoFontFamily = '"SFMono-Regular", Consolas, "Liberation Mono", monospace
 const cropContext = elements.cropCanvas.getContext("2d");
 const cropDefaultSize = 400;
 
-// the crop dialog exports a square whose side is the image scale picked there
+// the crop dialog exports a square whose side is the export size picked there
 // (400 px, the twitter avatar size, unless another size is chosen)
 function getCropOutputSize() {
   const size = Number(elements.cropScale ? elements.cropScale.value : 0);
@@ -198,7 +200,7 @@ function getMediaSize() {
   throw new Error("No media is loaded");
 }
 
-// the image scale control picks the artwork's longest side out of the steps
+// the size control picks the artwork's longest side out of the steps
 // octra.forum's uploader uses, so a size chosen here is one the forum keeps
 // rather than one it shrinks down to (1024 px, the cap, when it is left at full)
 function getArtworkMaxSide() {
@@ -242,7 +244,7 @@ function processSourceImageData(source, settings) {
   return processed;
 }
 
-// dither scale: average each scale x scale block of the source into one tone,
+// dither cell: average each scale x scale block of the source into one tone,
 // dither that smaller grid, then fill every block flat with the dithered
 // result. one decision per block is what keeps the pattern coarse and the png
 // small (the alpha of every pixel is kept as it was in the source).
@@ -692,10 +694,10 @@ function updateControls() {
   elements.ditherSpreadControl.hidden = elements.processor.value !== "dither";
   elements.ditherStyleControl.hidden = elements.processor.value !== "dither";
   elements.ditherScaleControl.hidden = elements.processor.value !== "dither";
-  elements.ditherScaleValue.textContent = `${elements.ditherScale.value}×`;
-  elements.thresholdValue.textContent = elements.threshold.value;
-  elements.ditherValue.textContent = elements.ditherSpread.value;
-  elements.flashbangValue.textContent = Number(elements.flashbang.value).toFixed(2);
+  elements.ditherScaleValue.textContent = `${elements.ditherScale.value} px`;
+  elements.thresholdValue.textContent = `${elements.threshold.value}/${elements.threshold.max}`;
+  elements.ditherValue.textContent = `${elements.ditherSpread.value}/${elements.ditherSpread.max}`;
+  elements.flashbangValue.textContent = `${Number(elements.flashbang.value).toFixed(2)}/${Number(elements.flashbang.max).toFixed(0)}`;
   elements.cellSize.disabled = elements.autoCellSize.checked;
   elements.cellSizeValue.textContent = elements.cellSize.value;
   elements.fontSizeValue.textContent = elements.fontSize.value;
@@ -900,7 +902,7 @@ function forumCheckOn() {
 
 function forumCheckIdleNote() {
   if (getOutputMode() === "ascii") {
-    return "bluescale only";
+    return "artwork only";
   }
 
   if (!hasLoadedMedia()) {
@@ -1061,14 +1063,53 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+// the artwork size the render is about to produce (updateButtons runs before
+// the canvas is rebuilt, so it is derived from the image and the size control)
+function getArtworkOutputSize() {
+  if (state.mediaType === "image" && state.image) {
+    return limitArtworkSize(state.image.naturalWidth, state.image.naturalHeight);
+  }
+
+  if (state.mediaType === "gif" && state.gifFrames.length > 0) {
+    const first = state.gifFrames[0].imageData;
+    return { width: first.width, height: first.height };
+  }
+
+  return null;
+}
+
+function downloadLabel(isAscii) {
+  const isGif = state.mediaType === "gif";
+
+  if (isAscii) {
+    return isGif ? "download ascii gif" : "download ascii png";
+  }
+
+  // the size is in the label so the button says what it saves
+  const size = getArtworkOutputSize();
+  const dims = size ? `${size.width} x ${size.height} ` : "";
+  return `download ${dims}${isGif ? "gif" : "png"}`;
+}
+
 function updateButtons() {
   const hasMedia = hasLoadedMedia();
-  const isAscii = document.querySelector("input[name='outputMode']:checked").value === "ascii";
+  const isAscii = getOutputMode() === "ascii";
+  const needsMedia = hasMedia ? "" : "load an image first";
+  // artwork: the image download is the primary and spans a row, crop & scale
+  // sits under it, download txt is only there in ascii mode where it takes the
+  // primary slot instead (see octrifier.css)
+  elements.buttonRow.classList.toggle("is-ascii", isAscii);
   elements.openCrop.disabled = state.mediaType !== "image" || !state.image;
+  elements.openCrop.title = elements.openCrop.disabled ? "still images only" : "crop a square and pick its size";
   elements.downloadImage.disabled = !hasMedia;
-  elements.downloadImage.textContent =
-    state.mediaType === "gif" ? (isAscii ? "download ascii gif" : "download gif") : "download png";
-  elements.downloadText.disabled = !hasMedia || !isAscii;
+  elements.downloadImage.title = needsMedia;
+  elements.downloadImage.textContent = downloadLabel(isAscii);
+  elements.downloadImage.classList.toggle("secondary-button", isAscii);
+  elements.downloadText.hidden = !isAscii;
+  elements.downloadText.disabled = !hasMedia;
+  elements.downloadText.title = needsMedia;
+  elements.downloadText.classList.toggle("secondary-button", !isAscii);
+  elements.resetControls.title = "put every control back to its default";
 }
 
 function loadFile(file) {
@@ -1573,6 +1614,19 @@ function atControlDefaults() {
   });
 }
 
+// the only feedback reset has: the panel it resets flashes once
+function flashControlPanel() {
+  const panel = elements.controlPanel;
+
+  if (!panel) {
+    return;
+  }
+
+  panel.classList.remove("is-reset");
+  void panel.offsetWidth;
+  panel.classList.add("is-reset");
+}
+
 function resetControls() {
   if (!controlDefaults) {
     return;
@@ -1593,9 +1647,10 @@ function resetControls() {
   elements.fontSize.value = controlDefaults.fontSize;
   elements.forumCheck.checked = controlDefaults.forumCheck;
   applyImageScale();
+  flashControlPanel();
 }
 
-// the image scale control moved: gif frames are derived again from the frames
+// the size control moved: gif frames are derived again from the frames
 // capped at full size, everything derived from the old size is dropped
 function applyImageScale() {
   if (state.mediaType === "gif" && state.gifBaseFrames.length > 0) {
@@ -2100,6 +2155,11 @@ function bindEvents() {
   elements.imageScale.addEventListener("change", applyImageScale);
   elements.downloadImage.addEventListener("click", downloadCanvas);
   elements.resetControls.addEventListener("click", resetControls);
+  elements.controlPanel.addEventListener("animationend", (event) => {
+    if (event.animationName === "control-reset") {
+      elements.controlPanel.classList.remove("is-reset");
+    }
+  });
   elements.forumCheck.addEventListener("change", render);
   elements.downloadText.addEventListener("click", downloadAsciiText);
   elements.openCrop.addEventListener("click", openCropDialog);

@@ -41,10 +41,11 @@
        table column or a statbox cell carries --- */
 .control-group{border-top:1px dotted var(--blue);margin-top:13px;padding-top:12px;display:grid;gap:8px}
 .control-group[hidden]{display:none}
-.control-group h2{margin:0;font:10px var(--font-mono);font-weight:500;color:var(--blue);text-transform:lowercase;letter-spacing:.04em}
-.control-group h2 a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
-.control-group h2 a:hover{opacity:.65}
+.control-group h2,.control-group h3{margin:0;font:10px var(--font-mono);font-weight:500;color:var(--blue);text-transform:lowercase;letter-spacing:.04em}
+.control-group h2 a,.control-group h3 a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
+.control-group h2 a:hover,.control-group h3 a:hover{opacity:.65}
 .group-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:14px}
+.controls-spacer{flex:1 1 auto;min-height:0}
 
 .stacked-control,.range-control,.check-control{display:grid;gap:6px;margin:0;font:10px var(--font-mono);color:var(--muted);text-transform:lowercase}
 output{color:var(--blue);font-variant-numeric:tabular-nums}
@@ -56,7 +57,7 @@ output{color:var(--blue);font-variant-numeric:tabular-nums}
 
 /* sliders on one line with their label and value; the rail is a 1px blue rule
    and the thumb a solid blue block, the same vocabulary as the chart marks */
-.range-control{grid-template-columns:104px minmax(0,1fr);align-items:center;gap:9px}
+.range-control{grid-template-columns:124px minmax(0,1fr);align-items:center;gap:9px}
 .range-control>span{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap}
 
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
@@ -91,19 +92,29 @@ input[type="range"]:focus-visible{outline:1px dotted var(--blue);outline-offset:
 
 /* buttons: outlined blue mono labels, soft fill on hover (like .more-btn); the
    download button is the one filled action, and inverts on hover */
-#downloadImage{grid-column:1/-1;order:-1}
 button{min-height:34px;padding:0 8px;border:1px solid var(--blue);border-radius:0;background:var(--blue);color:#fff;font:10px var(--font-mono);text-transform:lowercase;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
 button.secondary-button{background:#fff;color:var(--blue)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button:not(:disabled):hover,button:not(:disabled):focus-visible{background:#fff;color:var(--blue)}
 button.secondary-button:not(:disabled):hover,button.secondary-button:not(:disabled):focus-visible{background:rgba(0,0,255,.04);color:var(--ink)}
 button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:1px dotted var(--blue);outline-offset:2px}
-/* the forum check line: the caveat in grey, the stored file in blue */
+/* the octra.forum check line under the size select: link on the left, the
+   toggle on the right, the same row shape as a group head */
+.export-check{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.export-check .check-control{color:var(--blue)}
+/* the caveat in grey, the stored file in blue */
 .note{margin:0;font:10px/1.5 var(--font-mono);color:var(--muted)}
 .note.out{color:var(--blue)}
 
 .button-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .button-row button{min-width:0}
+#downloadImage,#openCrop{grid-column:1/-1}
+#buttonRow.is-ascii #downloadImage,#buttonRow.is-ascii #openCrop{grid-column:auto;order:0}
+#buttonRow.is-ascii #downloadText{grid-column:1/-1;order:-1}
+
+/* reset flashes the panel it resets: the only feedback the button has */
+@keyframes control-reset{from{box-shadow:inset 0 0 0 1px var(--blue),0 0 0 3px rgba(0,0,255,.14)}to{box-shadow:inset 0 0 0 1px transparent,0 0 0 3px transparent}}
+.control-panel.is-reset{animation:control-reset .7s ease-out}
 
 /* --- preview panel --- */
 .preview-panel{display:flex;flex-direction:column;min-width:0}
@@ -149,6 +160,9 @@ pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:aut
 }
 @media(max-width:1080px){
   .octrifier-workspace{grid-template-columns:minmax(0,1fr)}
+  /* stacked, the result goes first: after a drop the change is on screen
+     without scrolling past a screenful of controls */
+  .preview-panel{order:-1}
   .preview-stage{min-height:380px}
 }
 @media(max-width:680px){

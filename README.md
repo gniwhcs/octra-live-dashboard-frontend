@@ -11,7 +11,7 @@ Four pages share one header and link to each other:
 | `/` | this validator node: status, stake, rewards, consensus, host health, 7-day rank trend | `/api/snapshot` |
 | `/performance` | every validator in the active set, scored and ranked | `/api/performance` |
 | `/decentralization` | stake concentration, Lorenz curve, Nakamoto coefficient, cross-chain comparison | `/api/decentralization` |
-| `/octrifier` | browser-only image tool: bluescale / ascii artwork, exports at up to 1024 px | none (runs in the tab) |
+| `/octrifier` | browser-only image tool: artwork / ascii output, exports at up to 1024 px | none (runs in the tab) |
 
 ![Octra](static/logo.svg)
 
@@ -33,7 +33,8 @@ Four pages share one header and link to each other:
   mempool.space), sortable weight table.
 - **`/octrifier`** — a fork of octrifier.varrock.sh in this dashboard's design
   language: upload / drop / paste an image, render it as Octra blue-and-white
-  artwork (smooth, hard two-tone or dithered) or ASCII, crop a 400×400 avatar,
+  artwork (smooth, hard two-tone or dithered) or ASCII, crop a square at a
+  chosen size,
   export PNG / GIF / TXT. Downloads stop at 1024 px on the longest side
   (`ARTWORK_MAX_SIDE`): the artwork is rendered at that size in the first place
   (static images and GIF frames are scaled down to it on load, high-quality
@@ -65,15 +66,15 @@ Four pages share one header and link to each other:
   this`, with the size, quality and payload in the line below). It is
   read-only: the download still saves the lossless PNG at up to 1024 px, and
   the assumptions (the 60 KB default cap; a post shows media contained in
-  560 × 350) are stated in the tooltip and the legend. A `dither scale` slider
-  (1×-4×, shown only for the dither processor) sets the size of a dither cell:
-  at 2× or more the source is averaged into blocks of that many pixels, the
+  560 × 350) are stated in the tooltip and the legend. A `dither cell` slider
+  (1 px-4 px, shown only for the dither processor) sets the size of a dither cell:
+  at 2 px or more the source is averaged into blocks of that many pixels, the
   smaller grid is dithered, and each block is filled flat with the verdict, so
   the pattern turns chunky and the PNG shrinks a lot (a 1024×768 photo dither
-  goes 163 KB at 1×, 80 KB at 2×, 57 KB at 3× and 47 KB at 4× — at 4× it fits
-  octra.forum's 60 KB cap and is stored at 1024×768 webp q 0.82 instead of
+  goes 163 KB at 1 px, 80 KB at 2 px, 57 KB at 3 px and 47 KB at 4 px — at 4 px
+  it fits octra.forum's 60 KB cap and is stored at 1024×768 webp q 0.82 instead of
   jpeg q 0.3 at 640×480). The caption names the cell size (`dither / ordered
-  (2 px cells)`). An `image scale` select in the output group sets the artwork's
+  (2 px cells)`). A `size` select in the export group sets the artwork's
   longest side — 1024 px (full, the cap) down through 800, 640, 480, 360 and 240
   px, the steps octra.forum's uploader itself shrinks to, so a size picked here
   is one the forum keeps instead of one it shrinks down to; the caption shows
@@ -81,9 +82,25 @@ Four pages share one header and link to each other:
   1024 px and re-derived from that when the scale moves, so going down and back
   up does not degrade them. The `crop & scale` button opens a dialog that does
   both for a square: the crop selector picks the region, and the same
-  `image scale` select sets the exported square's side (400 px by default, the
+  `export size` select sets the exported square's side (400 px by default, the
   twitter avatar size; the apply button and the file name follow — `apply
-  640x640`, `name-crop-640.png`). Nothing leaves the tab; the only `/api/*`
+  640x640`, `name-crop-640.png`).
+
+  The controls column reads top to bottom as one pipeline: the upload target;
+  `artwork` (`artwork` / `ascii` mode and `flip palette`); `image tone` or the
+  `ascii` group; then `export` anchored at the bottom, holding the `size`
+  select, the `octra.forum check` line and the action row. In that row the
+  primary action spans the width — `download 1024 x 768 png` (the size is in
+  the label, and it reads `download gif` / `download ascii png` /
+  `download ascii gif` for the other shapes) — with `crop & scale` under it;
+  in ascii mode the text download takes the primary slot and `download ascii
+  png` joins `crop & scale` on the second row (`download txt` is hidden
+  otherwise). Disabled buttons say why (`load an image first`, `still images
+  only`), the sliders show their range beside the value (`threshold 128/255`,
+  `dither cell 1 px`), `reset` flashes the panel it resets and the tooltips are
+  one line pointing at the legend. Below 1080 px the layout is one column and
+  the preview comes first, so a drop is visible without scrolling past the
+  controls. Nothing leaves the tab; the only `/api/*`
   request is `/api/snapshot` every 30 s, which feeds the shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE
   when it does not.
@@ -112,7 +129,7 @@ static/
   octrifier.css               # octrifier page: controls, preview stage, crop dialog
   octrifier/
     app.js                    # octrifier UI and export pipeline (ES module)
-    processor.mjs             # image → bluescale / ascii pixel work
+    processor.mjs             # image → artwork / ascii pixel work
     omggif.js gif.js gif.worker.js  # GIF encode/decode used by app.js
 octrifier.html                # the /octrifier page (loads common.js + static/octrifier/)
 server.py                     # reference backend (all three /api/* endpoints)
