@@ -38,7 +38,10 @@ Four pages share one header and link to each other:
   uploader's own compression ladder before exporting (longest side 1024 → 240
   px, webp then jpeg, quality 0.82 → 0.30, first fit under 43.9 KB raw = 60 KB
   base64 payload), so the forum stores the file untouched. Nothing leaves the
-  tab; the page makes no `/api/*` request beyond the shared price ticker.
+  tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
+  shared OCT/USD ticker and the status pill exactly as it does on the other
+  pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE
+  when it does not.
 - OCT/USD ticker read from the Arkenstone Labs oracle program on mainnet — no
   off-chain price API in the path.
 
@@ -79,7 +82,7 @@ navigation behind a hamburger, price ticker, status pill) are pixel-identical.
 `octShort`/`octCompact`, `usdPrice`/`renderPrice`, `refreshPrice`,
 `renderRelease`, `tick`, `renderSourceBadge`, `renderConnection`.
 
-`anim.js` sits on top of the three dashboard pages and animates what each refresh
+`anim.js` sits on top of all four pages and animates what each refresh
 changes, without touching the page code: it wraps the render functions
 (`update`, `render`, `renderTable`, `renderOwners`, `renderComparison`,
 `renderCumulative`, `renderLorenz`, `renderTrend`, `drawRankTrend`,
@@ -91,7 +94,8 @@ crossfade when the point count changes). It honours
 `prefers-reduced-motion: reduce`. Two query parameters: `?anim=0` turns it off,
 `?demo=1` jitters the fetched payload so there is something to animate on every
 refresh. Both are query parameters only — the pages carry no visible control
-(loaded as `static/anim.js?v=2`).
+(loaded as `static/anim.js?v=2`). On `/octrifier` the only hook that resolves is
+`renderPrice`, so there it just animates the ticker.
 
 ## Conventions
 

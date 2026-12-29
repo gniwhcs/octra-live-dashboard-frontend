@@ -21,7 +21,8 @@
     <div class="top-actions">
       <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
       <div class="statusbox" id="statusbox">
-        <span class="status-live"><span class="live-dot online" id="dot"></span><span id="conn">local</span></span>
+        <span class="status-live"><span class="live-dot" id="dot"></span><span id="conn">CONNECTING</span></span>
+        <span id="srcbadge" hidden></span>
         <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
       </div>
       <div class="menu">
@@ -202,9 +203,31 @@
 </dialog>
 
 <script src="static/common.js?v=16"></script>
-<script>startPriceTicker();</script>
+<script>
+// The page has no API of its own, but the OCT/USD ticker reads this node's
+// /api/snapshot — so the status pill reports that read the way the other pages
+// report theirs: LIVE + the source badge when the snapshot answers, OFFLINE
+// when it does not. (Same 30 s cadence as startPriceTicker.)
+(function startHeader(){
+  async function poll(){
+    try {
+      const res = await fetch('/api/snapshot', {cache: 'no-store'});
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json();
+      renderPrice(d.price);
+      renderConnection('conn', 'dot', d.online === false ? 'degraded' : 'live');
+      renderSourceBadge(d.source, "the OCT/USD ticker reads this node's local Octra RPC (oracle quote)");
+    } catch (e) {
+      renderConnection('conn', 'dot', 'offline');
+    }
+  }
+  poll();
+  setInterval(poll, 30000);
+})();
+</script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
 <script type="module" src="static/octrifier/app.js?v=1"></script>
+<script src="static/anim.js?v=2"></script>
 </body>
 </html>
