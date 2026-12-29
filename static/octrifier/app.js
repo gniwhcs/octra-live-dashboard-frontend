@@ -743,6 +743,49 @@ const FORUM_MAX_RAW_BYTES = Math.floor((FORUM_MAX_KB * 1000 * 3) / 4) - 16;
 const FORUM_SCALES = [1024, 800, 640, 480, 360, 240];
 const FORUM_MIMES = ["image/webp", "image/jpeg"];
 const FORUM_QUALITIES = [0.82, 0.7, 0.56, 0.42, 0.3];
+
+// Dither and hard two-tone artwork is two colours per pixel, and the lossy half
+// of the ladder is the worst thing that can happen to it: at quality 0.42 the
+// webp encoder smears the pattern into blue-grey, and a smoothed downscale
+// averages blue and white into a mid blue before the encoder even sees it.
+// That art therefore takes a lossless png route down the same size ladder, and
+// the scale-down re-renders the artwork from the original image at the target
+// size so the dither is generated there instead of being resampled.
+function isTwoToneArtwork(settings) {
+  return settings.mode !== "ascii" && (settings.processor === "dither" || settings.processor === "threshold");
+}
+
+function forumScaleCanvas(source, settings, maxDim, twoTone) {
+  let width = source.width;
+  let height = source.height;
+  if (width > maxDim || height > maxDim) {
+    const scale = maxDim / Math.max(width, height);
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+  }
+  if (twoTone && state.mediaType === "image") {
+    // resize the photo, then run the same processor: the dither pattern belongs
+    // to the export size, not to the size it was previewed at
+    offscreenCanvas.width = width;
+    offscreenCanvas.height = height;
+    offscreenContext.clearRect(0, 0, width, height);
+    offscreenContext.imageSmoothingEnabled = true;
+    offscreenContext.imageSmoothingQuality = "high";
+    offscreenContext.drawImage(state.image, 0, 0, width, height);
+    const processed = offscreenContext.getImageData(0, 0, width, height);
+    processImageData(processed, settings);
+    return imageDataToCanvas(processed);
+  }
+  const canvas = createCanvas(width, height);
+  const context = getCanvasContext(canvas);
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
+  // a still frame of a gif cannot be re-dithered without re-running the frame
+  // pipeline, so it is copied with nearest neighbour to keep it two-tone
+  context.imageSmoothingEnabled = !twoTone;
+  context.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
 function forumSourceCanvas() {
   if (!hasLoadedMedia()) {
     return null;
@@ -763,19 +806,22 @@ async function optimizeForForum() {
   if (!source) {
     return null;
   }
-  for (const maxDim of FORUM_SCALES) {
-    let width = source.width;
-    let height = source.height;
-    if (width > maxDim || height > maxDim) {
-      const scale = maxDim / Math.max(width, height);
-      width = Math.max(1, Math.round(width * scale));
-      height = Math.max(1, Math.round(height * scale));
+  const settings = getSettings();
+  const twoTone = isTwoToneArtwork(settings);
+  // two-tone art: try a lossless png at every size before any lossy encode, so
+  // a crisp png one step smaller always beats a webp that has smeared the pattern
+  if (twoTone) {
+    for (const maxDim of FORUM_SCALES) {
+      const canvas = forumScaleCanvas(source, settings, maxDim, true);
+      const png = await canvasToBlob(canvas, "image/png");
+      if (png && png.type === "image/png" && png.size <= FORUM_MAX_RAW_BYTES) {
+        return { blob: png, mime: "image/png", quality: null, width: canvas.width, height: canvas.height, maxDim };
+      }
     }
-    const canvas = createCanvas(width, height);
-    const context = getCanvasContext(canvas);
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, width, height);
-    context.drawImage(source, 0, 0, width, height);
+  }
+  for (const maxDim of FORUM_SCALES) {
+    const canvas = forumScaleCanvas(source, settings, maxDim, twoTone);
+    const { width, height } = canvas;
     for (const mime of FORUM_MIMES) {
       for (const quality of FORUM_QUALITIES) {
         const blob = await canvasToBlob(canvas, mime, quality);
@@ -803,7 +849,8 @@ function forumSummary(result) {
   const kb = (result.blob.size / 1000).toFixed(1);
   const payload = (forumBase64Bytes(result.blob.size) / 1000).toFixed(1);
   const frame = state.mediaType === "gif" ? " · still frame (gif sources upload as a still)" : "";
-  return `${result.width} x ${result.height} · ${kb} KB ${kind} (q ${result.quality}) · payload ${payload} of ${FORUM_MAX_KB} KB · shows at most 560 x 360${frame}`;
+  const loss = result.quality == null ? "lossless" : `q ${result.quality}`;
+  return `${result.width} x ${result.height} · ${kb} KB ${kind} (${loss}) · payload ${payload} of ${FORUM_MAX_KB} KB · shows at most 560 x 360${frame}`;
 }
 
 async function downloadForumImage() {
@@ -819,7 +866,7 @@ async function downloadForumImage() {
       elements.renderMeta.textContent = "forum export failed at this size";
       return;
     }
-    const extension = result.mime === "image/webp" ? "webp" : "jpg";
+    const extension = result.mime === "image/png" ? "png" : result.mime === "image/webp" ? "webp" : "jpg";
     const prefix = getOutputMode() === "ascii" ? "octrified-ascii" : "octrified";
     downloadBlob(result.blob, buildDownloadName(prefix, extension));
     if (elements.forumInfo) {

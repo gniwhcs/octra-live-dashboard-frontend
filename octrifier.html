@@ -42,7 +42,7 @@
       <div class="eyebrow">browser tool · every pixel stays in this tab</div>
       <h2>octrifier</h2>
       <div class="hero-meta">
-        <div class="meta-item"><span>export</span><strong>png · gif · txt</strong><small>or the forum-ready webp</small></div>
+        <div class="meta-item"><span>export</span><strong>png · gif · txt</strong><small>or the forum-ready file</small></div>
         <div class="meta-item"><span>processing</span><strong>local</strong><small>nothing is uploaded</small></div>
       </div>
     </div>
@@ -130,9 +130,9 @@
         <div class="control-group" id="forumOptions">
           <div class="group-head">
             <h2>forum upload</h2>
-            <label class="check-control" title="longest side 1024 → 240 px, webp then jpeg, quality 0.82 → 0.30, first fit under 43.9 KB wins, metadata stripped"><input id="forumOptimize" type="checkbox"><span>optimize for forum</span></label>
+            <label class="check-control" title="longest side 1024 → 240 px; dither and two-tone art re-render at each size and leave as lossless png, everything else as webp then jpeg at quality 0.82 → 0.30; first fit under 43.9 KB wins, metadata stripped"><input id="forumOptimize" type="checkbox"><span>optimize for forum</span></label>
           </div>
-          <p class="note">max side 1024 px · webp/jpeg · ≤ 60 KB</p>
+          <p class="note">max side 1024 px · png/webp/jpeg · ≤ 60 KB</p>
           <p class="note out" id="forumInfo" aria-live="polite"></p>
         </div>
 
@@ -168,7 +168,7 @@
       <div><dt>display box</dt><dd>posts show media contained in 560 × 360, so a bigger export is stored but never shown larger.</dd></div>
       <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
-      <div><dt>forum export</dt><dd>runs the forum uploader's own ladder here first, so the forum stores the file untouched.</dd></div>
+      <div><dt>forum export</dt><dd>steps the artwork down the forum's own size ladder here; dither and two-tone art re-render at each step and leave as a lossless png.</dd></div>
       <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
       <div><dt>payload cap</dt><dd>the forum circle's 60 KB attachment limit, measured on the base64 payload, not the file.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
@@ -227,7 +227,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=1"></script>
+<script type="module" src="static/octrifier/app.js?v=3"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>

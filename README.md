@@ -34,10 +34,15 @@ Four pages share one header and link to each other:
 - **`/octrifier`** — a fork of octrifier.varrock.sh in this dashboard's design
   language: upload / drop / paste an image, render it as Octra blue-and-white
   artwork (smooth, hard two-tone or dithered) or ASCII, crop a 400×400 avatar,
-  export PNG / GIF / TXT. The `forum upload` option runs the octra.forum
-  uploader's own compression ladder before exporting (longest side 1024 → 240
-  px, webp then jpeg, quality 0.82 → 0.30, first fit under 43.9 KB raw = 60 KB
-  base64 payload), so the forum stores the file untouched. Nothing leaves the
+  export PNG / GIF / TXT. The `forum upload` option steps the artwork down the
+  octra.forum uploader's size ladder here (longest side 1024 → 240 px, first fit
+  under 43.9 KB raw = 60 KB base64 payload). Dither and hard two-tone art is a
+  two-colour pattern that lossy webp/jpeg smears, so for those processors the
+  artwork is re-rendered from the original image at each candidate size (the
+  dither is generated at the size it will be exported at, not resampled) and the
+  first lossless PNG that fits wins — a crisp PNG one step down beats a webp
+  that has blurred the pattern; smooth and ASCII art keep the webp → jpeg,
+  quality 0.82 → 0.30 ladder. Nothing leaves the
   tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
   shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE
