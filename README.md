@@ -52,8 +52,9 @@ Four pages share one header and link to each other:
   to the value the page shipped with (read from the DOM at load, so the HTML
   stays the single source of defaults) without touching the loaded image; it is
   dimmed while nothing has changed, and auto cell size is not counted as a
-  change because it rewrites its own slider from the image. Ticking `forum
-  check` (`preview`, under the tone controls) shows what octra.forum would do
+  change because it rewrites its own slider from the image. Ticking `octra.forum check`
+  (`preview`, under the tone controls; the heading links to octra.forum in a new
+  tab) shows what octra.forum would do
   to that artwork: its uploader re-encodes every image in the browser before
   it goes on chain, stepping the longest side 1024 -> 800 -> 640 -> 480 -> 360
   -> 240 px and trying webp then jpeg at quality 0.82 -> 0.70 -> 0.56 -> 0.42
