@@ -130,6 +130,13 @@ pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:aut
 .crop-dialog .range-control{margin-top:14px}
 .crop-dialog .button-row{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
 
+/* tall viewports: once the shell is taller than the page, the controls+preview
+   row takes the leftover height instead of leaving it under the legend. Only
+   where the two panels sit side by side — stacked, the row is already taller
+   than the screen and stretching it would just pad both boxes. */
+@media(min-width:1081px){
+  .shell>.octrifier-workspace{flex:1 1 auto}
+}
 @media(max-width:1080px){
   .octrifier-workspace{grid-template-columns:minmax(0,1fr)}
   .preview-stage{min-height:380px}

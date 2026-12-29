@@ -151,7 +151,13 @@ Rules worth keeping in mind when editing:
   The controls column is `minmax(272px, 300px)` wide and both panels share one
   row height (`align-items: stretch`, the preview stage is `flex: 1` with its
   content laid out inside it) so an image can only scale to fit — it never
-  resizes the panel or the page. `[hidden] { display: none !important }` is
+  resizes the panel or the page. Above 1080 px the workspace itself grows
+  (`.shell > .octrifier-workspace { flex: 1 1 auto }`): when the viewport is
+  taller than the page the row takes the leftover height instead of leaving it
+  under the legend, so the preview stage — and the artwork inside it — gets the
+  whole screen; stacked at ≤ 1080 px the panels keep their content height. In
+  the controls the groups stay at the top and the action buttons stay pinned to
+  the bottom edge (`margin-top: auto`). `[hidden] { display: none !important }` is
   page-scoped: the grid display rules on `.range-control` would otherwise
   override the `hidden` attribute the tone controls rely on.
 - **Glossary entries earn their place.** A term belongs there only when the value
