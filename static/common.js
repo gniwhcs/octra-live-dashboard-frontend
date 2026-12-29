@@ -59,7 +59,7 @@ function usdPrice(value) {
   return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)}`;
 }
 
-// The oracle rewrites its quote about once a minute and get_price only answers
+// The oracle rewrites its quote every ~15 s and get_price only answers
 // while the stored quote is under 60 epochs old (~4 min), so a ticker that has
 // not been re-read for five minutes is showing a stale quote: mute it and say
 // so in the tooltip rather than blanking the number.

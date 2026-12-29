@@ -337,7 +337,8 @@ def read_release():
 # ----------------------------------------------------------------- price ticker
 # OCT/USD is read from the Arkenstone Labs oracle program on mainnet with a
 # read-only call: the program keeps one quote per pair ("oct-usd", 8 decimals)
-# that its signer set refreshes about once a minute, and get_price(pair, ttl)
+# that its signer set refreshes every ~15 s (it was about once a minute until
+# the signer started submitting from its own validator node), and get_price(pair, ttl)
 # exposes it while the quote is no older than ttl epochs (the program refuses any
 # ttl above 60, about four minutes at the current cadence). A revert therefore
 # means "the stored quote is stale", not "the oracle is gone": the last price we
@@ -347,7 +348,7 @@ ORACLE_PROGRAM = os.environ.get("OCTRA_DASH_ORACLE_PROGRAM",
     "oct3y7BqVLAJQ1y8koGdDwEAxkpnRtknh7MZFUrm6h1SN48")
 ORACLE_PAIR = os.environ.get("OCTRA_DASH_ORACLE_PAIR", "oct-usd")
 ORACLE_TTL = 60      # staleness window asked for, in epochs; the program caps it at 60
-ORACLE_SAMPLE_EVERY = 30
+ORACLE_SAMPLE_EVERY = 15   # matches the oracle's ~15 s quote cadence
 # Our own samples are what the 24 h move is computed from, so it keeps working
 # without any off-chain price API once a day of samples has accumulated.
 PRICE_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_PRICE_HISTORY",
