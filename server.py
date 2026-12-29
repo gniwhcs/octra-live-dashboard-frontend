@@ -11,6 +11,7 @@ import concurrent.futures
 import copy
 import gzip
 import http.client
+import bisect
 import json
 import math
 import os
@@ -1200,6 +1201,22 @@ def build_snapshot():
 
 # --------------------------------------------------------------- performance
 PERF_WINDOW = int(os.environ.get("OCTRA_DASH_PERF_WINDOW", "2000"))
+# Thin-evidence extension. 2,000 epochs is ~9 expected seals for the median
+# validator and ~3 for the smallest: an availability reading there swings by
+# tens of points on sampling noise alone (measured: SD 26.7 pts for bonds
+# under 100k, 3.5 pts above 300k). A validator whose base-window expectation
+# is below EVIDENCE_SEALS is measured over a longer window instead, reaching
+# back at most EVIDENCE_MAX_WINDOW epochs, so every score rests on a
+# comparable amount of evidence. Set EVIDENCE_SEALS=0 to score everyone on
+# the base window.
+EVIDENCE_SEALS = float(os.environ.get("OCTRA_DASH_EVIDENCE_SEALS", "32"))
+EVIDENCE_MAX_WINDOW = int(os.environ.get("OCTRA_DASH_EVIDENCE_MAX", "24000"))
+# Allowed measured spans, in epochs back from head. The evidence cut snaps up
+# to the next rung, so a row's window is a stable span with a readable label
+# (2,000 / 4,000 / 8,000 ...) rather than a boundary that creeps by an epoch or
+# two on every poll and makes the score wobble with it.
+EVIDENCE_LADDER = tuple(sorted({PERF_WINDOW * m for m in (1, 2, 4, 6, 8, 12)
+                                if PERF_WINDOW * m <= max(EVIDENCE_MAX_WINDOW, PERF_WINDOW)}))
 TX_PRIOR = 10.0   # seals of prior weight when shrinking a validator's tx rate
 SCORE_PRIOR = 25.0  # seals of prior weight when shrinking a validator's score
 LOW_CONFIDENCE = 0.75  # confidence below this = the score rests on a thin sample
@@ -1213,6 +1230,34 @@ RANK_HISTORY_POINTS = 48         # per-validator ranks shipped to /performance: 
 RANK_TREND_POINTS = 336          # own rank trend shipped to the node page: a week
 RANK_AVG_WINDOW = 8              # trailing average of the rank: 8 samples = 4 h
 _PERF_HISTORY = {"rows": None, "saved_at": 0.0, "lock": threading.Lock()}
+# When the per-validator evidence window took effect. Recorded once, on disk,
+# because the stored performance history predates it: median score, low
+# confidence and every validator's rank step at the change (small validators
+# stop being scored on 2,000 epochs), so day/week deltas and the rank-movement
+# baseline may only use samples taken after it.
+EVIDENCE_SINCE_FILE = PERF_HISTORY_FILE.with_name("performance-evidence.json")
+
+
+def evidence_since():
+    """Unix time the evidence window took effect (0 when it is switched off)."""
+    if EVIDENCE_SEALS <= 0:
+        return 0
+    try:
+        blob = json.loads(EVIDENCE_SINCE_FILE.read_text())
+        ts = int(blob.get("since") or 0)
+        if ts > 0:
+            return ts
+    except Exception:  # noqa: BLE001
+        pass
+    ts = int(time.time())
+    try:
+        EVIDENCE_SINCE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        EVIDENCE_SINCE_FILE.write_text(json.dumps({
+            "since": ts, "evidence_seals": EVIDENCE_SEALS,
+            "evidence_max_window": EVIDENCE_MAX_WINDOW}))
+    except Exception:  # noqa: BLE001
+        pass
+    return ts
 
 
 def _load_perf_history():
@@ -1372,7 +1417,7 @@ def _load_bond_history():
             return blob
     except Exception:  # noqa: BLE001
         pass
-    return {"scanned_to": 0, "bonds": []}
+    return {"scanned_to": 0, "scanned_from": 0, "bonds": []}
 
 
 def _save_bond_history(blob):
@@ -1383,6 +1428,17 @@ def _save_bond_history(blob):
         tmp.replace(WEIGHT_HISTORY_FILE)
     except Exception:  # noqa: BLE001
         pass
+
+
+def _bond_floor(blob, scanned_from):
+    """Oldest epoch the bond scan reaches. The per-validator evidence window
+    may never reach back past it: before that epoch we do not know what the
+    validator's weight was, and using today's weight would read a past bond
+    increase as missed seals."""
+    prev = int(blob.get("scanned_from") or 0)
+    earliest = min((int(b[0]) for b in (blob.get("bonds") or [])), default=0)
+    candidates = [v for v in (prev, earliest, int(scanned_from or 0)) if v > 0]
+    return min(candidates) if candidates else 0
 
 
 def bond_history(head):
@@ -1419,47 +1475,65 @@ def bond_history(head):
                     found.append([e, tx["from"], amt, tx.get("op_type")])
         blob["bonds"] = (blob.get("bonds") or []) + found
         blob["scanned_to"] = int(head)
+        blob["scanned_from"] = _bond_floor(blob, from_epoch)
         _save_bond_history(blob)
+    elif int(blob.get("scanned_from") or 0) <= 0:
+        # a blob written before the floor was recorded: the earliest bond it
+        # holds is the latest the scan can have started, so clamp there
+        floor = _bond_floor(blob, 0)
+        if floor > 0:
+            blob["scanned_from"] = floor
+            _save_bond_history(blob)
     with _WEIGHT_HISTORY["lock"]:
         _WEIGHT_HISTORY["value"] = blob
         _WEIGHT_HISTORY["at"] = time.monotonic()
     return blob
 
 
-def expected_over_window(bonds, current_weights, epochs, first_epoch, last_epoch):
-    """Integrate each validator's share of the total weight over the window,
-    using the weight it actually held in each epoch (current weight adjusted by
-    bonds after that epoch, and by unbonded withdrawals after it).
+def weight_segments(bonds, current_weights, first_epoch, last_epoch):
+    """[(lo, hi, shares)] for each span of [first_epoch, last_epoch] over which
+    the voting weights did not change. `shares` is address -> weight / total
+    weight for that span, reconstructed backwards from the current weights and
+    the bond/withdraw transactions after it.
 
-    Returns {address: expected_seals} where expected sums to the number of
-    epochs that were actually sealed in the window."""
-    if not bonds:
-        total = sum(current_weights.values()) or 1
-        return {a: epochs * w / total for a, w in current_weights.items()}
-    # bucket the window by bond-change boundaries: most epochs share one weight map
-    boundaries = sorted({b[0] for b in bonds if first_epoch <= b[0] <= last_epoch})
-    segments = []
+    Every expected-seals calculation goes through this, so a validator's
+    expected count is the integral of the share it actually held - a bond
+    increase mid-window does not read as missed seals."""
+    boundaries = sorted({b[0] for b in (bonds or ()) if first_epoch <= b[0] <= last_epoch})
+    spans = []
     start = first_epoch
     for b in boundaries:
         if b > start:
-            segments.append((start, b - 1))
+            spans.append((start, b - 1))
         start = b
-    segments.append((start, last_epoch))
-    out = {a: 0.0 for a in current_weights}
-    for lo, hi in segments:
+    spans.append((start, last_epoch))
+    out = []
+    for lo, hi in spans:
         span = hi - lo + 1
         if span <= 0:
             continue
         weights = dict(current_weights)
-        for be, addr, amt, op in bonds:
+        for be, addr, amt, op in (bonds or ()):
             if be > lo and addr in weights:
                 if op == "validator_withdraw":
                     weights[addr] = weights[addr] + amt  # withdrawn after this point
                 else:
                     weights[addr] = max(0, weights[addr] - amt)
         total = sum(weights.values()) or 1
-        for a, w in weights.items():
-            out[a] += span * w / total
+        out.append((lo, hi, {a: w / total for a, w in weights.items()}))
+    return out
+
+
+def expected_over_window(bonds, current_weights, epochs, first_epoch, last_epoch):
+    """Integrate each validator's share of the total weight over the window.
+
+    Returns {address: expected_seals} where expected sums to the number of
+    epochs that were actually sealed in the window."""
+    out = {a: 0.0 for a in current_weights}
+    for lo, hi, shares in weight_segments(bonds, current_weights, first_epoch, last_epoch):
+        span = hi - lo + 1
+        for a, share in shares.items():
+            out[a] += span * share
     return out
 
 
@@ -1523,10 +1597,17 @@ def build_performance():
         return None
     with EPOCHS.lock:
         rows = dict(EPOCHS.rows)
-    window = []
+    # Two nested windows over the same epoch index. The base window
+    # (PERF_WINDOW epochs) carries every set-wide number - cadence, tx per
+    # epoch, the throughput scale, the top-five seal share, the rewards column.
+    # Each validator is scored over the shortest suffix of the longer load that
+    # gives it EVIDENCE_SEALS expected seals: the base window when that is
+    # already enough (the heavy validators), a longer look-back otherwise.
+    load = max(PERF_WINDOW, EVIDENCE_MAX_WINDOW if EVIDENCE_SEALS > 0 else PERF_WINDOW)
+    window_all = []
     cursor = int(head)
     missing = 0
-    while len(window) < PERF_WINDOW and cursor > 0:
+    while len(window_all) < load and cursor > 0:
         row = rows.get(cursor)
         if row is None:
             missing += 1
@@ -1534,23 +1615,34 @@ def build_performance():
                 break
         else:
             missing = 0
-            window.append(row)
+            window_all.append(row)
         cursor -= 1
-    window.reverse()
-    if not window:
+    window_all.reverse()
+    if not window_all:
         return None
+    window = window_all[-PERF_WINDOW:]
     epochs = len(window)
-    sealed_at = {a: [] for a in weights}
-    txs = {a: 0 for a in weights}
+    base_first = window[0]["epoch_id"]
+    last_epoch = window[-1]["epoch_id"]
+    ext_first = window_all[0]["epoch_id"]
+    all_epochs = [row["epoch_id"] for row in window_all]
+    all_times = [row.get("finalized_at") for row in window_all]
+    sealed_at = {a: [] for a in weights}      # every seal in the loaded range
+    tx_by_seal = {a: {} for a in weights}     # epoch -> tx_count of the sealed epoch
     rewards = {a: 0 for a in weights}
     rewards_proposer = {a: 0 for a in weights}
     rewards_share = {a: 0 for a in weights}
     network_tx = []
-    for row in window:
+    attributed_ids = []
+    for row in window_all:
         fb = row.get("finalized_by")
+        eid = row["epoch_id"]
         if fb in sealed_at:
-            sealed_at[fb].append(row["epoch_id"])
-            txs[fb] += int(row.get("tx_count") or 0)
+            sealed_at[fb].append(eid)
+            tx_by_seal[fb][eid] = int(row.get("tx_count") or 0)
+            attributed_ids.append(eid)
+        if eid < base_first:
+            continue
         network_tx.append(int(row.get("tx_count") or 0))
         for rec in (row.get("reward_recipients") or []):
             addr = rec.get("address")
@@ -1568,53 +1660,111 @@ def build_performance():
                 rewards_proposer[addr] += amount
             else:
                 rewards_share[addr] += amount
+    sealed_base = {a: [e for e in eps if e >= base_first] for a, eps in sealed_at.items()}
+    txs_base = {a: sum(tx_by_seal[a].get(e, 0) for e in sealed_base[a]) for a in weights}
     net_median_tx = _median(network_tx) or 1.0
     # Throughput is scored per-validator (tx per sealed epoch) against the 90th
     # percentile of the set, not the network median: most validators clear the
     # median, so capping there would read as a constant full-width block. Each
     # rate is first shrunk toward the network median (prior weight TX_PRIOR
     # seals) so a validator with 5-6 seals cannot set the top of the scale on
-    # luck. Only the top ~10 % then reach 1.0.
+    # luck. Only the top ~10 % then reach 1.0. The cap is set on the base
+    # window so the scale means the same thing for every validator's own window.
     shrunk_all = []
     for _addr in weights:
-        _n = len(sealed_at[_addr])
+        _n = len(sealed_base[_addr])
         if _n:
-            shrunk_all.append((txs[_addr] + net_median_tx * TX_PRIOR) / (_n + TX_PRIOR))
+            shrunk_all.append((txs_base[_addr] + net_median_tx * TX_PRIOR) / (_n + TX_PRIOR))
     shrunk_all.sort()
     tx_cap = shrunk_all[int(len(shrunk_all) * 0.9)] if shrunk_all else net_median_tx
     tx_cap = max(1.0, tx_cap)
     bonded = bonded_epochs()
     opening = opening_set()
-    first_epoch = window[0]["epoch_id"]
-    last_epoch = window[-1]["epoch_id"]
-    bonds = bond_history(head).get("bonds") or []
-    expected_map = expected_over_window(bonds, weights, epochs, first_epoch, last_epoch)
+    bond_blob = bond_history(head)
+    bonds = bond_blob.get("bonds") or []
+    scan_from = int(bond_blob.get("scanned_from") or 0)
+    segments = weight_segments(bonds, weights, ext_first, last_epoch)
+    # the evidence window may not reach back past the bond scan, and never
+    # past the base window's own floor
+    floor_epoch = min(base_first, max(ext_first, scan_from) if scan_from > 0 else ext_first)
+    attributed_sorted = sorted(attributed_ids)
+
+    def count_in(ids, lo, hi):
+        return bisect.bisect_right(ids, hi) - bisect.bisect_left(ids, lo)
+
+    def attribution_ratio(lo, hi):
+        """Sealed-by-a-current-member share of the epochs in [lo, hi]. Epochs
+        nobody in the set sealed (gaps, departed validators) must not count as
+        missed seals, so expected is scaled down by this."""
+        span = count_in(all_epochs, lo, hi)
+        if span <= 0:
+            return 1.0
+        return max(count_in(attributed_sorted, lo, hi), 1) / span
+
+    def expected_in(addr, lo, hi):
+        total_share = 0.0
+        for slo, shi, shares in segments:
+            a, b = max(slo, lo), min(shi, hi)
+            if b >= a:
+                total_share += (b - a + 1) * shares.get(addr, 0.0)
+        return total_share * attribution_ratio(lo, hi)
+
+    def evidence_cut(addr):
+        """Oldest epoch this validator has to be measured from to rest on
+        EVIDENCE_SEALS expected seals. The base window is the floor: nobody is
+        scored on less than PERF_WINDOW epochs, and heavy validators clear the
+        bar there and stay on it."""
+        if EVIDENCE_SEALS <= 0:
+            return base_first
+        acc = expected_in(addr, base_first, last_epoch)
+        if acc >= EVIDENCE_SEALS:
+            return base_first
+        raw = None
+        for slo, shi, shares in reversed(segments):   # newest span first
+            if shi >= base_first:
+                continue                              # already counted above
+            share_seg = shares.get(addr, 0.0)
+            if share_seg <= 0:
+                continue
+            per_epoch = share_seg * attribution_ratio(slo, shi)
+            if per_epoch <= 0:
+                continue
+            needed = (EVIDENCE_SEALS - acc) / per_epoch
+            span = shi - slo + 1
+            if span >= needed:
+                raw = max(slo, shi - int(math.ceil(needed)) + 1)
+                break
+            acc += per_epoch * span
+        if raw is None:
+            raw = floor_epoch
+        # snap the span up to a rung of the ladder: a stable, readable window
+        length = last_epoch - raw + 1
+        rung = EVIDENCE_MAX_WINDOW
+        for step in EVIDENCE_LADDER:
+            if step >= length:
+                rung = step
+                break
+        return max(last_epoch - rung + 1, floor_epoch)
+
     out = []
     for addr, w in weights.items():
         share = w / total
+        cut = evidence_cut(addr)
         # only count epochs this validator could have sealed (it may have
-        # bonded part-way through the window)
+        # bonded part-way through its window)
         since_epoch = bonded.get(addr)
-        start = max(first_epoch, since_epoch) if since_epoch else first_epoch
-        exposed = max(0, window[-1]["epoch_id"] - start + 1)
+        start = max(cut, since_epoch) if since_epoch else cut
+        exposed = max(0, last_epoch - start + 1)
         if exposed <= 0:
             exposed = 1
-        # attributed (epochs sealed by current members) scaled to this
-        # validator's exposure so newer validators are compared fairly
-        attributed = sum(len(v) for v in sealed_at.values()) or epochs
-        attribution_ratio = attributed / epochs if epochs else 1.0
         # expected seals integrated over the weight this validator actually held
-        # in each epoch of the window (bond changes mid-window are accounted for,
-        # so a bond increase does not read as missed seals) - scaled down to the
-        # exposure window if the validator joined part-way through
-        # expected_over_window already accounts for the validator's bond timing
-        # (weight 0 before it bonded), so only the attribution ratio is applied:
-        # it normalises to the epochs actually sealed by current members
-        exp_full = expected_map.get(addr, exposed * share)
-        exp = exp_full * attribution_ratio
-        sealed = len(sealed_at[addr])
+        # in each epoch of ITS window (bond changes accounted for, so a bond
+        # increase does not read as missed seals); the attribution ratio
+        # normalises to the epochs actually sealed by current members
+        exp = expected_in(addr, cut, last_epoch)
+        eps = [e for e in sealed_at[addr] if e >= cut]
+        sealed = len(eps)
         egap = (1.0 / share) if share > 0 else epochs
-        eps = sealed_at[addr]
         gaps = [b - a for a, b in zip(eps, eps[1:])]
         if len(eps) < 2 and exposed < epochs:
             # too new to judge consistency: don't penalise the missing history
@@ -1636,11 +1786,12 @@ def build_performance():
             consistency = 1.0          # too new to judge; neutral weight
         else:
             consistency = 1.0 if sealed >= exp else 0.0
-        my_tx = (txs[addr] / sealed) if sealed else 0.0
+        txs_win = sum(tx_by_seal[addr].get(e, 0) for e in eps)
+        my_tx = (txs_win / sealed) if sealed else 0.0
         # shrink the per-validator rate toward the network mean (prior weight 10
         # seals) so a lucky handful of seals cannot set the throughput scale
         prior_rate = net_median_tx
-        shrunk = ((txs[addr] + prior_rate * TX_PRIOR) / (sealed + TX_PRIOR)) if sealed else 0.0
+        shrunk = ((txs_win + prior_rate * TX_PRIOR) / (sealed + TX_PRIOR)) if sealed else 0.0
         throughput = min(1.0, shrunk / tx_cap) if sealed else 0.0
         raw_score = 100 * (0.45 * availability + 0.20 * recency + 0.20 * consistency + 0.15 * throughput)
         # How much evidence backs the score: a validator with 250 seals has a
@@ -1652,6 +1803,13 @@ def build_performance():
         # the key still on chain matches the one the config names (so an address
         # handed to a different operator no longer counts)
         in_opening = addr in opening and (not opening[addr] or pubkeys.get(addr) == opening[addr])
+        measured_epochs = last_epoch - cut + 1
+        ci = bisect.bisect_left(all_epochs, cut)
+        t_end = all_times[-1] if all_times else None
+        t_start = all_times[ci] if ci < len(all_times) else None
+        measured_hours = (round((float(t_end) - float(t_start)) / 3600.0, 2)
+                          if isinstance(t_end, (int, float)) and isinstance(t_start, (int, float))
+                          and t_end > t_start else None)
         out.append({
             "address": addr,
             "label": label,
@@ -1661,6 +1819,12 @@ def build_performance():
             "bonded_epoch": bonded.get(addr),
             "epochs_in_window": exposed,
             "is_new": exposed < epochs,
+            # the window this row was measured over: the base window for the
+            # heavy validators, a longer look-back for the thin-evidence ones
+            "measured_epochs": measured_epochs,
+            "measured_hours": measured_hours,
+            "window_extended": cut < base_first,
+            "window_first_epoch": cut,
             "sealed": sealed,
             "expected": round(exp, 1),
             "efficiency_pct": round(sealed / exp * 100, 1) if exp > 0 else 0.0,
@@ -1668,7 +1832,7 @@ def build_performance():
             "epochs_since": since,
             "max_gap": maxgap,
             "expected_gap": round(egap, 1),
-            "tx": txs[addr],
+            "tx": txs_win,
             "tx_per_epoch": round(my_tx, 1),
             "tx_rate_shrunk": round(shrunk, 2),
             "rewards_raw": rewards[addr],
@@ -1729,11 +1893,13 @@ def build_performance():
         window_seconds = round(times[-1] - times[0], 1)
     elif cad:
         window_seconds = round(sum(cad), 1)
-    # seal share of the top five by weight, straight from the epoch index
+    # seal share of the top five by weight, straight from the epoch index and
+    # over the base window (the per-validator `sealed` counts span different
+    # windows, so summing those would not be a share of anything)
     by_weight = sorted(out, key=lambda r: -r["weight"])
-    top5_seals = sum(r["sealed"] for r in by_weight[:5])
-    attributed_now = attributed
-    top5_share_pct = round(top5_seals / attributed_now * 100, 1) if attributed_now else None
+    attributed_base = sum(len(v) for v in sealed_base.values()) or epochs
+    top5_seals = sum(len(sealed_base.get(r["address"], [])) for r in by_weight[:5])
+    top5_share_pct = round(top5_seals / attributed_base * 100, 1) if attributed_base else None
 
     payload = {
         "generated_at": time.time(),
@@ -1770,7 +1936,15 @@ def build_performance():
             "last": window[-1]["epoch_id"],
             "hours": round(window_seconds / 3600.0, 2) if window_seconds else None,
             "seconds": window_seconds,
-            "attributed_epochs": attributed,
+            "attributed_epochs": attributed_base,
+            # thin-evidence extension: how far back a low-weight validator was
+            # measured, so the page can say the window is per-validator
+            "evidence_min_seals": EVIDENCE_SEALS,
+            "evidence_max_epochs": EVIDENCE_MAX_WINDOW,
+            "extended_validators": sum(1 for r in out if r["window_extended"]),
+            "longest_measured_epochs": max((r["measured_epochs"] for r in out), default=None),
+            "median_measured_epochs": int(_median([r["measured_epochs"] for r in out])) if out else None,
+            "evidence_ladder": list(EVIDENCE_LADDER),
             "cadence_median_seconds": round(_median(cad), 2) if cad else None,
             "cadence_p95_seconds": round(q(cad, 0.95), 2) if cad else None,
             "tx_per_epoch_mean": round(sum(network_tx) / len(network_tx), 2) if network_tx else None,
@@ -1791,6 +1965,7 @@ def build_performance():
             "new_validators": sum(1 for r in out if r["is_new"]),
             "established_validators": sum(1 for r in out if not r["is_new"]),
             "low_confidence": sum(1 for r in out if r["low_confidence"]),
+            "extended_validators": sum(1 for r in out if r["window_extended"]),
             "top5_seal_share_pct": top5_share_pct,
             "median_raw_score": round(field_median, 1) if out else None,
             "share_distribution_seen": any(r["rewards_share_raw"] for r in out),
@@ -1827,6 +2002,12 @@ def _with_perf_history(payload):
     if own_row is not None:
         point["own"] = [own_address, own_row["rank"], round(float(own_row["score"]), 1)]
     rows = record_perf_history(point, active=set(point["r"]))
+    since = evidence_since()
+    if since:
+        # samples from before the evidence window used a different scoring rule
+        rows = [r for r in rows if int(r.get("t") or 0) >= since]
+    if isinstance(payload.get("window"), dict):
+        payload["window"]["evidence_since"] = since or None
     keep = ("t", "med", "top5", "lowconf")
     payload["history"] = [{k: r.get(k) for k in keep} for r in rows]
     deltas = {}

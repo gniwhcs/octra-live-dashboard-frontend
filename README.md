@@ -22,8 +22,10 @@ Three pages share one header and link to each other:
   rolling 60 s CPU chart, node uptime with restart count), rank trend chart
   (half-hourly, last 7 days: rank and its 4 h average), glossary.
 - **`/performance`** — composite score per validator (availability, recency,
-  consistency, throughput), KPI tiles and tier strip, sortable ranking table
-  with per-row component details, set-wide score history chart, glossary.
+  consistency, throughput) over a per-validator window: a 2,000-epoch base for
+  everyone, extended for low-weight validators until each score rests on
+  comparable evidence, KPI tiles and tier strip, sortable ranking table with
+  per-row component details, glossary.
 - **`/decentralization`** — HHI, Gini, effective validators, Nakamoto ⅓ ½ ⅔,
   top-k shares, cumulative voting weight and Lorenz charts, 7-day concentration
   trend, stake-size histogram, cross-chain comparison (nakaflow.io and
@@ -195,12 +197,14 @@ runs on the same host.
 | `OCTRA_DASH_FALLBACK_RPC` | (none) | public RPC used when the local node is down (read methods only) |
 | `OCTRA_DASH_DATA` / `_RELEASE` / `_REPO` | `/var/lib/octra/{data,release}`, `/opt/octra/mainnet` | node paths (read-only) |
 | `OCTRA_DASH_WALLET` | `/var/lib/octra/release/wallet.json` | operator wallet (address only, for the `★` row) |
-| `OCTRA_DASH_STATE` | `/var/lib/octra-dashboard/epoch-index.json` | epoch cache; history files live beside it (`weight-`, `performance-`, `decentralization-`, `price-history.json`, `node-restarts.json`) |
+| `OCTRA_DASH_STATE` | `/var/lib/octra-dashboard/epoch-index.json` | epoch cache; history files live beside it (`weight-`, `performance-`, `decentralization-`, `price-history.json`, `node-restarts.json`, `performance-evidence.json`) |
 | `OCTRA_DASH_OPENING_ENV` | `<repo>/config/network.env` | source of the `bootstrap` set |
 | `OCTRA_DASH_NODE_LABEL` | (empty) | text shown for this node's own row, e.g. `SCHNODE` |
 | `OCTRA_DASH_LABELS` | (empty) | `address:NAME,address:NAME` for other rows |
 | `OCTRA_DASH_OPERATORS` | (empty) | `address:Operator,…` — validators grouped into the `operators` block of `/api/decentralization`. Not rendered: no operator field exists on chain, so the grouping is a hand-kept claim |
-| `OCTRA_DASH_PERF_WINDOW` | `2000` | scoring window in epochs |
+| `OCTRA_DASH_PERF_WINDOW` | `2000` | base scoring window in epochs — the floor for every validator and the span of every set-wide number |
+| `OCTRA_DASH_EVIDENCE_SEALS` | `32` | expected seals a score must rest on; thin-evidence validators are measured further back, `0` disables the extension |
+| `OCTRA_DASH_EVIDENCE_MAX` | `24000` | longest look-back the extension may use, in epochs |
 | `OCTRA_DASH_BONDED_FEED` | `https://octrascan.io/net_state.json` | registry feed for `bonded_epoch` |
 | `OCTRA_DASH_NAKAFLOW_URL` | `https://nakaflow.io/` | cross-chain comparison source |
 | `OCTRA_DASH_BTC_POOLS_URL` | `https://mempool.space/api/v1/mining/pools/1w` | Bitcoin mining-pool row |
@@ -235,6 +239,31 @@ optional — the UI renders `—` for missing values — but responses must stay
 (a few ms) and must not return zeros or empty objects on transient upstream
 errors. To use a separate API origin, update the URL in `refresh()` and
 configure CORS there.
+
+### The per-validator scoring window
+
+2,000 epochs is roughly 9 expected seals for the median validator and 3 for
+the smallest, so an availability reading there swings by tens of points on
+sampling noise alone (measured standard deviation: 28.8 points below 100k OCT
+bond, 4.4 above 300k). A validator whose expected seals in the base window
+fall under `EVIDENCE_SEALS` (32) is therefore scored over a longer look-back:
+its window is the shortest of 2,000 / 4,000 / 8,000 / 12,000 / 16,000 / 24,000
+epochs that gives it those seals. Heavy validators clear the bar at 2,000 and
+stay there, mid-weight ones reach back a little, the smallest reach 24,000
+(~28 h). Set-wide numbers (cadence, tx per epoch, throughput scale, top-5 seal
+share, rewards) stay on the base 2,000-epoch window, and the window may never
+reach back past the bond scan (`weight-history.json` records `scanned_from`).
+
+The effect on 20 rolling windows: noise drops 5.3× for the smallest validators
+(SD 28.8 % → 5.4 %, i.e. ±13 → ±2.4 score points) and low-confidence rows fall
+from 31 to 7 of 45 — the remainder are genuine underperformers or newly
+bonded. Two consequences are visible in the payload: `measured_epochs` differs
+per row, and the half-hourly `performance-history.json` recorded before the
+change used the old rule, so `history`, `deltas`, `oldest` and `rank_history`
+are filtered to samples taken after `performance-evidence.json`'s `since`
+timestamp. The node page's 7-day rank trend is not filtered (this node's own
+window did not change) and can show a single step where other validators
+re-ranked.
 
 ### The `bootstrap` category
 

@@ -9,6 +9,10 @@
 <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
 <link rel="stylesheet" href="static/shared.css?v=4">
 <style>.statbox .strip dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+/* the scoring-window note can run long once some rows are measured further
+   back; let it wrap instead of clipping at the edge of the strip */
+#winitem{flex-wrap:wrap}
+#winitem small{white-space:normal;min-width:0}
 /* six tiles, three columns: two full rows, so the dotted rules form an
    unbroken grid. The figures the hero row above already prints (median score,
    validator set, window length) are folded into these tiles as subtext
@@ -121,7 +125,7 @@ tr.openrow td{background:var(--soft)}
       <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
       <div class="hero-meta">
         <div class="meta-item"><span>recent cadence</span><strong id="cadence">—</strong><small>median · p95 <span id="cadence95">—</span></small></div>
-        <div class="meta-item"><span>scoring window</span><strong id="winlen">—</strong><small>last <span id="winepochs">2,000</span> epochs</small></div>
+        <div class="meta-item" id="winitem"><span>scoring window</span><strong id="winlen">—</strong><small id="winnote">last <span id="winepochs">2,000</span> epochs</small></div>
       </div>
     </div>
     <div class="sync-card">
@@ -193,12 +197,12 @@ tr.openrow td{background:var(--soft)}
       <div><dt data-def="bond">bond</dt><dd>the OCT staked to enter the set, 300,000 OCT per validator; it sets the validator's weight.</dd></div>
       <div><dt data-def="bootstrap">BOOTSTRAP</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
       <div><dt>composite score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), excess over the median shrunk (25-seal prior).</dd></div>
-      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): under 75 % (≈30 seals) the row is flagged low confidence and shrinks hardest.</dd></div>
+      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): under 75 % (≈30 seals) the row is flagged low confidence and shrinks hardest; thin-evidence validators are measured further back so the flag means missed seals, not a short window.</dd></div>
       <div><dt>consistency (20%)</dt><dd>share of inter-seal gaps within 2× the expected gap, over its 86.5 % random baseline; dashed line = chance.</dd></div>
       <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %; with few seals it swings.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since its last seal and its longest gap in the window; row detail prints these as 'last seal' and 'max gap'.</dd></div>
       <div><dt>expected gap</dt><dd>mean gap between seals its stake implies, 1 ÷ share of stake; consistency and stale test 2× it.</dd></div>
-      <div><dt>exposed</dt><dd>epochs inside the window this validator was in the set for; expected counts only those.</dd></div>
+      <div><dt>exposed</dt><dd>epochs inside its own window this validator was in the set for; expected counts only those. The extended look-back is per validator, so 'sealed' in one row and another can span different numbers of epochs.</dd></div>
       <div><dt>healthy threshold 80</dt><dd>score ≥ 80, this dashboard's convention for healthy (degraded 60–79, at risk below 60), not a chain rule.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago; the window rolls, so a place or two is noise.</dd></div>
@@ -214,7 +218,7 @@ tr.openrow td{background:var(--soft)}
       <div><dt>tx per epoch</dt><dd>network transactions per epoch over the window — tile mean, median beside it; the row figure counts this validator's seals.</dd></div>
       <div><dt>weight (oct)</dt><dd>the validator's bond in OCT from <code>octra_validatorSetProof</code>; weight decides who closes each epoch.</dd></div>
       <div><dt>weight share</dt><dd>this validator's weight ÷ total voting weight; the share column on /decentralization.</dd></div>
-      <div><dt>window</dt><dd>the last 2,000 epochs, a few hours at the current cadence; every number here is inside it.</dd></div>
+      <div><dt>base window</dt><dd>the last 2,000 epochs (~2.3 h) — the floor: a validator whose expected seals in it fall under 32 is measured over a longer look-back (4,000, 8,000, 12,000, 16,000 or 24,000 epochs, up to ~28 h) until it has those seals, so every score rests on a comparable sample. Set-wide numbers (cadence, tx per epoch, top-5 share) stay on the base window.</dd></div>
     </dl>
   </details>
 
@@ -264,7 +268,28 @@ function render(D) {
   if (cadMedian != null) $('cadence').textContent = fmt(cadMedian, 1) + ' s';
   if (cadP95 != null) $('cadence95').textContent = fmt(cadP95, 1) + ' s';
   if (w.hours != null) $('winlen').textContent = fmt(w.hours, 1) + ' h';
-  if (w.epochs != null) $('winepochs').textContent = Number(w.epochs).toLocaleString();
+  if (w.epochs != null) {
+    const note = $('winnote'), item = $('winitem');
+    const ext = Number(w.extended_validators || 0);
+    if (note && ext > 0) {
+      // thin-evidence extension: the base window is the floor, small validators
+      // are scored over a longer look-back so every score has a sample behind it
+      note.innerHTML = 'base ' + Number(w.epochs).toLocaleString() + ' epochs · ' + ext
+        + ' of ' + D.validator_count + ' measured further back (to '
+        + Number(w.longest_measured_epochs || 0).toLocaleString() + ')';
+    } else if (note) {
+      note.innerHTML = 'last <span id="winepochs">' + Number(w.epochs).toLocaleString() + '</span> epochs';
+    }
+    if (item) {
+      let tip = 'validators with under ' + fmt(w.evidence_min_seals, 0)
+        + ' expected seals in the base window are scored over a longer look-back (at most '
+        + Number(w.evidence_max_epochs || 0).toLocaleString() + ' epochs), so every score rests on a comparable sample';
+      if (w.evidence_since) {
+        tip += ' · measured this way since ' + new Date(w.evidence_since * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' utc';
+      }
+      item.title = tip;
+    }
+  }
   renderSourceBadge(D.source, 'reading this node\'s local Octra RPC (weights + epoch summaries)');
   const med = s.median_score;
   $('ring-val').textContent = fmt(med, 0);
@@ -293,9 +318,12 @@ function render(D) {
     ['median composite score', fmt(med, 1), 'mean ' + fmt(s.mean_score, 1)
       + ' · interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)
       + ' · ' + (s.low_confidence ?? 0) + ' of ' + D.validator_count + ' below 75 % confidence (shrunk)'],
-    ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs · short horizon'],
+    ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs'
+      + ((w.extended_validators ?? 0) > 0 ? ' · per-validator window' : ' · short horizon')],
     ['tx per epoch', fmt(w.tx_per_epoch_mean, 2), 'median ' + fmt(w.tx_per_epoch_median, 1) + ' · ' + Number(w.tx_total || 0).toLocaleString() + ' total'],
-    ['epochs in window', Number(w.epochs).toLocaleString(), winLine + ' · ' + Number(w.attributed_epochs).toLocaleString() + ' attributed'],
+    ['base window', Number(w.epochs).toLocaleString(), winLine + ' base · ' + Number(w.attributed_epochs).toLocaleString() + ' attributed'
+      + ((w.extended_validators ?? 0) > 0 ? ' · ' + w.extended_validators + ' of ' + D.validator_count + ' rows measured over '
+        + Number(w.epochs).toLocaleString() + '–' + Number(w.longest_measured_epochs || 0).toLocaleString() + ' epochs' : '')],
     ['top-5 seal share', (s.top5_seal_share_pct != null ? fmt(s.top5_seal_share_pct, 1) + '%' : '—'), 'of the attributed epochs · short-horizon reading'],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
@@ -393,13 +421,16 @@ function detailGrid(r) {
   // rewards); detailrow's CSS lays them out as five columns of two rows.
   const items = [
     ['bonded epoch', r.bonded_epoch ?? '—'],
-    ['exposed', r.epochs_in_window + ' of ' + (LAST_DATA.window ? LAST_DATA.window.epochs : '—') + ' epochs'],
+    ['exposed', r.epochs_in_window + ' of ' + r.measured_epochs + ' epochs'
+      + (r.window_extended ? ' (window extended)' : '')],
     ['raw score', fmt(r.raw_score, 1) + ' → ' + fmt(r.score, 1)],
     ['weight share', fmt(r.share_pct, 2) + '%'],
     ['last seal', (r.last_sealed_epoch ?? '—') + ' (' + r.epochs_since + ' epochs ago)'],
     ['expected gap', fmt(r.expected_gap, 1) + ' epochs'],
     ['max gap', r.max_gap + ' epochs'],
-    ['sealed', String(r.sealed)],
+    ['sealed', String(r.sealed) + ' over ' + Number(r.measured_epochs).toLocaleString() + ' epochs'
+      + (r.measured_hours != null ? ' ≈ ' + fmt(r.measured_hours, 1) + ' h' : '')
+      + (r.window_extended ? ' (extended)' : '')],
     ['tx / epoch', fmt(r.tx_per_epoch, 1) + ' (shrunk ' + fmt(r.tx_rate_shrunk, 1) + ')'],
     ['rewards', fmt(r.rewards_proposer_raw / 1e6, 6) + ' proposer + ' + fmt(r.rewards_share_raw / 1e6, 4) + ' share'],
   ];
@@ -465,7 +496,7 @@ function renderTable() {
     const own = r.address === D.own_address;
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
     const boot = bootChip(r, own ? ' own' : '');
-    const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + r.bonded_epoch + ' · exposed to ' + r.epochs_in_window + ' of ' + D.window.epochs + ' epochs">NEW · ' + r.epochs_in_window + 'e</span>' : '';
+    const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + r.bonded_epoch + ' · exposed to ' + r.epochs_in_window + ' of ' + r.measured_epochs + ' epochs">NEW · ' + r.epochs_in_window + 'e</span>' : '';
     // the address, the chips beside it, kept in separate spans so that a narrow
     // table can wrap the chips below the address without breaking the address
     // itself at its ellipsis
@@ -473,7 +504,9 @@ function renderTable() {
     const detail = 'confidence ' + fmt(r.confidence * 100, 0) + '% · share ' + fmt(r.share_pct, 2) + '%'
       + ' · last seal ' + (r.last_sealed_epoch ?? '—') + ' (' + r.epochs_since + ' epochs ago)'
       + ' · max gap ' + r.max_gap + ' · tx/epoch ' + fmt(r.tx_per_epoch, 1)
-      + ' · expected gap ' + fmt(r.expected_gap, 1);
+      + ' · expected gap ' + fmt(r.expected_gap, 1)
+      + (r.window_extended ? ' · measured over ' + Number(r.measured_epochs).toLocaleString() + ' epochs'
+        + (r.measured_hours != null ? ' ≈ ' + fmt(r.measured_hours, 1) + ' h' : '') : '');
     const open = OPEN_ROWS.has(r.address);
     const rewardTip = 'rewards inside the window: ' + fmt(r.rewards_share_raw / 1e6, 4)
       + ' OCT validator-share distributions + ' + fmt(r.rewards_proposer_raw / 1e6, 6) + ' OCT proposer fees'

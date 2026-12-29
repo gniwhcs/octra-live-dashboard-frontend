@@ -120,18 +120,26 @@ ticker once `updated_at` is more than five minutes behind.
     "label": "bootstrap", "count": 7, "stake_oct": 3450000.0, "share_pct": 62.7,
     "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS"
   },
-  "window": {                           // the 2,000-epoch scoring window
+  "window": {                           // the base scoring window (floor per validator)
     "epochs": 2000, "first": 2843110, "last": 2845109,
     "hours": 2.52, "seconds": 9068.4, "attributed_epochs": 1958,
     "cadence_median_seconds": 4.4, "cadence_p95_seconds": 12.9,
     "tx_per_epoch_mean": 10.78, "tx_per_epoch_median": 6.0,
-    "tx_per_epoch_cap": 12.28, "tx_total": 21558
+    "tx_per_epoch_cap": 12.28, "tx_total": 21558,
+    // per-validator extension: rows below 32 expected seals are measured back
+    // over the shortest ladder rung that gives them those seals
+    "evidence_min_seals": 32.0, "evidence_max_epochs": 24000,
+    "evidence_ladder": [2000, 4000, 8000, 12000, 16000, 24000],
+    "extended_validators": 31, "longest_measured_epochs": 24000,
+    "median_measured_epochs": 24000,
+    "evidence_since": 1798504518         // unix time the rule took effect; null when off
   },
   "summary": {
     "median_score": 93.6, "mean_score": 85.7, "p25_score": 86.2, "p75_score": 95.3,
     "median_efficiency_pct": 103.6, "median_raw_score": 90.8,
     "healthy": 31, "degraded": 6, "at_risk": 3, "stale": 5,
     "new_validators": 0, "established_validators": 40, "low_confidence": 27,
+    "extended_validators": 31,
     "top5_seal_share_pct": 50.4, "share_distribution_seen": false
   },
   "validators": [                       // one row per active-set member
@@ -139,6 +147,9 @@ ticker once `updated_at` is more than five minutes behind.
       "address": "oct…", "label": "", "category": "",     // "bootstrap" for the opening set
       "weight": 270000.0, "share_pct": 4.905,
       "bonded_epoch": 2793149, "epochs_in_window": 2000, "is_new": false,
+      // measured_epochs is this row's own window (2,000 when not extended)
+      "measured_epochs": 2000, "measured_hours": 2.52,
+      "window_extended": false, "window_first_epoch": 2843110,
       "sealed": 99, "expected": 97.6, "efficiency_pct": 101.5,
       "last_sealed_epoch": 2845094, "epochs_since": 15,
       "max_gap": 99, "expected_gap": 20.4,
@@ -159,7 +170,12 @@ ticker once `updated_at` is more than five minutes behind.
 ```
 
 `history` keeps one point per 30 min for 7 days. A `null` delta means the store
-has no sample that old yet.
+has no sample that old yet. When the per-validator evidence window is on,
+`history`, `deltas`, `oldest` and `rank_history` only carry samples taken at or
+after `window.evidence_since`: the stored series before that timestamp was
+recorded under the base-window-only rule (median score and low confidence step
+at the change), so it is not compared against today's reading. The week delta
+returns a day after the change and `rank_history` fills back over 24 h.
 
 **Scoring.** `raw_score = 100 × (0.45·availability + 0.20·recency + 0.20·consistency + 0.15·throughput)`,
 then the optimistic excess over the field median is shrunk by sample size
@@ -169,8 +185,16 @@ then the optimistic excess over the field median is shrunk by sample size
 
 Equal scores break by `confidence` (0.75 or below flags `low_confidence`, i.e.
 under ~30 seals). `expected` integrates the weight each validator actually held
-in each epoch of the window (bond history from `octra_transactionsByEpoch`), so
-a mid-window bond is not scored as missed seals. `throughput` is tx/seal shrunk
+in each epoch of its window (bond history from `octra_transactionsByEpoch`), so
+a mid-window bond is not scored as missed seals. The window is per validator: a
+row whose expected seals over the base 2,000 epochs fall under
+`evidence_min_seals` (32) is scored over the shortest of `evidence_ladder`
+(2,000 → 24,000 epochs) that gives it those seals, so `sealed`, `expected`,
+`max_gap`, `tx_per_epoch` and the four components span `measured_epochs`, not
+the base window. `epg` (the expected gap, 1 ÷ share) is unchanged; `exposed`
+counts the epochs it was bonded inside its own window. The extension cannot
+reach back past the bond scan floor, so `measured_epochs` on a freshly built
+`weight-history.json` is shorter than the ladder until the scan catches up. `throughput` is tx/seal shrunk
 toward the network median and divided by the 90th percentile, capped at 1.
 `consistency` is `pass_rate ÷ (1 − e⁻²)`, the share of inter-seal gaps within 2×
 the expected gap normalised so a healthy validator reads 1.0. `rewards_raw`
