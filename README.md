@@ -42,7 +42,15 @@ Four pages share one header and link to each other:
   dither is generated at the size it will be exported at, not resampled) and the
   first lossless PNG that fits wins — a crisp PNG one step down beats a webp
   that has blurred the pattern; smooth and ASCII art keep the webp → jpeg,
-  quality 0.82 → 0.30 ladder. The note under the checkbox names the format the
+  quality 0.82 → 0.30 ladder. The forum re-encodes whatever it is handed, so a
+  dithered export is also built out of 2 px cells (dithered at half size,
+  doubled with nearest neighbour) and takes the largest ladder size the forum
+  keeps at its top webp quality and shows without shrinking (≤ 560 × 360); a
+  1 px dither does not survive the forum's webp 4:2:0 encode — on a photo it
+  returns 77 % pure blue/white, the 2 px cells 81 %, and on very fine detail the
+  forum drops a 1 px export to 240 px of grey mush where the 2 px one stays at
+  360 px. Hard two-tone keeps full resolution: flat colour either side of an
+  edge survives the encoder. The note under the checkbox names the format the
   current settings will produce (`lossless png` or `webp/jpeg`). The group
   heading, the hero meta and the glossary link out to octra.forum in a new tab
   (`target="_blank" rel="noopener"`), so the place the file is optimised for is

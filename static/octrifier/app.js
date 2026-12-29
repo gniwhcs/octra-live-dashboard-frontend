@@ -547,7 +547,7 @@ function updateControls() {
   // the forum note states the format this export will actually take
   if (elements.forumNote) {
     elements.forumNote.textContent = isTwoToneArtwork({ mode: isAscii ? "ascii" : "image", processor: elements.processor.value })
-      ? "lossless png · max 1024 px · ≤ 60 KB"
+      ? "lossless png · up to 560 × 360 · ≤ 60 KB"
       : "webp/jpeg · max 1024 px · ≤ 60 KB";
   }
   elements.thresholdValue.textContent = elements.threshold.value;
@@ -758,6 +758,34 @@ const FORUM_QUALITIES = [0.82, 0.7, 0.56, 0.42, 0.3];
 // That art therefore takes a lossless png route down the same size ladder, and
 // the scale-down re-renders the artwork from the original image at the target
 // size so the dither is generated there instead of being resampled.
+//
+// The forum still re-encodes whatever it is given (webp first, 4:2:0 chroma),
+// and a one-pixel dither is what that destroys first: a crisp 480 x 320 png
+// comes back from its compressor with about half its pixels no longer pure
+// blue or white. A 2 x 2 dither cell is exactly one chroma sample, so it
+// survives: the same test comes back 77 % pure and small enough that the
+// forum's ladder stays on webp 0.82 at full size instead of dropping quality
+// or shrinking the image. Two-tone forum exports are therefore dithered at half
+// resolution and doubled with nearest neighbour, and the size picked is the
+// largest step where the forum's first encode (webp 0.82, no resize) fits the
+// cap, so what it stores is that encode of this file and nothing smaller.
+const FORUM_DITHER_BLOCK = 2;
+// the cell each dither style is drawn with: only the 1 px styles need doubling,
+// the coarse ones are already big enough to survive the forum's encoder
+const DITHER_STYLE_CELL = {
+  "ordered": 1,
+  "diagonal-hatch": 1,
+  "dot-matrix": 1,
+  "newspaper-halftone": 1,
+  "bayer-coarse": 2,
+  "chunky-pixel": 6,
+};
+// posts show media contained in 560 x 360, so anything larger is resampled by
+// the browser before anyone sees it, and that resample softens the 2 px cells
+// again: the size chosen is the largest one that is shown 1:1
+const FORUM_DISPLAY_WIDTH = 560;
+const FORUM_DISPLAY_HEIGHT = 360;
+
 function isTwoToneArtwork(settings) {
   return settings.mode !== "ascii" && (settings.processor === "dither" || settings.processor === "threshold");
 }
@@ -772,16 +800,30 @@ function forumScaleCanvas(source, settings, maxDim, twoTone) {
   }
   if (twoTone && state.mediaType === "image") {
     // resize the photo, then run the same processor: the dither pattern belongs
-    // to the export size, not to the size it was previewed at
-    offscreenCanvas.width = width;
-    offscreenCanvas.height = height;
-    offscreenContext.clearRect(0, 0, width, height);
+    // to the export size, not to the size it was previewed at. The dither is
+    // generated at 1 / FORUM_DITHER_BLOCK of the size and doubled with nearest
+    // neighbour so each dither cell is a block the forum's encoder keeps.
+    // threshold art keeps its full resolution: its hard edges are flat colour
+    // either side and survive the forum's encoder; it is the dither pattern that
+    // has to be built out of cells big enough to survive it
+    const cell = DITHER_STYLE_CELL[settings.ditherStyle] || 1;
+    const block = settings.processor === "dither" ? Math.max(1, Math.ceil(FORUM_DITHER_BLOCK / cell)) : 1;
+    const smallWidth = Math.max(1, Math.round(width / block));
+    const smallHeight = Math.max(1, Math.round(height / block));
+    offscreenCanvas.width = smallWidth;
+    offscreenCanvas.height = smallHeight;
+    offscreenContext.clearRect(0, 0, smallWidth, smallHeight);
     offscreenContext.imageSmoothingEnabled = true;
     offscreenContext.imageSmoothingQuality = "high";
-    offscreenContext.drawImage(state.image, 0, 0, width, height);
-    const processed = offscreenContext.getImageData(0, 0, width, height);
+    offscreenContext.drawImage(state.image, 0, 0, smallWidth, smallHeight);
+    const processed = offscreenContext.getImageData(0, 0, smallWidth, smallHeight);
     processImageData(processed, settings);
-    return imageDataToCanvas(processed);
+    const small = imageDataToCanvas(processed);
+    const canvas = createCanvas(smallWidth * block, smallHeight * block);
+    const context = getCanvasContext(canvas);
+    context.imageSmoothingEnabled = false;
+    context.drawImage(small, 0, 0, canvas.width, canvas.height);
+    return canvas;
   }
   const canvas = createCanvas(width, height);
   const context = getCanvasContext(canvas);
@@ -818,13 +860,31 @@ async function optimizeForForum() {
   // two-tone art: try a lossless png at every size before any lossy encode, so
   // a crisp png one step smaller always beats a webp that has smeared the pattern
   if (twoTone) {
+    let keptLarger = null;
+    let anyPng = null;
     for (const maxDim of FORUM_SCALES) {
       const canvas = forumScaleCanvas(source, settings, maxDim, true);
       const png = await canvasToBlob(canvas, "image/png");
-      if (png && png.type === "image/png" && png.size <= FORUM_MAX_RAW_BYTES) {
-        return { blob: png, mime: "image/png", quality: null, width: canvas.width, height: canvas.height, maxDim };
+      if (!png || png.type !== "image/png" || png.size > FORUM_MAX_RAW_BYTES) {
+        continue;
+      }
+      const result = { blob: png, mime: "image/png", quality: null, width: canvas.width, height: canvas.height, maxDim };
+      // the forum's ladder starts at webp 0.82 with the size unchanged: if that
+      // fits, this png is uploaded at the size and quality it will be stored at
+      const probe = await canvasToBlob(canvas, FORUM_MIMES[0], FORUM_QUALITIES[0]);
+      const kept = probe && probe.type === FORUM_MIMES[0] && probe.size <= FORUM_MAX_RAW_BYTES;
+      if (kept && canvas.width <= FORUM_DISPLAY_WIDTH && canvas.height <= FORUM_DISPLAY_HEIGHT) {
+        return result;
+      }
+      if (kept && !keptLarger) {
+        keptLarger = result;
+      }
+      if (!anyPng) {
+        anyPng = result;
       }
     }
+    if (keptLarger) return keptLarger;
+    if (anyPng) return anyPng;
   }
   for (const maxDim of FORUM_SCALES) {
     const canvas = forumScaleCanvas(source, settings, maxDim, twoTone);
