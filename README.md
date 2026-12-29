@@ -79,11 +79,12 @@ Four pages share one header and link to each other:
   is one the forum keeps instead of one it shrinks down to; the caption shows
   the result (`640 x 480 (from 4000 x 3000)`). GIF frames are kept capped at
   1024 px and re-derived from that when the scale moves, so going down and back
-  up does not degrade them. The twitter pfp crop dialog carries the same
-  `image scale` select for the exported square (400 px by default, the avatar
-  size; the button and the file name follow: `apply 640x640`,
-  `name-twitter-pfp-640.png`). Nothing leaves the tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
-  shared OCT/USD ticker and the status pill exactly as it does on the other
+  up does not degrade them. The `crop & scale` button opens a dialog that does
+  both for a square: the crop selector picks the region, and the same
+  `image scale` select sets the exported square's side (400 px by default, the
+  twitter avatar size; the apply button and the file name follow — `apply
+  640x640`, `name-crop-640.png`). Nothing leaves the tab; the only `/api/*`
+  request is `/api/snapshot` every 30 s, which feeds the shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE
   when it does not.
 - OCT/USD ticker read from the Arkenstone Labs oracle program on mainnet — no

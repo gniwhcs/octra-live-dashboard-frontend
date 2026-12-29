@@ -80,19 +80,19 @@ const elements = {
   cellSizeValue: document.querySelector("#cellSizeValue"),
   fontSize: document.querySelector("#fontSize"),
   fontSizeValue: document.querySelector("#fontSizeValue"),
-  preparePfp: document.querySelector("#preparePfp"),
+  openCrop: document.querySelector("#openCrop"),
   downloadImage: document.querySelector("#downloadImage"),
   downloadText: document.querySelector("#downloadText"),
   resetControls: document.querySelector("#resetControls"),
   forumCheck: document.querySelector("#forumCheck"),
   forumInfo: document.querySelector("#forumInfo"),
-  pfpDialog: document.querySelector("#pfpDialog"),
-  closePfpDialog: document.querySelector("#closePfpDialog"),
+  cropDialog: document.querySelector("#cropDialog"),
+  closeCropDialog: document.querySelector("#closeCropDialog"),
   cropCanvas: document.querySelector("#cropCanvas"),
   cropSize: document.querySelector("#cropSize"),
   cropSizeValue: document.querySelector("#cropSizeValue"),
-  cancelPfp: document.querySelector("#cancelPfp"),
-  applyPfp: document.querySelector("#applyPfp"),
+  cancelCrop: document.querySelector("#cancelCrop"),
+  applyCrop: document.querySelector("#applyCrop"),
   cropScale: document.querySelector("#cropScale"),
 };
 
@@ -108,13 +108,13 @@ const manualCellSizeMax = Number(elements.cellSize.max);
 const ARTWORK_MAX_SIDE = 1024;
 const monoFontFamily = '"SFMono-Regular", Consolas, "Liberation Mono", monospace';
 const cropContext = elements.cropCanvas.getContext("2d");
-const pfpDefaultSize = 400;
+const cropDefaultSize = 400;
 
 // the crop dialog exports a square whose side is the image scale picked there
 // (400 px, the twitter avatar size, unless another size is chosen)
-function getPfpOutputSize() {
+function getCropOutputSize() {
   const size = Number(elements.cropScale ? elements.cropScale.value : 0);
-  return Number.isFinite(size) && size > 0 ? size : pfpDefaultSize;
+  return Number.isFinite(size) && size > 0 ? size : cropDefaultSize;
 }
 const cropState = {
   dragging: false,
@@ -1064,7 +1064,7 @@ function clamp(value, min, max) {
 function updateButtons() {
   const hasMedia = hasLoadedMedia();
   const isAscii = document.querySelector("input[name='outputMode']:checked").value === "ascii";
-  elements.preparePfp.disabled = state.mediaType !== "image" || !state.image;
+  elements.openCrop.disabled = state.mediaType !== "image" || !state.image;
   elements.downloadImage.disabled = !hasMedia;
   elements.downloadImage.textContent =
     state.mediaType === "gif" ? (isAscii ? "download ascii gif" : "download gif") : "download png";
@@ -1325,7 +1325,7 @@ function preventFileNavigation(event) {
   return true;
 }
 
-function openPfpDialog() {
+function openCropDialog() {
   if (state.mediaType !== "image" || !state.image) {
     return;
   }
@@ -1337,18 +1337,18 @@ function openPfpDialog() {
   elements.cropSize.max = maxCropSize;
   elements.cropSize.value = maxCropSize;
   updateCropScaleLabel();
-  elements.pfpDialog.showModal();
+  elements.cropDialog.showModal();
   resizeCropCanvas();
 }
 
-function closePfpDialog() {
+function closeCropDialog() {
   cropState.dragging = false;
   elements.cropCanvas.classList.remove("is-dragging");
-  elements.pfpDialog.close();
+  elements.cropDialog.close();
 }
 
 function resizeCropCanvas() {
-  if (!state.image || !elements.pfpDialog.open) {
+  if (!state.image || !elements.cropDialog.open) {
     return;
   }
 
@@ -1469,8 +1469,8 @@ function stopCropDrag(event) {
 }
 
 function updateCropScaleLabel() {
-  const size = getPfpOutputSize();
-  elements.applyPfp.textContent = `apply ${size}x${size}`;
+  const size = getCropOutputSize();
+  elements.applyCrop.textContent = `apply ${size}x${size}`;
 }
 
 function updateCropSize() {
@@ -1481,19 +1481,19 @@ function updateCropSize() {
   moveCropTo(centerX - nextSize / 2, centerY - nextSize / 2);
 }
 
-function applyPfpCrop() {
+function applyCrop() {
   if (state.mediaType !== "image" || !state.image) {
     return;
   }
 
-  const pfpSize = getPfpOutputSize();
-  const pfpCanvas = document.createElement("canvas");
-  const pfpContext = pfpCanvas.getContext("2d");
-  pfpCanvas.width = pfpSize;
-  pfpCanvas.height = pfpSize;
-  pfpContext.imageSmoothingEnabled = true;
-  pfpContext.imageSmoothingQuality = "high";
-  pfpContext.drawImage(
+  const outputSize = getCropOutputSize();
+  const exportCanvas = document.createElement("canvas");
+  const exportContext = exportCanvas.getContext("2d");
+  exportCanvas.width = outputSize;
+  exportCanvas.height = outputSize;
+  exportContext.imageSmoothingEnabled = true;
+  exportContext.imageSmoothingQuality = "high";
+  exportContext.drawImage(
     state.image,
     cropState.x,
     cropState.y,
@@ -1501,15 +1501,15 @@ function applyPfpCrop() {
     cropState.size,
     0,
     0,
-    pfpSize,
-    pfpSize
+    outputSize,
+    outputSize
   );
 
   const image = new Image();
 
   image.addEventListener("load", () => {
     state.image = image;
-    state.imageName = buildPfpName();
+    state.imageName = buildCropName();
     state.mediaType = "image";
     state.gifFrames = [];
     state.gifPreviewFrames = [];
@@ -1520,11 +1520,11 @@ function applyPfpCrop() {
     state.asciiText = "";
     elements.processor.value = "dither";
     setOutputMode("image");
-    closePfpDialog();
+    closeCropDialog();
     render();
   });
 
-  image.src = pfpCanvas.toDataURL("image/png");
+  image.src = exportCanvas.toDataURL("image/png");
 }
 
 function setOutputMode(mode) {
@@ -1612,15 +1612,15 @@ function applyImageScale() {
   render();
 }
 
-function buildPfpName() {
+function buildCropName() {
   const base = state.imageName
     .replace(/\.[^.]+$/, "")
-    .replace(/-twitter-pfp(-\d+)?$/i, "")
+    .replace(/-crop(-\d+)?$/i, "")
     .replace(/[^a-z0-9_-]+/gi, "-")
     .toLowerCase();
-  const size = getPfpOutputSize();
-  const suffix = size === pfpDefaultSize ? "" : `-${size}`;
-  return `${base || "image"}-twitter-pfp${suffix}.png`;
+  const size = getCropOutputSize();
+  const suffix = size === cropDefaultSize ? "" : `-${size}`;
+  return `${base || "image"}-crop${suffix}.png`;
 }
 
 async function downloadCanvas() {
@@ -2065,7 +2065,7 @@ function bindEvents() {
   document.addEventListener("paste", (event) => {
     // the crop dialog owns the image while it is open; everything else on the
     // page is a control, so a pasted image is always meant for the preview
-    if (elements.pfpDialog?.open) {
+    if (elements.cropDialog?.open) {
       return;
     }
 
@@ -2102,10 +2102,10 @@ function bindEvents() {
   elements.resetControls.addEventListener("click", resetControls);
   elements.forumCheck.addEventListener("change", render);
   elements.downloadText.addEventListener("click", downloadAsciiText);
-  elements.preparePfp.addEventListener("click", openPfpDialog);
-  elements.closePfpDialog.addEventListener("click", closePfpDialog);
-  elements.cancelPfp.addEventListener("click", closePfpDialog);
-  elements.applyPfp.addEventListener("click", applyPfpCrop);
+  elements.openCrop.addEventListener("click", openCropDialog);
+  elements.closeCropDialog.addEventListener("click", closeCropDialog);
+  elements.cancelCrop.addEventListener("click", closeCropDialog);
+  elements.applyCrop.addEventListener("click", applyCrop);
   elements.cropSize.addEventListener("input", updateCropSize);
   elements.cropScale.addEventListener("change", updateCropScaleLabel);
   elements.cropCanvas.addEventListener("pointerdown", startCropDrag);

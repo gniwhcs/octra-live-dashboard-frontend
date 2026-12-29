@@ -129,7 +129,7 @@ canvas{border-radius:0}
 pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:auto;background:#fff;border:1px solid var(--blue);color:var(--blue);font:8px/1 "SFMono-Regular",Consolas,"Liberation Mono",monospace;white-space:pre}
 .preview-stage.mode-ascii pre{display:block}
 
-/* --- twitter pfp crop dialog: a panel that happens to be modal --- */
+/* --- crop & scale dialog: a panel that happens to be modal --- */
 .crop-dialog{width:min(740px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:1px solid var(--blue);border-radius:0;padding:18px;background:#fff;color:var(--ink)}
 .crop-dialog::backdrop{background:rgba(0,0,219,.22)}
 .crop-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px dotted var(--blue)}
