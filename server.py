@@ -2834,6 +2834,437 @@ def cached_snapshot():
     return value
 
 
+# ------------------------------------------------------------------ octranomics
+# /octranomics: the 1B cap and the burn outside it, what the bonded stake earns,
+# and the fee ladder the node quotes. Everything reads the gear the other pages
+# already use (octra_supply, octra_recommendedFee, octra_balance, the epoch
+# index, the oracle price history) plus three off-chain reads: CoinGecko's
+# all-time extremes, the wOCT bridge on ethereum, and the one-shot consensus
+# burn from the archive scanner. All public chain data.
+WOCT_TOKEN = "0x4647e1fE715c9e23959022C2416C71867F5a6E80"
+ETH_BRIDGE = "0xE7eD69b852fd2a1406080B26A37e8E04e7dA4caE"
+OCTRA_VAULT = "oct5MrNfjiXFNRDLwsodn8Zm9hDKNGAYt3eQDCQ52bSpCHq"
+# Address.address_from_pubkey (Base64.encode (sha256 "octra:validator_bond:escrow"))
+BOND_ESCROW = "octFhATZxdF1DYZLW7WDUbFt1h6dczPyw5ZrgxdxoogYQTw"
+ETH_RPCS = ["https://ethereum-rpc.publicnode.com", "https://eth.llamarpc.com",
+            "https://eth.merkle.io", "https://cloudflare-eth.com", "https://rpc.ankr.com/eth"]
+SCAN_RPC = "https://octrascan.io/scanner/rpc"
+BURN_TX = "2392669b9a28bffbb8918b6e1ff83832a23899bd44f0ac5a3f885ee2c01a9b7a"   # op01_burn
+BURN_RECORDED = {"total": 351548510.984, "count": 1, "source": "recorded", "items": [{
+    "hash": BURN_TX, "epoch": 729169, "amount": 351548510.984, "ts": 1777510590.381935,
+    "op_type": "op01_burn", "from": "oct7xCozDD9JEsbeVpo5C7HXp2BJbKqfmNUHmDDCCTtWcGb"}]}
+ECON_COINGECKO_FILE = Path(os.environ.get("OCTRA_DASH_COINGECKO",
+    str(STATE_FILE.with_name("coingecko.json"))))
+ECON_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_SUPPLY_HISTORY",
+    str(STATE_FILE.with_name("supply-history.jsonl"))))
+ECON_CACHE_TTL = 30          # a read-only aggregate; 30 s is plenty
+
+_ETH_KRC = [0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000,
+            0x000000000000808B, 0x0000000080000001, 0x8000000080008081, 0x8000000000008009,
+            0x000000000000008A, 0x0000000000000088, 0x0000000080008009, 0x000000008000000A,
+            0x000000008000808B, 0x800000000000008B, 0x8000000000008089, 0x8000000000008003,
+            0x8000000000008002, 0x8000000000000080, 0x000000000000800A, 0x800000008000000A,
+            0x8000000080008081, 0x8000000000008080, 0x0000000080000001, 0x8000000080008008]
+_ETH_KROT = [[0, 36, 3, 41, 18], [1, 44, 10, 45, 2], [62, 6, 43, 15, 61],
+             [28, 55, 25, 21, 56], [27, 20, 39, 8, 14]]
+_M64 = (1 << 64) - 1
+
+
+def _rot64(x, n):
+    return ((x << n) | (x >> (64 - n))) & _M64 if n else x
+
+
+def keccak256(data):
+    """Keccak-256 (the pre-NIST padding ethereum uses) for the 4-byte selectors."""
+    rate = 136
+    buf = bytearray(data) + b"\x01"
+    while len(buf) % rate:
+        buf += b"\x00"
+    buf[-1] ^= 0x80
+    A = [[0] * 5 for _ in range(5)]
+    for off in range(0, len(buf), rate):
+        for i in range(rate // 8):
+            A[i % 5][i // 5] ^= int.from_bytes(buf[off + 8 * i:off + 8 * i + 8], "little")
+        for rnd in range(24):
+            C = [A[x][0] ^ A[x][1] ^ A[x][2] ^ A[x][3] ^ A[x][4] for x in range(5)]
+            D = [C[(x - 1) % 5] ^ _rot64(C[(x + 1) % 5], 1) for x in range(5)]
+            for x in range(5):
+                for y in range(5):
+                    A[x][y] ^= D[x]
+            B = [[0] * 5 for _ in range(5)]
+            for x in range(5):
+                for y in range(5):
+                    B[y][(2 * x + 3 * y) % 5] = _rot64(A[x][y], _ETH_KROT[x][y])
+            for x in range(5):
+                for y in range(5):
+                    A[x][y] = B[x][y] ^ ((~B[(x + 1) % 5][y]) & B[(x + 2) % 5][y])
+            A[0][0] ^= _ETH_KRC[rnd]
+    return b"".join(A[i % 5][i // 5].to_bytes(8, "little") for i in range(4))
+
+
+def _eth_post(url, method, params, timeout=6.0):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    req = urllib.request.Request(url, data=body, headers={
+        "Content-Type": "application/json", "User-Agent": "octra-dashboard/1"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        out = json.load(resp)
+    if "error" in out:
+        raise RuntimeError(out["error"].get("message", "eth error"))
+    return out["result"]
+
+
+def _eth_call(url, to, sig, timeout=6.0):
+    data = "0x" + keccak256(sig.encode()).hex()[:8]
+    return int(_eth_post(url, "eth_call", [{"to": to, "data": data}, "latest"], timeout), 16)
+
+
+def _econ_cached(key, ttl, fn):
+    hit = _cache_get("econ:" + key)
+    if hit is not None:
+        return hit
+    val = fn()
+    _cache_put("econ:" + key, val, ttl)
+    return val
+
+
+def build_bridge():
+    """wOCT on ethereum plus the OCTRA vault that backs it; read live, cached 2 min."""
+    def read():
+        out = None
+        last = None
+        for url in ETH_RPCS:
+            try:
+                out = {
+                    "woct_supply": _eth_call(url, WOCT_TOKEN, "totalSupply()") / 1e6,
+                    "woct_max": _eth_call(url, WOCT_TOKEN, "MAX_SUPPLY()") / 1e6,
+                    "woct_paused": bool(_eth_call(url, WOCT_TOKEN, "paused()")),
+                    "bridge_paused": bool(_eth_call(url, ETH_BRIDGE, "paused()")),
+                    "burn_cap_tx": _eth_call(url, ETH_BRIDGE, "burnCapPerTx()") / 1e6,
+                    "burn_cap_day": _eth_call(url, ETH_BRIDGE, "burnCapDaily()") / 1e6,
+                    "burned_today": _eth_call(url, ETH_BRIDGE, "burnedToday()") / 1e6,
+                    "last_burn_day": _eth_call(url, ETH_BRIDGE, "lastBurnDay()"),
+                    "eth_block": int(_eth_post(url, "eth_blockNumber", []), 16),
+                    "eth_source": url.split("//", 1)[1],
+                }
+                break
+            except Exception as exc:                  # noqa: BLE001
+                last = exc
+        if out is None:
+            out = {"eth_error": str(last)}            # the vault read still matters on its own
+        bal = rpc("octra_balance", [OCTRA_VAULT], timeout=6.0)
+        out["vault_oct"] = float(bal["balance"])
+        out["vault"] = OCTRA_VAULT
+        out["woct_token"] = WOCT_TOKEN
+        out["eth_bridge"] = ETH_BRIDGE
+        out["surplus"] = out["vault_oct"] - out.get("woct_supply", 0) if "woct_supply" in out else None
+        out["coverage_pct"] = (out["vault_oct"] / out["woct_supply"] * 100) if out.get("woct_supply") else None
+        out["updated"] = time.time()
+        return out
+    return _econ_cached("bridge", 120, read)
+
+
+def _scan_rpc(method, params, timeout=12.0):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params,
+                       "source": "web"}).encode()
+    req = urllib.request.Request(SCAN_RPC, data=body, headers={
+        "Content-Type": "application/json", "Origin": "https://octrascan.io",
+        "Referer": "https://octrascan.io/", "User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        out = json.load(resp)
+    if "error" in out:
+        raise RuntimeError(out["error"].get("message", "scan error"))
+    return out["result"]
+
+
+def build_burns():
+    """the one-shot consensus burn: amount and epoch straight from the transaction"""
+    def read():
+        try:
+            tx = _scan_rpc("octra_transaction", [BURN_TX])
+            if not str(tx.get("op_type", "")).endswith("burn"):
+                raise RuntimeError("not a burn tx")
+            amt = float(tx["amount"])
+            return {"total": amt, "count": 1, "source": "octrascan.io",
+                    "items": [{"hash": tx["tx_hash"], "epoch": tx["epoch"], "amount": amt,
+                               "ts": tx.get("timestamp"), "op_type": tx.get("op_type"),
+                               "from": tx.get("from")}]}
+        except Exception:                             # noqa: BLE001
+            return BURN_RECORDED
+    return _econ_cached("burns", 600, read)
+
+
+def coingecko_octra():
+    """OCT/USD all-time high and low from CoinGecko, refreshed hourly, cached on disk."""
+    cached = None
+    try:
+        cached = json.loads(ECON_COINGECKO_FILE.read_text())
+    except Exception:                                 # noqa: BLE001
+        pass
+    if cached and time.time() - float(cached.get("at") or 0) < 3600:
+        return cached
+    try:
+        req = urllib.request.Request(
+            "https://api.coingecko.com/api/v3/coins/octra?localization=false&tickers=false"
+            "&community_data=false&developer_data=false&sparkline=false",
+            headers={"User-Agent": "octra-dashboard/1", "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            m = (json.load(resp) or {}).get("market_data") or {}
+        row = {"at": time.time(),
+               "usd": (m.get("current_price") or {}).get("usd"),
+               "ath_usd": (m.get("ath") or {}).get("usd"),
+               "ath_at": (m.get("ath_date") or {}).get("usd"),
+               "ath_change_pct": (m.get("ath_change_percentage") or {}).get("usd"),
+               "atl_usd": (m.get("atl") or {}).get("usd"),
+               "atl_at": (m.get("atl_date") or {}).get("usd"),
+               "atl_change_pct": (m.get("atl_change_percentage") or {}).get("usd")}
+        if row["ath_usd"] and row["atl_usd"]:
+            try:
+                ECON_COINGECKO_FILE.parent.mkdir(parents=True, exist_ok=True)
+                ECON_COINGECKO_FILE.write_text(json.dumps(row))
+            except Exception:                         # noqa: BLE001
+                pass
+            return row
+    except Exception:                                 # noqa: BLE001
+        pass
+    return cached
+
+
+def _econ_median(vals):
+    vals = sorted(v for v in vals if v is not None)
+    if not vals:
+        return None
+    n = len(vals)
+    return vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+
+
+_ECON_SAMPLES = []      # (ts, total_supply) over the last half hour
+_ECON_LOCK = threading.Lock()
+_ECON_HIST_AT = [0.0]
+
+
+def econ_record_history(now, sup, vault):
+    """One compact row every 30 s: ts, total, encrypted, remaining, vault."""
+    row = [round(now, 1), round(float(sup.get("total_supply") or 0), 3),
+           round(float(sup.get("encrypted_supply") or 0), 3),
+           round(float(sup.get("supply_remaining") or 0), 3),
+           round(vault or 0, 3)]
+    try:
+        ECON_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with open(ECON_HISTORY_FILE, "a") as fh:
+            fh.write(json.dumps(row) + "\n")
+    except Exception:                                 # noqa: BLE001
+        pass
+
+
+def econ_read_history(keep=14 * 86400, max_points=420):
+    try:
+        rows = [json.loads(line) for line in open(ECON_HISTORY_FILE) if line.strip()]
+    except Exception:                                 # noqa: BLE001
+        return []
+    cut = time.time() - keep
+    rows = [r for r in rows if r and r[0] >= cut]
+    if len(rows) > max_points:
+        step = (len(rows) - 1) / (max_points - 1)
+        rows = [rows[int(round(i * step))] for i in range(max_points)]
+    return rows
+
+
+def econ_ghost_row():
+    """A row from at least an hour ago (preferably a day), for the ghost bar."""
+    rows = econ_read_history(keep=14 * 86400, max_points=100000)
+    now = time.time()
+    if not rows:
+        return None
+    for want, label_below in ((86400, 3600), (3600, 600), (600, 60)):
+        cand = [r for r in rows if now - r[0] >= label_below]
+        if cand and now - cand[-1][0] >= want:
+            r = cand[-1]
+            return {"ago_s": now - r[0], "total": r[1], "encrypted": r[2], "remaining": r[3], "vault": r[4]}
+    return None
+
+
+def econ_supply_rate(total):
+    """Net drift of total_supply over the last half hour (fallback for the flow split)."""
+    now = time.time()
+    with _ECON_LOCK:
+        _ECON_SAMPLES.append((now, total))
+        _ECON_SAMPLES[:] = [x for x in _ECON_SAMPLES if now - x[0] <= 1800]
+        if len(_ECON_SAMPLES) < 2:
+            return None
+        t0, v0 = _ECON_SAMPLES[0]
+        span = now - t0
+        if span < 300:
+            return None
+        delta = total - v0
+    return {"per_day": delta / span * 86400, "per_min": delta / span * 60,
+            "span_s": span, "delta": delta, "samples": len(_ECON_SAMPLES)}
+
+
+def econ_flow():
+    """Split the sampled supply series into issuance steps and fee returns."""
+    with _ECON_LOCK:
+        rows = list(_ECON_SAMPLES)
+    if len(rows) < 3:
+        return None
+    span = rows[-1][0] - rows[0][0]
+    if span < 300:
+        return None
+    issued = returned = 0.0
+    steps, step_at = [], []
+    prev_t, prev_v = rows[0]
+    for t, v in rows[1:]:
+        d = v - prev_v
+        if d > 0.05:                                  # a reward window quota landing
+            issued += d
+            steps.append(d)
+            step_at.append(t)
+        elif d < 0:
+            returned -= d
+        prev_t, prev_v = t, v
+    if len(steps) < 2:
+        return None
+    gaps = [step_at[i + 1] - step_at[i] for i in range(len(step_at) - 1)]
+    steps.sort(); gaps.sort()
+    return {"span_s": span, "samples": len(rows),
+            "issued_day": issued / span * 86400,
+            "returned_day": returned / span * 86400,
+            "net_day": (issued - returned) / span * 86400,
+            "step_oct": _econ_median(steps), "step_gap_s": _econ_median(gaps), "steps": len(steps),
+            "last_step_at": step_at[-1] if step_at else None}
+
+
+def econ_sampler():
+    """octra_supply every 5 s: issuance lands in reward-window steps, fees drift it down."""
+    while True:
+        try:
+            sup = rpc("octra_supply", timeout=6.0)
+            now = time.time()
+            with _ECON_LOCK:
+                _ECON_SAMPLES.append((now, float(sup.get("total_supply") or 0)))
+                _ECON_SAMPLES[:] = [x for x in _ECON_SAMPLES if now - x[0] <= 1800]
+            if now - _ECON_HIST_AT[0] >= 30:
+                vault = None
+                try:
+                    vault = float(rpc("octra_balance", [OCTRA_VAULT], timeout=6.0)["balance"])
+                except Exception:                     # noqa: BLE001
+                    pass
+                econ_record_history(now, sup, vault)
+                _ECON_HIST_AT[0] = now
+        except Exception:                             # noqa: BLE001
+            pass
+        time.sleep(5)
+
+
+def _econ_thin(pairs, n=420):
+    if len(pairs) <= n:
+        return pairs
+    step = (len(pairs) - 1) / (n - 1)
+    return [pairs[int(round(i * step))] for i in range(n)]
+
+
+def build_economics():
+    snap = cached_snapshot()
+    sup = rpc("octra_supply", timeout=6.0)
+    fee = rpc("octra_recommendedFee", timeout=6.0)
+    status = snap.get("status") or {}
+    head = int(status.get("head_epoch") or 0)
+    perf = snap.get("performance") or {}
+    rew = snap.get("rewards") or {}
+    enroll = snap.get("enrollment") or {}
+    vals = (snap.get("validator") or {}).get("validators") or []
+    net = snap.get("network") or {}
+    price = snap.get("price") or {}
+
+    total_weight_raw = sum(int(v.get("weight") or 0) for v in vals)
+    bond_raw = int(enroll.get("bond") or 0)
+    bonded_seconds = perf.get("bonded_seconds") or 0
+    own_total = rew.get("total") or 0
+
+    share = (bond_raw / total_weight_raw) if total_weight_raw else 0
+    net_per_s = (own_total / bonded_seconds / share) if (bonded_seconds and share) else None
+    year_s = 365 * 86400
+    total_bonded_oct = total_weight_raw / 1e6
+    circ = float(sup.get("circulating_supply") or 0)
+
+    # the transaction series comes from the epoch index the other pages already maintain
+    with EPOCHS.lock:
+        ids = sorted(EPOCHS.rows)[-256:]
+        tx = [[eid, EPOCHS.rows[eid].get("tx_count") or 0, EPOCHS.rows[eid].get("finalized_at")]
+              for eid in ids]
+
+    price_rows = _econ_thin([[p[0], p[1]] for p in _load_price_history()])
+
+    cad = net.get("recent_cadence_seconds")
+    epochs_day = (86400 / cad) if cad else None
+    med_tx = _econ_median([r[1] for r in tx])
+    rec_oct = float(fee.get("recommended") or 0) / 1e6
+    fee_day = (med_tx * epochs_day * rec_oct) if (med_tx is not None and epochs_day) else None
+
+    escrow_oct = None
+    try:
+        escrow_oct = float(rpc("octra_balance", [BOND_ESCROW], timeout=6.0)["balance"])
+    except Exception:                                 # noqa: BLE001
+        pass
+
+    # network-wide yield: the measured reward quota plus the four fifths of fees that are rewarded
+    fl = econ_flow()
+    issued_day = fl["issued_day"] if fl else (net_per_s * 86400 if net_per_s is not None else None)
+    fees_day = fl["returned_day"] * 5 if fl else fee_day
+    rewarded_day = (issued_day + 0.8 * fees_day) if (issued_day is not None and fees_day is not None) else issued_day
+    annual = rewarded_day * year_s / 86400 if rewarded_day is not None else None
+    net_day = fl["net_day"] if fl else (net_per_s * 86400 if net_per_s is not None else None)
+    total_supply = float(sup.get("total_supply") or 0)
+
+    return {
+        "now": time.time(), "head": head,
+        "supply": {
+            "total": total_supply,
+            "circulating": circ,
+            "encrypted": float(sup.get("encrypted_supply") or 0),
+            "max": float(sup.get("max_supply") or 0),
+            "remaining": float(sup.get("supply_remaining") or 0),
+            "retired": float(sup.get("retired_supply") or 0),
+        },
+        "price": {"usd": price.get("usd"), "change_24h": price.get("change_24h"),
+                  "updated_at": price.get("updated_at")},
+        "ath": coingecko_octra(),
+        "price_series": price_rows,
+        "stake": {"bonded_oct": total_bonded_oct, "validators": len(vals), "escrow_oct": escrow_oct},
+        "bonds": sorted((int(v.get("weight") or 0) / 1e6 for v in vals), reverse=True),
+        "net": {"per_day_oct": issued_day,
+                "rewarded_day": rewarded_day,
+                "fees_rewarded_day": 0.8 * fees_day if fees_day is not None else None,
+                "apr_pct": (annual / total_bonded_oct * 100) if (annual and total_bonded_oct) else None,
+                "annual_oct": annual,
+                "inflation_pct": (net_day * year_s / 86400 / circ * 100) if (net_day is not None and circ) else None},
+        "fees": {"minimum": float(fee.get("minimum") or 0) / 1e6,
+                 "recommended": rec_oct,
+                 "fast": float(fee.get("fast") or 0) / 1e6,
+                 "base": float(fee.get("base_fee") or 0) / 1e6,
+                 "limit": float(fee.get("limit") or 0) / 1e6,
+                 "surcharge": fee.get("surcharge"),
+                 "parent_epoch": fee.get("parent_epoch")},
+        "tx": tx, "tx_median": med_tx, "cadence": cad, "epochs_day": epochs_day,
+        "fee_day_oct": fee_day,
+        "bridge": build_bridge(),
+        "burns": build_burns(),
+        "measured": econ_supply_rate(total_supply),
+        "flow": fl,
+        "history": econ_read_history(),
+        "ghost": econ_ghost_row(),
+        "ep_span": ([tx[0][0], tx[-1][0]] if tx else None),
+    }
+
+
+def cached_economics():
+    hit = _cache_get("econ:payload")
+    if hit is not None:
+        return hit
+    payload = build_economics()
+    _cache_put("econ:payload", payload, ECON_CACHE_TTL)
+    return payload
+
+
 # ------------------------------------------------------------------------ server
 MIME = {
     ".html": "text/html; charset=utf-8",
@@ -2890,6 +3321,14 @@ class Handler(BaseHTTPRequestHandler):
             # The node RPC is private; only the curated /api/snapshot is public.
             self._send(404, b"not found", "text/plain")
             return
+        if path == "/api/economics":
+            try:
+                body = json.dumps(cached_economics(), separators=(",", ":")).encode()
+            except Exception:  # noqa: BLE001
+                self._send(500, json.dumps({"error": "internal error"}).encode())
+                return
+            self._send(200, body, "application/json")
+            return
         if path in ("/api/decentralization",):
             try:
                 body = json.dumps(cached_decentralization(), separators=(",", ":")).encode()
@@ -2911,6 +3350,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, b"not found", "text/plain")
                 return
             self._send(200, target.read_bytes(), MIME[".html"])
+            return
+        if path in ("/octranomics", "/octranomics/", "/octranomics.html"):
+            target = WEB / "octranomics.html"
+            if not target.is_file():
+                self._send(404, b"not found", "text/plain")
+                return
+            self._send(200, target.read_bytes(), MIME[".html"])
+            return
+        if path in ("/economics", "/economics/", "/economics.html"):
+            # the page shipped as /octranomics; keep the working URL alive
+            self.send_response(302)
+            self.send_header("Location", "/octranomics")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
             return
         if path in ("/performance", "/performance/", "/performance.html"):
             target = WEB / "performance.html"
@@ -2971,6 +3424,7 @@ def main():
     threading.Thread(target=snapshot_sampler, daemon=True).start()
     threading.Thread(target=performance_sampler, daemon=True).start()
     threading.Thread(target=decentralization_sampler, daemon=True).start()
+    threading.Thread(target=econ_sampler, daemon=True).start()
     server = ThreadingHTTPServer((HOST_BIND, HOST_PORT), Handler)
     server.daemon_threads = True
 
