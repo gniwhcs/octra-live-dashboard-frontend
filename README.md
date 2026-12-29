@@ -325,9 +325,11 @@ The oracle is an Octra program, not a circle: its ABI is at `octra_contractAbi`
 and a read is `octra_programCall[program, method, [args…]]`. `get_price(pair,
 ttl)` answers only while the stored quote is no older than `ttl` **epochs**, and
 the program caps `ttl` at 60 (about four minutes at the current cadence); a
-revert means the stored quote is stale, not that the oracle is gone. The live
-pair currently runs in `solo_mode` with a single signer, and the ticker mutes
-itself (dashed box, tooltip says how long) once its quote is five minutes old.
+revert means the stored quote is stale, not that the oracle is gone. The signer
+refreshes the quote every ~15 s (it was about once a minute) and the backend
+samples it on the same 15 s beat. The pair still runs in `solo_mode` with a
+single signer, and the ticker mutes itself (dashed box, tooltip says how long)
+once its quote is five minutes old.
 
 For a validator node, the membership and enrollment views
 (`octra_validatorEnrollment`, `octra_consensusPeerStates`, and program calls)
