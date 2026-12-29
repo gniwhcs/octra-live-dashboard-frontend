@@ -1,6 +1,6 @@
 # Response schemas
 
-The JSON the three `/api/*` endpoints return, as served by `server.py`.
+The JSON the four `/api/*` endpoints return, as served by `server.py`.
 Individual fields are optional — the UI renders `—` for missing values — but
 responses must stay fast (a few ms) and must not return zeros or empty objects
 on transient upstream errors.
@@ -263,3 +263,37 @@ third-party text and must be kept short and plain. `history` keeps one point per
 30 min for 7 days; the trend chart hides itself until there are two samples.
 Nothing on the page reads `nakamoto_seals`, `scheduled`, `oldest` or `operators`
 today — they are shipped for other consumers.
+
+## Octranomics — `GET /api/economics`
+
+Aggregated on the server every 30 s; the page polls it at the same pace.
+
+```jsonc
+{
+  "head": 2845123,
+  "supply":   { "total", "circulating", "encrypted", "max", "remaining", "retired" },
+  "price":    { "usd", "change_24h", "updated_at" },        // oracle price, as in /api/snapshot
+  "ath":      { "usd", "ath_usd", "ath_at", "ath_change_pct", "atl_usd", "atl_at", "atl_change_pct" },
+  "price_series": [ [ts, usd], … ],                          // our own samples, thinned to 420 points
+  "stake":    { "bonded_oct", "validators", "escrow_oct" },
+  "bonds":    [ 21436.66, … ],                               // validator weights in OCT, largest first
+  "net":      { "per_day_oct", "rewarded_day", "fees_rewarded_day", "apr_pct", "annual_oct", "inflation_pct" },
+  "fees":     { "minimum", "recommended", "fast", "base", "limit", "surcharge", "parent_epoch" },
+  "tx":       [ [epoch, tx_count, finalized_at], … ],        // last 256 epochs from the epoch index
+  "tx_median": 6.0, "cadence": 2.45, "epochs_day": 35203, "fee_day_oct": 237.6,
+  "bridge":   { "vault_oct", "woct_supply", "woct_max", "coverage_pct", "eth_source", … },
+  "burns":    { "total", "count", "source", "items": [ { "epoch", "amount", "ts", … } ] },
+  "measured": { "per_day", "span_s", "delta", "samples" } | null,   // net supply drift, last 30 min
+  "flow":     { "issued_day", "returned_day", "net_day", "step_oct", "step_gap_s" } | null,
+  "history":  [ [ts, total, encrypted, remaining, vault], … ],
+  "ghost":    { "ago_s", "total", "encrypted", "remaining", "vault" } | null
+}
+```
+
+`flow` splits the sampled supply series into reward-window steps (issuance) and
+fee returns; until five minutes of samples exist it is `null` and the page falls
+back to `net.per_day_oct` and a fee-based estimate. `ghost` is the newest sample
+at least a day (else an hour, else ten minutes) old, drawn as the ghost bar under
+the supply bar. `burns`, `bridge` and `ath` are cached 10 min / 2 min / 1 h
+respectively, and every one of them degrades to a stale or recorded value rather
+than an error.

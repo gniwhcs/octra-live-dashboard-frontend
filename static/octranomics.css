@@ -1,0 +1,139 @@
+/* /economics only. Everything else (hero, sync card, panels, legend, glossary,
+   chart labels, statbox typography) comes from the site's base.css, shared.css,
+   header.css and hero.css; this file holds the shapes only this page draws. */
+
+/* ---------- stat rows: the site's .statbox, sat flush inside a panel ----------
+   Layout numbers copied from performance.css so a cell reads the same on both
+   pages (typography is already shared via shared.css + header.css). */
+.panel>.statbox{border:0;border-bottom:1px dotted var(--blue)}
+.statbox .grid{display:grid}
+.statbox .grid.c5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.statbox .grid.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.statbox .grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.statbox .cell{padding:22px 24px;min-height:132px;display:flex;flex-direction:column;
+  border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
+/* the first row sits directly under the panel title, which draws the rule */
+.statbox .grid:first-of-type .cell{border-top:0}
+/* no left rule on the first cell of a row */
+.statbox .grid.c5 .cell:nth-child(5n+1){border-left:0}
+.statbox .grid.c4 .cell:nth-child(4n+1){border-left:0}
+.statbox .grid.c3 .cell:nth-child(3n+1){border-left:0}
+/* a cell outside the sum it sits next to (the burn) is muted, not missing */
+.statbox .cell.off strong{color:var(--muted)}
+@media(max-width:1050px){
+  .statbox .grid.c5,.statbox .grid.c4,.statbox .grid.c3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .statbox .grid .cell{border-left:0;border-top:1px dotted var(--blue)}
+  .statbox .grid .cell:nth-child(2n){border-left:1px dotted var(--blue)}
+  .statbox .grid:first-of-type .cell:nth-child(-n+2){border-top:0}
+  .statbox .grid .cell:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media(max-width:680px){
+  .statbox .grid .cell{padding:18px 16px;min-height:110px}
+  .statbox .grid .cell .k{min-height:2.4em}
+  /* this page's cells hold 11-digit supplies, so the shared --t-metric step
+     (6.2vw) would push them past a half-width tile at 390px */
+  .statbox .grid .cell strong{font-size:clamp(15px,5.2vw,22px)}
+}
+
+/* ---------- hero ----------
+   hero.css lowercases the card headline; this page's headline carries a unit,
+   so keep it as written. */
+.sync-card .sync-copy>strong{text-transform:none}
+.hero-meta .meta-item small{white-space:normal}
+
+/* ---------- supply: the 1B bar ---------- */
+.capbar{position:relative;display:flex;height:34px;border:1px solid var(--blue);margin:2px 0 12px}
+.capbar i{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.capbar i b{font:9px/1 DM Mono,monospace;font-weight:400;background:#fff;color:var(--ink);padding:2px 3px}
+.capbar .c-free{background:var(--blue)}
+.capbar .c-bond{background:#111}
+.capbar .c-enc{background:#8f8fff}
+.capbar .c-vault{background:repeating-linear-gradient(135deg,var(--blue) 0 3px,#fff 3px 6px)}
+.capbar .c-rem{background:repeating-linear-gradient(135deg,rgba(0,0,0,.35) 0 3px,#fff 3px 7px)}
+
+.capbar i,.lad-b{transition:opacity .12s}
+
+/* legend swatches: the site's line swatch plus the boxed fills this bar needs */
+.legend i.sw{width:18px;height:12px;border:1px solid var(--blue);background-image:none}
+.legend i.sw.bond{background:#111;border-color:#111}
+.legend i.sw.c-lilac{background:#8f8fff;border-color:#8f8fff}
+.legend i.sw.hatch{background-color:transparent;background-image:repeating-linear-gradient(135deg,var(--blue) 0 3px,transparent 3px 6px)}
+.legend i.sw.muted{border-color:var(--muted)}
+.legend i.sw.hatch.muted{background-color:transparent;background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.35) 0 3px,transparent 3px 7px)}
+.legend i.sw.prop{background:var(--blue);border-color:var(--blue)}
+.legend i.sw.pool{background:rgba(0,0,255,.32);border-color:rgba(0,0,255,.4)}
+.legend span{cursor:default}
+.legend span:hover{color:var(--ink)}
+
+/* legend / bar hover: dim the rest of the supply panel, keep the matching slice */
+.panel[data-hl] .capbar i{opacity:.3}
+.panel[data-hl] .capbar i.on{opacity:1}
+.panel[data-hl] .statbox .cell{opacity:.35}
+.panel[data-hl="free"] .statbox [data-k="free"],
+.panel[data-hl="bond"] .statbox [data-k="bond"],
+.panel[data-hl="vault"] .statbox [data-k="vault"],
+.panel[data-hl="enc"] .statbox [data-k="enc"],
+.panel[data-hl="rem"] .statbox [data-k="rem"]{opacity:1}
+
+.ruler{position:relative;height:22px;margin:-6px 0 12px}
+.ruler span{position:absolute;top:0;font:9px/1 DM Mono,monospace;color:var(--muted);white-space:nowrap}
+.ruler span::before{content:"";position:absolute;left:0;top:-6px;height:5px;border-left:1px dotted rgba(0,0,255,.45)}
+.ruler span.mid{transform:translateX(-50%)}
+.ruler span.end{transform:translateX(-100%)}
+
+/* the same composition at an older sample */
+.ghostbar{display:flex;height:14px;border:1px solid rgba(0,0,255,.35);margin-bottom:5px}
+.ghostbar i{display:block;height:100%;opacity:.55}
+.ghostlbl{font:9px/1.5 DM Mono,monospace;color:var(--muted);margin-bottom:8px}
+
+/* ---------- market cap: the chart, its range strip and labels ---------- */
+.range{padding:2px 0 10px}
+.range-track{position:relative;height:8px;background:rgba(0,0,255,.1);border:1px solid rgba(0,0,255,.3)}
+.range-track i{position:absolute;left:0;top:0;bottom:0;background:var(--blue)}
+.range-track b{position:absolute;top:-5px;bottom:-5px;width:0;border-left:2px solid #b35c00}
+.range-lbls{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font:9px/1.4 DM Mono,monospace;color:var(--muted)}
+.range-lbls span:nth-child(2){color:#b35c00}
+@media(max-width:680px){.range-lbls{flex-direction:column;gap:4px}.range-lbls span{white-space:normal}}
+.mc-hi,.mc-lo{font:10px "DM Mono",monospace;fill:#0000db}
+.mc-now{font:10px "DM Mono",monospace;fill:#b35c00}
+.mc-hi,.mc-lo,.mc-now{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+/* the SVG sits in .panel-body, so keep its chart labels on the same margin */
+#ch-mcap{margin-top:6px}
+
+/* ---------- horizon chart ---------- */
+.hz-now{font:10px "DM Mono",monospace;fill:#b35c00}
+.hz-ms,.hz-end{font:10px "DM Mono",monospace;fill:#0000db}
+.hz-end{font-weight:600}
+.hz-ms,.hz-end,.hz-now{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+
+/* ---------- reward ladder ---------- */
+.lad-legend b{color:var(--ink);font-weight:600}
+.lad-legend .lad-hint{color:var(--muted)}
+.lad{display:flex;gap:8px;height:168px}
+.lad-axis{flex:0 0 34px;display:flex;flex-direction:column;justify-content:space-between;text-align:right;
+  font:9px/1 DM Mono,monospace;color:var(--muted);padding-bottom:1px}
+.lad-bars{position:relative;flex:1;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid rgba(0,0,255,.45)}
+.lad-bars i.grid{position:absolute;left:0;right:0;height:0;border-top:1px dotted rgba(0,0,255,.18)}
+.lad-b{position:relative;flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;cursor:default}
+.lad-b u{display:block;width:100%;text-decoration:none}
+.lad-b u.prop{background:var(--blue)}
+.lad-b u.pool{background:rgba(0,0,255,.32)}
+.lad-bars.hovering .lad-b{opacity:.28}
+.lad-bars.hovering .lad-b.on{opacity:1}
+.lad-b.on u.prop{background:#000;outline:1px solid #000}
+.lad-b.on u.pool{background:rgba(0,0,0,.45)}
+.lad-xaxis{display:flex;justify-content:space-between;padding:5px 0 0 42px;font:9px/1 DM Mono,monospace;color:var(--muted)}
+.lad-read{padding:10px 0 0;font:11px/1.5 DM Mono,monospace;color:var(--ink)}
+.lad-read b{color:var(--blue);font-weight:600}
+.lad-read span{color:var(--muted)}
+@media(max-width:680px){
+  .lad{height:132px;gap:6px}
+  .lad-axis{flex-basis:26px}
+  .lad-bars{gap:1px}
+  .lad-xaxis{padding-left:32px}
+}
+
+/* transitions only when motion is welcome, as header.css does */
+@media (prefers-reduced-motion: reduce){
+  .capbar i,.lad-b,.lad-bars.hovering .lad-b,.legend span{transition:none}
+}

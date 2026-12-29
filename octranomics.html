@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="OCT supply against the 1B cap, market cap, what the bonded stake earns, and the fee floor the network quotes.">
+  <meta name="theme-color" content="#ffffff">
+  <title>octra network — octranomics</title>
+  <link rel="icon" href="/static/logo.svg?v=1" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/base.css?v=1">
+  <link rel="stylesheet" href="/static/shared.css?v=5">
+  <link rel="stylesheet" href="/static/header.css?v=28">
+  <link rel="stylesheet" href="/static/hero.css?v=6">
+  <link rel="stylesheet" href="/static/octranomics.css?v=1">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" title="schnode dashboard">
+        <img class="brand-logo" src="/static/logo.svg?v=1" alt="">
+        <h1>octra</h1></a>
+      <div class="top-actions">
+        <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
+        <div class="statusbox" id="statusbox">
+          <span class="status-live" role="status"><span class="live-dot" id="live-dot"></span><span id="connection">CONNECTING</span></span>
+          <span id="srcbadge" hidden></span>
+          <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
+        </div>
+        <div class="menu">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
+          <nav class="top-nav" id="top-nav" hidden aria-label="pages">
+            <a href="/">schnode dashboard</a>
+            <a href="/performance">performance</a>
+            <a href="/decentralization">decentralization</a>
+            <a href="/octranomics" class="here" aria-current="page">octranomics</a>
+            <a href="/octrifier">octrifier</a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">mainnet &middot; supply, market cap, yield and fees</div>
+        <h2>octranomics</h2>
+        <div class="epoch-row"><span class="epoch-label">market cap</span><strong id="mcap">—</strong></div>
+        <div class="hero-meta">
+          <div class="meta-item"><span>price</span><strong id="price">—</strong><small id="price-change-24">—</small></div>
+          <div class="meta-item"><span>on octra</span><strong id="circ">—</strong></div>
+        </div>
+      </div>
+      <div class="sync-card">
+        <div class="sync-ring" id="ring" title="network apr: a year of rewards over the bonded stake">
+          <div><strong id="ring-val">—</strong><small>network apr</small></div>
+        </div>
+        <div class="sync-copy">
+          <p>the daily pot</p>
+          <strong id="pot-day">—</strong>
+          <small>issuance drawn from the unissued reserve plus the rewarded four fifths of fees, split across validators by bond.</small>
+          <div class="sync-quorum">
+            <div><span>bonded / validators</span><small id="q-escrow">the bond escrow</small></div>
+            <strong><span id="q-bonded">—</span> / <span id="q-validators">—</span></strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-supply">
+      <div class="panel-title"><div><span>supply</span><small>the 1B cap: issued, still to mint, and the burn outside it</small></div></div>
+      <div class="statbox">
+        <div class="grid c4" id="supply-strip">
+          <article class="cell"><div class="k"><span>on octra</span></div><strong>—</strong><small></small></article>
+          <article class="cell" data-k="rem"><div class="k"><span>still to mint</span></div><strong>—</strong><small></small></article>
+          <article class="cell" data-k="bond"><div class="k"><span>bonded to validators</span></div><strong>—</strong><small></small></article>
+          <article class="cell" data-k="enc"><div class="k"><span>encrypted</span></div><strong>—</strong><small></small></article>
+        </div>
+        <div class="grid c3" id="supply-grid">
+          <article class="cell" data-k="free"><div class="k"><span>transparent</span></div><strong>—</strong><small></small></article>
+          <article class="cell" data-k="vault"><div class="k"><span>locked in the vault</span></div><strong>—</strong><small></small></article>
+          <article class="cell off"><div class="k"><span>burned</span></div><strong>—</strong><small></small></article>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="legend" id="supply-legend"><span data-k="free"><i class="sw"></i>transparent</span><span data-k="bond"><i class="sw bond"></i>bonded to validators</span><span data-k="vault"><i class="sw hatch"></i>bridge vault</span><span data-k="enc"><i class="sw c-lilac"></i>encrypted</span><span data-k="rem"><i class="sw hatch muted"></i>still to mint</span></div>
+        <div id="ghostwrap" hidden><div class="ghostbar ctrack" id="ghostbar"></div><div class="ghostlbl" id="ghostlbl"></div></div>
+        <div class="capbar ctrack" id="capbar" role="img" aria-label="The 1B OCT cap: transparent free, bonded to validators, bridge vault, encrypted and the supply still to mint"></div>
+        <div class="ruler" id="ruler" aria-hidden="true"></div>
+        <div class="trendfoot" id="supply-foot"></div>
+        <div class="trendfoot" id="supply-burn-foot"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-horizon" hidden>
+      <div class="panel-title"><div><span>horizon</span><small>share of the 1B cap issued, projected at today's pace</small></div></div>
+      <div class="panel-body">
+        <svg id="ch-horizon" role="img" aria-label="Share of the 1,000,000,000 OCT cap issued, from the 2026 burn to the year the cap fills"></svg>
+        <div class="trendfoot" id="horizon-note"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-market">
+      <div class="panel-title"><div><span>market cap</span><small>circulating supply &times; oracle price &middot; all-time extremes from CoinGecko</small></div></div>
+      <div class="statbox"><div class="grid c5" id="mcap-grid">
+        <article class="cell"><div class="k"><span>all-time high price</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>all-time low price</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>cap at all-time high</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>recorded high cap</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>recorded low cap</span></div><strong>—</strong><small></small></article>
+      </div></div>
+      <div class="panel-body">
+        <svg id="ch-mcap" role="img" aria-label="OCT market cap over the recorded price history, with its recorded high and low"></svg>
+        <div class="range" id="ath-range" hidden>
+          <div class="range-track ctrack"><i class="seg" id="ath-fill"></i><b id="ath-mark"></b></div>
+          <div class="range-lbls"><span id="ath-atl"></span><span id="ath-now"></span><span id="ath-ath"></span></div>
+        </div>
+        <div class="trendfoot" id="mcap-foot"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-yield">
+      <div class="panel-title"><div><span>yield</span><small>what the bonded stake earns: the issuance quota plus the rewarded fees</small></div></div>
+      <div class="statbox"><div class="grid c4" id="yield-grid">
+        <article class="cell"><div class="k"><span>bonded weight</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>issuance / day</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>rewarded fees / day</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>inflation</span></div><strong>—</strong><small></small></article>
+      </div></div>
+      <div class="panel-body">
+        <div class="trendfoot" id="yield-note"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-ladder" hidden>
+      <div class="panel-title"><div><span>reward ladder</span><small id="lad-sub">expected OCT a day for each bonded validator, ranked by bond</small></div></div>
+      <div class="panel-body">
+        <div class="legend lad-legend">
+          <span class="lad-pot">of <b id="lad-pot">—</b> a day</span>
+          <span><i class="sw prop"></i>proposer cut · <b id="lad-prop">—</b></span>
+          <span><i class="sw pool"></i>shared pro-rata to bond · <b id="lad-pool">—</b></span>
+          <span class="lad-hint">the proposer is drawn by weighted sortition</span>
+        </div>
+        <div class="lad">
+          <div class="lad-axis" id="lad-axis"></div>
+          <div class="lad-bars" id="lad-bars"></div>
+        </div>
+        <div class="lad-xaxis" id="lad-xaxis"></div>
+        <div class="lad-read" id="lad-read"></div>
+        <div class="trendfoot" id="lad-foot"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-fees">
+      <div class="panel-title"><div><span>fees</span><small>what the node quotes, against what the epochs pay</small></div></div>
+      <div class="statbox"><div class="grid c5" id="fee-grid">
+        <article class="cell"><div class="k"><span>floor</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>recommended</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>fast</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>fees / day</span></div><strong>—</strong><small></small></article>
+        <article class="cell"><div class="k"><span>fee per transaction</span></div><strong>—</strong><small></small></article>
+      </div></div>
+      <div class="panel-body">
+        <div class="legend"><span><i class="line"></i>transactions per epoch</span><span><i class="dash c-muted"></i>median of the last 15 epochs, dashed</span></div>
+        <svg id="ch-tx" role="img" aria-label="Transactions per epoch over the last 256 epochs"></svg>
+        <div class="trendfoot" id="fee-foot"></div>
+        <div class="trendfoot" id="fee-note"></div>
+      </div>
+    </section>
+
+    <details class="glossary">
+      <summary>legend · what the numbers mean<small class="legend-count"></small></summary>
+      <dl>
+        <div><dt>all-time high</dt><dd>the highest OCT/USD price on record, $0.14193 on 1 June 2026, from CoinGecko.</dd></div>
+        <div><dt>all-time low</dt><dd>the lowest OCT/USD price on record, $0.0069755 on 4 December 2026, also from CoinGecko.</dd></div>
+        <div><dt>base fee</dt><dd>the tariff before any usage surcharge; today the surcharge is zero, so it equals the floor.</dd></div>
+        <div><dt>bonded to validators</dt><dd>the sum of every validator&#39;s weight in the active set, held in one transparent bond escrow account.</dd></div>
+        <div><dt>bonded weight</dt><dd>every validator&#39;s bond added up, held in one transparent escrow account; rewards follow it exactly.</dd></div>
+        <div><dt>bridge vault</dt><dd>the Octra program holding bridge-locked OCT; read with <code>octra_balance</code> and shown as locked in the vault.</dd></div>
+        <div><dt>burned</dt><dd>native OCT destroyed by the consensus <code>op01_burn</code> at epoch 729169: 351,548,510.984 OCT, off total supply and outside today&#39;s cap.</dd></div>
+        <div><dt>circulating supply</dt><dd>the part of total supply the node reports as circulating; today it equals total supply.</dd></div>
+        <div><dt>encrypted supply</dt><dd>OCT held in private balances; a subset of circulating supply, not a separate pool.</dd></div>
+        <div><dt>fee floor</dt><dd>the minimum fee the node quotes per transaction now; a lower offer is refused.</dd></div>
+        <div><dt>fee per transaction</dt><dd>what transactions actually paid on average: fees a day &divide; transactions a day, far below the floor today.</dd></div>
+        <div><dt>fee split</dt><dd>a fifth of every fee returns to the unissued reserve; of the rest, 8% goes to the epoch proposer and 72% is shared across validators by bond.</dd></div>
+        <div><dt>fees per day</dt><dd>median transactions per epoch &times; epochs a day &times; the fee paid; the supply series measures what actually returned.</dd></div>
+        <div><dt>issuance</dt><dd>new OCT drawn from the unissued reserve by the reward cycle, in quota steps each reward window.</dd></div>
+        <div><dt>locked OCT</dt><dd>native OCT inside the bridge vault: counted in transparent supply, not spendable until released.</dd></div>
+        <div><dt>market cap</dt><dd>circulating supply &times; the oracle&#39;s OCT/USD price.</dd></div>
+        <div><dt>max supply</dt><dd>the 1,000,000,000 OCT ceiling the chain enforces; remaining supply is the distance left to it.</dd></div>
+        <div><dt>network apr</dt><dd>the yearly issuance quota plus the rewarded four fifths of fees, divided by the OCT bonded in the active set.</dd></div>
+        <div><dt>on octra</dt><dd>this dashboard&#39;s name for the node&#39;s circulating supply; today it equals total supply.</dd></div>
+        <div><dt>OU</dt><dd>the unit the fee tariff is quoted in: 1 OCT = 1,000,000 OU, so the 1,000 OU floor is 0.001 OCT.</dd></div>
+        <div><dt>recommended fee</dt><dd>what the node advises so a transaction lands within one fee window; fast is quoted four windows ahead.</dd></div>
+        <div><dt>retired supply</dt><dd>the node&#39;s own burned bucket, still zero: the 2026 burn came off total supply, and returned fees feed the unissued reserve.</dd></div>
+        <div><dt>reward ladder</dt><dd>what each bonded validator is expected to earn a day; rewards follow bond exactly, so every validator earns the same apr.</dd></div>
+        <div><dt>total supply</dt><dd>every OCT in existence, encrypted balances included, from the node&#39;s own <code>octra_supply</code>.</dd></div>
+        <div><dt>transactions per epoch</dt><dd>how many transactions each epoch carries, from the node&#39;s epoch journal, newest right.</dd></div>
+        <div><dt>transparent</dt><dd>native OCT held in public balances; total supply minus encrypted supply.</dd></div>
+        <div><dt>unissued reserve</dt><dd>the supply still under the 1,000,000,000 cap that the reward cycle draws on: the node&#39;s <code>emission_remaining</code>, shown as still to mint.</dd></div>
+      </dl>
+    </details>
+
+    <footer>
+      <span class="release">source: <a id="release-repo" href="https://github.com/octra-labs/lite_node" target="_blank" rel="noopener">octra-labs/lite_node</a> · <span id="release-branch">main</span> @ <b id="release-commit">—</b> · <time id="release-commit-at" datetime="">—</time> · <span id="net-version" hidden></span></span>
+      <span>epoch <b id="foot-epoch">—</b> · <b id="foot-stale"></b> · refresh <b id="foot-refresh">—</b></span>
+      <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
+    </footer>
+  </main>
+<script src="/static/common.js?v=18"></script>
+<script>
+const ECON_REFRESH_MS = 30000;       // the economics payload is cached 30 s
+startPriceTicker();
+pollHeader(); setInterval(pollHeader, 30000);
+function pollHeader() {
+  fetch('/api/snapshot', {cache: 'no-store'}).then(r => r.json()).then(d => {
+    renderPrice(d.price);
+    if (d.price && d.price.usd) {
+      if ($('price')) $('price').textContent = '$' + fmt(d.price.usd, 5);
+      if ($('price-change-24')) $('price-change-24').textContent = d.price.change_24h == null ? '' : (d.price.change_24h >= 0 ? '+' : '') + fmt(d.price.change_24h, 2) + '% 24 h';
+    }
+    renderConnection(d.online === false ? 'degraded' : 'live');
+    renderSourceBadge(d.source, "reading the node's supply and fee answers and this dashboard's price history");
+    renderRelease(d.release, d.network_version);
+    if ($('foot-epoch')) $('foot-epoch').textContent = Number((d.status || {}).head_epoch || 0).toLocaleString();
+    if ($('foot-refresh')) $('foot-refresh').textContent = (ECON_REFRESH_MS / 1000) + ' s';
+    if ($('foot-stale')) $('foot-stale').textContent = 'live';
+  }).catch(() => renderConnection('offline'));
+}
+
+const CO = {blue: '#0000db', blue2: '#1737f7', orange: '#b35c00', muted: '#696969', guide: '#e5e5ff'};
+
+function ago(t) {
+  const s = Math.max(0, Date.now() / 1000 - t);
+  return s >= 86400 ? fmt(s / 86400, 1) + ' d ago' : s >= 3600 ? fmt(s / 3600, 1) + ' h ago' : Math.round(s / 60) + ' min ago';
+}
+
+function median(vals) {
+  const v = vals.filter(x => Number.isFinite(x)).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
+function rollingMedian(rows, win) {
+  const out = [];
+  for (let i = win - 1; i < rows.length; i++) {
+    const v = rows.slice(i - win + 1, i + 1).map(r => r[1]).sort((a, b) => a - b);
+    out.push([rows[i][0], v[Math.floor(win / 2)]]);
+  }
+  return out;
+}
+
+function chart(svg, spec) {
+  const rect = svg.getBoundingClientRect();
+  const W = Math.max(260, Math.round(rect.width) || 900);
+  const narrow = W < 560;
+  const H = spec.height || (narrow ? 150 : 210);
+  const L = spec.left || (narrow ? 44 : 60), R = narrow ? 10 : 16, T = 12, B = narrow ? 22 : 26;
+  const cw = W - L - R, ch = H - T - B;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  const series = (spec.series || []).filter(s => s.data && s.data.length);
+  const ts = series.flatMap(s => s.data.map(p => p[0]));
+  const t0 = Math.min.apply(null, ts), t1 = Math.max.apply(null, ts);
+  let vals = series.flatMap(s => s.data.map(p => p[1])).filter(v => Number.isFinite(v));
+  if (spec.hline != null) vals.push(spec.hline);
+  let lo = spec.min != null ? spec.min : Math.min.apply(null, vals);
+  let hi = spec.max != null ? spec.max : Math.max.apply(null, vals);
+  if (spec.min == null || spec.max == null) {
+    const pad = (hi - lo) * 0.1 || 1;
+    lo -= pad; hi += pad;
+    if (spec.min != null) lo = spec.min;
+    if (spec.max != null) hi = spec.max;
+  }
+  // round the axis to a nice step so the gridlines land on whole numbers (0 / 30 / 60, not 0 / 29 / 57)
+  const niceStep = (span, n) => {
+    const raw = span / Math.max(1, n), mag = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+    const m = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(v => v * mag >= raw * 0.999) || 10;
+    return m * mag;
+  };
+  let step = niceStep(hi - lo, spec.ticks || 3);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (spec.min != null) lo = spec.min; else lo = Math.floor(lo / step) * step;
+    const top = Math.ceil(hi / step) * step;
+    if (Math.round((top - lo) / step) <= 5 || attempt === 5) { hi = top; break; }
+    step = niceStep(hi - lo, 5);
+  }
+  const ticks = Math.max(1, Math.round((hi - lo) / step));
+  const x = t => L + cw * ((t - t0) / Math.max(1, t1 - t0));
+  const y = v => T + ch * (1 - (v - lo) / Math.max(1e-9, hi - lo));
+  let out = '';
+  for (let i = 0; i <= ticks; i++) {
+    const gy = T + ch * i / ticks;
+    out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + gy + '" y2="' + gy + '" stroke="' + CO.guide + '" stroke-width="1" stroke-dasharray="2 4"/>';
+    const v = hi - (hi - lo) * i / ticks;
+    out += '<text x="' + (L - 6) + '" y="' + (gy + 3) + '" text-anchor="end" class="lbl">' + spec.yFmt(v) + '</text>';
+  }
+  series.forEach(s => {
+    const pts = s.data.filter(p => Number.isFinite(p[1]));
+    if (pts.length < 2) return;
+    out += '<path d="' + pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join(' ')
+      + '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.width || 2) + '"'
+      + (s.dash ? ' stroke-dasharray="' + s.dash + '"' : '') + '/>';
+  });
+  if (spec.hline != null) {
+    const hy = y(spec.hline);
+    out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + hy + '" y2="' + hy + '" stroke="' + CO.orange + '" stroke-width="1.6" stroke-dasharray="4 3"/>';
+  }
+  out += '<text x="' + L + '" y="' + (H - 6) + '" class="lbl">' + (spec.xLeft || ago(t0)) + '</text>';
+  out += '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" class="lbl">' + (spec.xRight || 'now') + '</text>';
+  svg.innerHTML = out;
+}
+
+const money = (v, d) => v == null ? '—' : '$' + Number(v).toLocaleString(undefined, {minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d});
+const moneyShort = (v) => v == null ? '—' : Math.abs(v) >= 1e6 ? '$' + fmt(v / 1e6, 2) + ' M' : money(v, 2);
+const oct = (v, d) => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: d == null ? 0 : d}) + ' OCT';
+const pct = (v) => v == null ? '—' : fmt(v, 2) + '%';
+let E = null;
+
+function render(D) {
+  E = D;
+  const s = D.supply, p = D.price, st = D.stake, net = D.net, fees = D.fees;
+  const usd = p.usd, circ = s.circulating;
+  const mcap = (usd && circ) ? usd * circ : null;
+
+  $('mcap').textContent = moneyShort(mcap);
+  $('price').textContent = usd ? '$' + fmt(usd, 5) : '—';
+  $('price-change-24').textContent = p.change_24h == null ? '' : (p.change_24h >= 0 ? '+' : '') + fmt(p.change_24h, 2) + '% 24 h';
+  $('circ').textContent = (circ / 1e6).toLocaleString(undefined, {maximumFractionDigits: 2}) + ' M';
+
+  const seg = (cls, p, title, key, label) => '<i class="seg ' + cls + '"' + (key ? ' data-k="' + key + '"' : '') + ' style="width:' + Math.max(0, Math.min(100, p)).toFixed(2) + '%" title="' + title + '">' + (label ? '<b>' + label + '</b>' : '') + '</i>';
+  // stat cells use the site's .statbox markup (shared.css + header.css do the type)
+  const cell = (label, value, note, key, cls) => '<article class="cell' + (cls ? ' ' + cls : '') + '"' + (key ? ' data-k="' + key + '"' : '') + '><div class="k"><span>' + label + '</span></div><strong>' + value + '</strong><small>' + (note || '') + '</small></article>';
+  const n0 = (v) => Number(v).toLocaleString(undefined, {maximumFractionDigits: 0});
+  const nfmt = (v, d) => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: d == null ? 0 : d});
+  const br = D.bridge || {};
+  const vault = br.vault_oct || 0;
+
+
+  // the bar is the 1,000,000,000 cap: what exists (free, vault, encrypted) plus what is still to mint.
+  // the epoch 729169 burn is not part of it: the cap covers issued + still to mint, and that sums to the cap exactly.
+  const enc = Math.min(s.encrypted, s.circulating);
+  const pub = Math.max(0, s.circulating - enc);
+  const locked = Math.min(vault, pub);
+  // bonded stake sits in one transparent escrow account, so carve it out of the transparent pool
+  const bonded = Math.min(Math.max(0, st.bonded_oct || 0), Math.max(0, pub - locked));
+  const free = Math.max(0, pub - locked - bonded);
+  const cap = s.max || (s.circulating + s.remaining) || 1;
+  const burned = (D.burns && D.burns.total) || 0;
+  const burnItem = (D.burns && D.burns.items && D.burns.items[0]) || null;
+  const burnEpoch = burnItem ? burnItem.epoch : null;
+  const burnDay = burnItem && burnItem.ts
+    ? new Date(burnItem.ts * 1000).toISOString().slice(0, 10) : null;
+  const ever = s.circulating + burned;
+  const slack = cap - (s.circulating + s.remaining);
+  const pctIn = (v) => (v / cap * 100) >= 7 ? fmt(v / cap * 100, 1) + '%' : '';
+  $('capbar').innerHTML = [
+    seg('c-free', free / cap * 100, 'transparent free ' + oct(free, 0), 'free', pctIn(free)),
+    seg('c-bond', bonded / cap * 100, 'bonded to validators ' + oct(bonded, 0), 'bond', pctIn(bonded)),
+    seg('c-vault', locked / cap * 100, 'bridge vault ' + oct(locked, 0), 'vault', pctIn(locked)),
+    seg('c-enc', enc / cap * 100, 'encrypted ' + oct(enc, 0), 'enc', pctIn(enc)),
+    seg('c-rem', s.remaining / cap * 100, 'still to mint ' + oct(s.remaining, 0), 'rem', pctIn(s.remaining)),
+  ].join('');
+  $('ruler').innerHTML = [0, .25, .5, .75, 1].map(f => '<span class="' + (f === 0 ? '' : f === 1 ? 'end' : 'mid') + '" style="left:'
+    + (f * 100).toFixed(1) + '%">' + (f === 0 ? '0' : fmt(cap * f / 1e6, 0) + ' M') + '</span>').join('');
+
+  // ghost bar: the same composition at an older sample (a day ago, or the oldest we have past an hour)
+  const gh = D.ghost;
+  if (gh && gh.total) {
+    const gEnc = Math.min(gh.encrypted || 0, gh.total), gPub = Math.max(0, gh.total - gEnc);
+    const gLock = Math.min(gh.vault || 0, gPub), gFree = Math.max(0, gPub - gLock);
+    const agoLbl = gh.ago_s >= 86400 ? fmt(gh.ago_s / 86400, 1) + ' d' : fmt(gh.ago_s / 3600, 1) + ' h';
+    $('ghostwrap').hidden = false;
+    $('ghostbar').innerHTML = [
+      seg('c-free', gFree / cap * 100, '', 'free'), seg('c-vault', gLock / cap * 100, '', 'vault'),
+      seg('c-enc', gEnc / cap * 100, '', 'enc'), seg('c-rem', gh.remaining / cap * 100, '', 'rem'),
+    ].join('');
+    const dTot = s.circulating - gh.total, dRem = s.remaining - gh.remaining;
+    $('ghostlbl').textContent = agoLbl + ' ago · ' + oct(gh.total, 0) + ' issued (' + fmt(gh.total / cap * 100, 2) + '%) · since then '
+      + (dTot >= 0 ? '+' : '') + oct(dTot, 1) + ' issued, ' + (dRem <= 0 ? '−' : '+') + oct(Math.abs(dRem), 1) + ' from the reserve';
+  } else {
+    $('ghostwrap').hidden = true;
+  }
+
+
+  const me = D.measured;
+  const fl = D.flow;
+  $('supply-foot').textContent = oct(s.circulating, 0) + ' issued + ' + oct(s.remaining, 0) + ' still to mint = the ' + n0(cap) + ' OCT cap exactly'
+    + (Math.abs(slack) < 1 ? '' : ' (off by ' + oct(slack, 0) + ')')
+    + (st.escrow_oct ? ' · bond escrow holds ' + oct(st.escrow_oct, 0) + ', the rest waiting or unbonding' : '')
+    + (fl ? ' · over ' + Math.round(fl.span_s / 60) + ' min: ' + fmt(fl.issued_day, 0) + ' OCT a day issued in ' + fmt(fl.step_oct, 2)
+        + ' OCT steps every ' + fmt(fl.step_gap_s, 0) + ' s, ' + fmt(fl.returned_day, 1)
+        + ' returned in fees, net ' + (fl.net_day >= 0 ? '+' : '') + fmt(fl.net_day, 1) + ' OCT a day'
+      : (me ? ' · over ' + Math.round(me.span_s / 60) + ' min, supply ' + (me.per_day >= 0 ? 'grew ' : 'shrank ') + fmt(Math.abs(me.per_day), 1) + ' OCT a day net of returned fees' : ''))
+    + '.';
+  const burnDayLbl = burnItem && burnItem.ts ? new Date(burnItem.ts * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() : burnDay;
+  $('supply-burn-foot').textContent = burned
+    ? oct(burned, 0) + ' burned' + (burnEpoch ? ' at epoch ' + burnEpoch : '') + (burnDayLbl ? ' (' + burnDayLbl + ')' : '')
+      + ', before mainnet beta — outside the cap, not in the bar. Lifetime minting is ' + oct(ever, 0)
+      + ', ' + oct(ever - cap, 0) + ' over the cap; the burn brought supply back under it.'
+    : '';
+  $('supply-strip').innerHTML = [
+    cell('on octra', n0(s.circulating), 'OCT · ' + fmt(s.circulating / cap * 100, 1) + '% of the cap'),
+    cell('still to mint', n0(s.remaining), 'OCT · ' + fmt(s.remaining / cap * 100, 1) + '% of the cap', 'rem'),
+    cell('bonded to validators', n0(bonded), 'OCT · ' + st.validators + ' validators · ' + fmt(bonded / cap * 100, 1) + '% of the cap', 'bond'),
+    cell('encrypted', n0(enc), 'OCT · ' + fmt(enc / s.circulating * 100, 1) + '% of issued', 'enc'),
+  ].join('');
+  $('supply-grid').innerHTML = [
+    cell('transparent', n0(pub), 'OCT · ' + fmt(free / 1e6, 0) + ' free, ' + fmt(bonded / 1e6, 1) + ' bonded, ' + fmt(locked / 1e6, 0) + ' vault', 'free'),
+    cell('locked in the vault', n0(vault), 'OCT · ' + fmt(vault / pub * 100, 1) + '% of transparent', 'vault'),
+    cell('burned', n0(burned), 'OCT' + (burnEpoch ? ' · epoch ' + burnEpoch + ', outside the cap' : ''), null, 'off'),
+  ].join('');
+
+  // the sync card: the whole yield story in one ring, and the pot it comes from
+  const issDay = fl ? fl.issued_day : net.per_day_oct;
+  const potDay = issDay != null ? issDay + (net.fees_rewarded_day || 0) * 0.8 : null;
+  const aprPct = net.apr_pct == null ? null : Math.max(0, Math.min(100, net.apr_pct));
+  $('ring').style.setProperty('--pct', aprPct == null ? 0 : aprPct.toFixed(2));
+  $('ring-val').textContent = pct(net.apr_pct);
+  $('pot-day').textContent = potDay ? fmt(potDay, 0) + ' OCT' : '—';
+  $('q-bonded').textContent = st.bonded_oct ? fmt(st.bonded_oct / 1e6, 2) + ' M' : '—';
+  $('q-validators').textContent = st.validators || '—';
+  $('q-escrow').textContent = st.escrow_oct ? 'escrow ' + fmt(st.escrow_oct / 1e6, 2) + ' M' : 'the bond escrow';
+
+  // market cap: tiles from the recorded series and the all-time extremes
+  const ps = (D.price_series || []).filter(x => Number.isFinite(x[1]) && x[1] > 0);
+  const a = D.ath || null;
+  if (ps.length > 1 && circ && usd) {
+    const mv = ps.map(x => x[1] * circ);
+    const hiV = Math.max.apply(null, mv), loV = Math.min.apply(null, mv);
+    const hiT = ps[mv.indexOf(hiV)][0], loT = ps[mv.indexOf(loV)][0];
+    const spanS = ps[ps.length - 1][0] - ps[0][0];
+    const agoLbl = t => { const sec = Date.now() / 1000 - t; return sec >= 86400 ? fmt(sec / 86400, 1) + ' d ago' : sec >= 3600 ? fmt(sec / 3600, 1) + ' h ago' : Math.round(sec / 60) + ' min ago'; };
+    const dateLbl = iso => iso ? new Date(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() : '';
+    const capAth = a && a.ath_usd ? a.ath_usd * circ : null;
+    const cells = [
+      cell('all-time high price', a && a.ath_usd ? '$' + fmt(a.ath_usd, 5) : '—',
+        a && a.ath_usd ? dateLbl(a.ath_at) + ' · ' + fmt(Math.abs(a.ath_change_pct), 1) + '% below it now' : 'not reported'),
+      cell('all-time low price', a && a.atl_usd ? '$' + fmt(a.atl_usd, 5) : '—',
+        a && a.atl_usd ? dateLbl(a.atl_at) + ' · ' + fmt(Math.abs(a.atl_change_pct), 1) + '% above it now' : 'not reported'),
+      cell('cap at all-time high', capAth ? moneyShort(capAth) : '—', capAth ? 'today\'s supply at the all-time high price' : 'not reported'),
+      cell('recorded high cap', moneyShort(hiV), agoLbl(hiT) + ' · sampled high'),
+      cell('recorded low cap', moneyShort(loV), agoLbl(loT) + ' · sampled low'),
+    ];
+    $('mcap-grid').innerHTML = cells.join('');
+    $('mcap-foot').textContent = 'at today\'s ' + fmt(circ / 1e6, 1) + ' M supply · recorded range '
+      + moneyShort(loV) + '–' + moneyShort(hiV) + ' over the ' + (spanS >= 86400 ? fmt(spanS / 86400, 1) + ' days' : fmt(spanS / 3600, 1) + ' hours')
+      + ' sampled · price tiles and the all-time high cap are CoinGecko quotes ($' + fmt((a.usd || usd), 5) + ' now).';
+    drawAthRange(D);
+  } else {
+    $('p-market').hidden = true;
+  }
+
+  // yield: what the bonded stake earns network-wide
+  const feesDayAll = fl ? fl.returned_day * 5 : D.fee_day_oct;
+  $('yield-grid').innerHTML = [
+    cell('bonded weight', n0(st.bonded_oct), 'OCT · ' + st.validators + ' validators' + (st.escrow_oct ? ' · escrow ' + n0(st.escrow_oct) : '')),
+    cell('issuance / day', nfmt(fl ? fl.issued_day : net.per_day_oct, 1), 'OCT · ' + (fl ? 'steps of ' + fmt(fl.step_oct, 2) + ' every ' + fmt(fl.step_gap_s, 0) + ' s from the reserve' : 'paid in period quotas from the reserve')),
+    cell('rewarded fees / day', nfmt(net.fees_rewarded_day, 1), 'OCT · four fifths of the ' + (feesDayAll ? nfmt(feesDayAll, 1) + ' fees paid' : 'fees paid')),
+    cell('inflation', pct(net.inflation_pct), 'a year, of circulating supply'),
+  ].join('');
+  $('yield-note').textContent = 'Issuance is a quota drawn from the reserve, so the reserve caps all future rewards. '
+    + 'Network apr is the yearly total — quota plus rewarded fees — over the ' + oct(st.bonded_oct, 0) + ' bonded.';
+  drawLadder(D, fl, st, net);
+
+  // fees: the quoted ladder against what the epochs carry and what actually gets paid
+  if ((D.tx || []).length) {
+    const txRows = D.tx;
+    const txSum = txRows.reduce((acc, r) => acc + (r[1] || 0), 0);
+    const txMed = median(txRows.map(r => r[1]));
+    const feesDayM = feesDayAll;
+    const txDay = D.epochs_day ? txSum / txRows.length * D.epochs_day : null;
+    const perTxOu = (feesDayM && txDay) ? feesDayM / txDay * 1e6 : null;
+    const flat = Math.abs((fees.base || 0) - (fees.minimum || 0)) < 1e-9;   // no surcharge today: one tile, not two
+    const tilesF = [
+      cell('floor' + (flat ? ' · base fee' : ''), fmt(fees.minimum, 6), 'OCT · ' + (flat ? 'minimum accepted · no surcharge today' : 'minimum the node accepts')),
+      cell('recommended', fmt(fees.recommended, 6), 'OCT · quoted for the next window'),
+      cell('fast', fmt(fees.fast, 6), 'OCT · ' + fmt(fees.fast / fees.minimum, 1) + '× the floor'),
+      cell('fees / day', nfmt(feesDayM, 1), 'OCT · ' + (fl ? 'measured from the supply drift' : 'priced at the recommended fee')),
+      cell('fee per transaction', perTxOu ? fmt(perTxOu, 0) : '—', perTxOu ? 'OU · ' + (fees.minimum ? fmt(perTxOu / (fees.minimum * 1e6), 2) + '× the floor' : '') : ''),
+    ];
+    if (!flat) tilesF.splice(1, 0, cell('base fee', fmt(fees.base, 6), 'OCT · before surcharge · epoch ' + fees.parent_epoch));
+    $('fee-grid').innerHTML = tilesF.join('');
+    $('fee-foot').textContent = txRows.length + ' epochs (' + txRows[0][0].toLocaleString() + '–' + txRows[txRows.length - 1][0].toLocaleString() + ') · '
+      + txSum.toLocaleString() + ' transactions · median ' + txMed + ' an epoch, mean ' + fmt(txSum / txRows.length, 1)
+      + (D.epochs_day ? ' · ' + fmt(D.epochs_day, 0) + ' epochs a day at ' + fmt(D.cadence, 2) + ' s' : '')
+      + (txDay ? ' · ' + fmt(txDay, 0) + ' transactions a day' : '') + '.';
+    $('fee-note').hidden = !!fl;
+    $('fee-note').textContent = fl ? ''
+      : 'until the supply series has a few samples, fees per day is priced at the recommended fee and is an upper bound.';
+  } else {
+    $('p-fees').hidden = true;
+  }
+
+  // the horizon: at today's measured pace, how long the unissued reserve lasts — drawn to scale
+  const issuedDay = fl ? fl.issued_day : net.per_day_oct;
+  if (issuedDay && issuedDay > 0) {
+    $('p-horizon').hidden = false;
+    drawHorizon(D, issuedDay);
+  } else {
+    $('p-horizon').hidden = true;
+  }
+
+  redraw();
+}
+
+const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+
+function drawAthRange(D) {
+  const a = D.ath, el = $('ath-range');
+  const now = D.price && D.price.usd;
+  if (!a || !a.ath_usd || !a.atl_usd || !now) { if (el) el.hidden = true; return; }
+  const atl = a.atl_usd, ath = a.ath_usd;
+  if (!(ath > atl)) { el.hidden = true; return; }
+  const logPos = v => Math.max(0, Math.min(1, Math.log(v / atl) / Math.log(ath / atl)));
+  el.hidden = false;
+  $('ath-fill').style.width = (logPos(now) * 100).toFixed(2) + '%';
+  $('ath-mark').style.left = (logPos(now) * 100).toFixed(2) + '%';
+  const d = iso => iso ? new Date(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() : '';
+  const lin = (now - atl) / (ath - atl) * 100;
+  $('ath-atl').textContent = 'all-time low $' + fmt(atl, 5) + ' · ' + d(a.atl_at);
+  $('ath-now').textContent = 'now $' + fmt(now, 5) + ' · ' + fmt(Math.max(0, Math.min(100, lin)), 1) + '% of the way from low to high';
+  $('ath-ath').textContent = 'all-time high $' + fmt(ath, 5) + ' · ' + d(a.ath_at);
+}
+
+function drawMcap(D) {
+  const circ = D.supply.circulating;
+  const ps = (D.price_series || []).filter(x => Number.isFinite(x[1]) && x[1] > 0);
+  if (ps.length < 2 || !circ) return;
+  const svg = $('ch-mcap');
+  const rect = svg.getBoundingClientRect();
+  const W = Math.max(280, Math.round(rect.width) || 900), H = 250;
+  const narrow = W < 560;
+  const L = narrow ? 56 : 58, R = narrow ? 12 : 18, T = narrow ? 30 : 26, B = narrow ? 26 : 30;
+  const cw = W - L - R, ch = H - T - B;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  const data = ps.map(x => [x[0], x[1] * circ]);
+  const t0 = data[0][0], t1 = data[data.length - 1][0];
+  let hi = -Infinity, lo = Infinity, hiI = 0, loI = 0;
+  data.forEach((d, i) => { if (d[1] > hi) { hi = d[1]; hiI = i; } if (d[1] < lo) { lo = d[1]; loI = i; } });
+  const pad = (hi - lo) * 0.22 || Math.abs(hi) * 0.05 || 1;
+  const yLo = lo - pad, yHi = hi + pad;
+  const x = t => L + cw * (t - t0) / Math.max(1, t1 - t0);
+  const y = v => T + ch * (1 - (v - yLo) / (yHi - yLo));
+
+  let out = '<defs><linearGradient id="mcgrad" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0" stop-color="#0000db" stop-opacity=".20"/><stop offset="1" stop-color="#0000db" stop-opacity="0"/>'
+    + '</linearGradient></defs>';
+
+  // guides at four heights
+  for (let i = 0; i <= 3; i++) {
+    const gy = T + ch * i / 3, v = yHi - (yHi - yLo) * i / 3;
+    out += '<line x1="' + L + '" x2="' + (L + cw) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="#e5e5ff" stroke-width="1" stroke-dasharray="2 4"/>';
+    out += '<text x="' + (L - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" class="lbl">' + (v >= 1e6 ? '$' + fmt(v / 1e6, 2) + ' M' : '$' + fmt(v, 2)) + '</text>';
+  }
+
+  // area + line
+  const path = data.map((d, i) => (i ? 'L' : 'M') + x(d[0]).toFixed(1) + ',' + y(d[1]).toFixed(1)).join(' ');
+  out += '<path d="' + path + ' L' + x(t1).toFixed(1) + ',' + (T + ch) + ' L' + x(t0).toFixed(1) + ',' + (T + ch) + ' Z" fill="url(#mcgrad)"/>';
+  out += '<path d="' + path + '" fill="none" stroke="#0000db" stroke-width="2"/>';
+
+  // recorded high and low, dotted across to the axis, labelled
+  [[hiI, hi, 'recorded high ', 'mc-hi'], [loI, lo, 'recorded low ', 'mc-lo']].forEach(([idx, val, lbl, cls]) => {
+    const px = x(data[idx][0]), py = y(val);
+    out += '<line x1="' + L + '" x2="' + px.toFixed(1) + '" y1="' + py.toFixed(1) + '" y2="' + py.toFixed(1) + '" stroke="#0000db" stroke-width="1" stroke-dasharray="2 3" opacity=".45"/>';
+    out += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="3.4" fill="#fff" stroke="#0000db" stroke-width="1.6"/>';
+    const right = px > L + cw * 0.62;
+    out += '<text x="' + (right ? px - 7 : px + 7).toFixed(1) + '" y="' + (py + (val === hi ? -9 : 15)).toFixed(1) + '" text-anchor="'
+      + (right ? 'end' : 'start') + '" class="' + cls + '">' + lbl + moneyShort(val) + '</text>';
+  });
+
+  // now: dot and label at the right end
+  const nx = x(t1), ny = y(data[data.length - 1][1]);
+  out += '<circle cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="3.2" fill="#b35c00"/>';
+  out += '<text x="' + (nx - 4).toFixed(1) + '" y="' + (narrow ? T + 4 : Math.max(T + 10, ny - 30)).toFixed(1) + '" text-anchor="end" class="mc-now">' + moneyShort(data[data.length - 1][1]) + ' now</text>';
+
+  // x labels
+  out += '<text x="' + L + '" y="' + (H - 6) + '" class="lbl">' + ago(t0) + '</text>';
+  out += '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" class="lbl">now</text>';
+  svg.innerHTML = out;
+}
+
+function drawHorizon(D, issuedDay) {
+  const s = D.supply, cap = s.max || (s.circulating + s.remaining) || 1;
+  const burned = (D.burns && D.burns.total) || 0;
+  const burnItem = (D.burns && D.burns.items && D.burns.items[0]) || null;
+  const svg = $('ch-horizon');
+  const rect = svg.getBoundingClientRect();
+  const W = Math.max(280, Math.round(rect.width) || 900), H = 250;
+  const narrow = W < 560;
+  const L = narrow ? 42 : 54, R = narrow ? 12 : 16, T = 26, B = narrow ? 28 : 34;
+  const cw = W - L - R, ch = H - T - B;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  const MS_YEAR = 31557600000;                        // ms per Julian year
+  const yearOf = ts => 1970 + ts / MS_YEAR;
+  const nowY = yearOf(Date.now());
+  const burnY = burnItem && burnItem.ts ? yearOf(burnItem.ts * 1000) : nowY;
+  const perYear = issuedDay * 365.25;
+  const years = s.remaining / perYear;
+  const endY = nowY + years;
+  const pad = (endY - Math.min(burnY, nowY)) * 0.015;
+  const t0 = Math.min(burnY, nowY) - pad, t1 = endY + pad * 0.4;
+  const pctNow = s.circulating / cap * 100;
+  const pctBurn = burned ? (s.circulating - perYear * (nowY - burnY)) / cap * 100 : pctNow;
+  const yLo = Math.max(0, Math.floor(pctNow / 10) * 10 - 10), yHi = 100;
+  const x = t => L + cw * (t - t0) / Math.max(1e-6, t1 - t0);
+  const y = p => T + ch * (1 - (p - yLo) / (yHi - yLo));
+
+  let out = '<defs><linearGradient id="hzgrad" x1="0" y1="0" x2="0" y2="1">'
+    + '<stop offset="0" stop-color="#0000db" stop-opacity=".22"/><stop offset="1" stop-color="#0000db" stop-opacity="0"/>'
+    + '</linearGradient></defs>';
+
+  // y guides at the round percentages inside the range
+  const yTicks = [];
+  for (let p = yLo; p <= yHi; p += 10) yTicks.push(p);
+  yTicks.forEach(p => {
+    out += '<line x1="' + L + '" x2="' + (L + cw) + '" y1="' + y(p).toFixed(1) + '" y2="' + y(p).toFixed(1) + '" stroke="#e5e5ff" stroke-width="1" stroke-dasharray="2 4"/>';
+    out += '<text x="' + (L - 6) + '" y="' + (y(p) + 3).toFixed(1) + '" text-anchor="end" class="lbl">' + p + '%</text>';
+  });
+
+  // x ticks on round years
+  const span = t1 - t0;
+  const steps = [10, 20, 25, 50, 100, 200, 250, 500];
+  const stepY = steps.find(v => span / v <= (narrow ? 4 : 7)) || 1000;
+  for (let yr = Math.ceil(t0 / stepY) * stepY; yr < t1; yr += stepY) {
+    out += '<line x1="' + x(yr).toFixed(1) + '" x2="' + x(yr).toFixed(1) + '" y1="' + T + '" y2="' + (T + ch) + '" stroke="#e5e5ff" stroke-width="1" stroke-dasharray="2 4"/>';
+    out += '<text x="' + x(yr).toFixed(1) + '" y="' + (T + ch + 14) + '" text-anchor="middle" class="lbl">' + yr + '</text>';
+  }
+
+  // the curve: from the burn (or today) to the year the cap fills, then the shaded area under it
+  const pts = [[burnY, pctBurn], [nowY, pctNow], [endY, 100]];
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ',' + y(p[1]).toFixed(1)).join(' ');
+  out += '<path d="' + line + ' L' + x(endY).toFixed(1) + ',' + (T + ch) + ' L' + x(pts[0][0]).toFixed(1) + ',' + (T + ch) + ' Z" fill="url(#hzgrad)"/>';
+  out += '<path d="' + line + '" fill="none" stroke="#0000db" stroke-width="2"/>';
+
+  // today: a dashed upright and a dot
+  out += '<line x1="' + x(nowY).toFixed(1) + '" x2="' + x(nowY).toFixed(1) + '" y1="' + (T - 6) + '" y2="' + (T + ch) + '" stroke="#b35c00" stroke-width="1.2" stroke-dasharray="4 3"/>';
+  out += '<circle cx="' + x(nowY).toFixed(1) + '" cy="' + y(pctNow).toFixed(1) + '" r="3.5" fill="#b35c00"/>';
+  out += '<text x="' + (x(nowY) + 6).toFixed(1) + '" y="' + (T - 10) + '" class="hz-now">' + (narrow ? 'today ' + fmt(pctNow, 1) + '%' : 'today · ' + fmt(pctNow, 1) + '% of the cap issued') + '</text>';
+
+  // milestones: the year the cap reaches 75, 90 and 100 per cent
+  [[75, '75%'], [90, '90%'], [99, '99%']].forEach(([m, lbl]) => {
+    const yr = nowY + (m / 100 * cap - s.circulating) / perYear;
+    if (yr <= nowY || yr >= endY - span * 0.12) return;
+    const px = x(yr), py = y(m);
+    out += '<circle cx="' + px.toFixed(1) + '" cy="' + py.toFixed(1) + '" r="3" fill="#fff" stroke="#0000db" stroke-width="1.6"/>';
+    out += '<text x="' + (narrow ? px - 7 : px).toFixed(1) + '" y="' + (py - 9).toFixed(1) + '" text-anchor="' + (narrow ? 'end' : 'middle') + '" class="hz-ms">' + lbl + (narrow ? ' ' : ' in ') + Math.round(yr) + '</text>';
+  });
+
+  // the end of the reserve
+  const ex = x(endY), ey = y(100);
+  out += '<circle cx="' + ex.toFixed(1) + '" cy="' + ey.toFixed(1) + '" r="4" fill="#0000db"/>';
+  out += '<text x="' + (ex - 6).toFixed(1) + '" y="' + (ey - 10).toFixed(1) + '" text-anchor="end" class="hz-end">cap filled ~' + Math.round(endY) + '</text>';
+
+  // the burn, if it sits in view
+  if (burned && burnY > t0 + 1e-6) {
+    out += '<line x1="' + x(burnY).toFixed(1) + '" x2="' + x(burnY).toFixed(1) + '" y1="' + T + '" y2="' + (T + ch) + '" stroke="#111" stroke-width="1" stroke-dasharray="2 3"/>';
+    out += '<text x="' + (x(burnY) + 5).toFixed(1) + '" y="' + (T + ch - 6) + '" class="lbl">burn −' + fmt(burned / 1e6, 0) + ' M</text>';
+  }
+  svg.innerHTML = out;
+
+  const yr = Math.round(endY);
+  const half = Math.round(nowY + years * 2);
+  const twice = Math.round(nowY + years / 2);
+  $('horizon-note').textContent = 'Projected from the '
+    + (burnItem && burnItem.ts ? new Date(burnItem.ts * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() + ' burn' : 'start')
+    + ' at ' + fmt(issuedDay, 0) + ' OCT a day: the reserve lasts about ' + fmt(years, 0)
+    + ' years, filling the cap around ' + yr + '. Pace is policy-bound — half pace puts it at ' + half + ', double at '
+    + twice + ', and fees returning here push it further out.';
+}
+
+function drawLadder(D, fl, st, net) {
+  const wrap = $('p-ladder'), barsEl = $('lad-bars'), axisEl = $('lad-axis'), readEl = $('lad-read');
+  const bonds = (D.bonds || []).filter(w => w > 0);
+  const issuedDay = fl ? fl.issued_day : net.per_day_oct;
+  const feesRew = net.fees_rewarded_day || 0;
+  // 7/10 of issuance to the epoch proposer, 3/10 shared; fees: 8% proposer, 72% shared, a fifth back to the reserve
+  const propDay = issuedDay != null ? issuedDay * 0.7 + feesRew * 0.08 : null;
+  const poolDay = issuedDay != null ? issuedDay * 0.3 + feesRew * 0.72 : null;
+  const pot = (propDay != null && poolDay != null) ? propDay + poolDay : null;
+  if (!wrap || !bonds.length || !pot || pot <= 0) { if (wrap) wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const total = bonds.reduce((a, b) => a + b, 0);
+  const vals = bonds.map(w => pot * w / total);
+  const raw = vals[0], mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const ymax = Math.ceil(raw * 1.02 / mag) * mag;
+  const propPct = propDay / pot * 100;
+  $('lad-pot').textContent = fmt(pot, 0) + ' OCT';
+  $('lad-prop').textContent = fmt(propPct, 0) + '% · ' + fmt(propDay, 0) + ' OCT';
+  $('lad-pool').textContent = fmt(100 - propPct, 0) + '% · ' + fmt(poolDay, 0) + ' OCT';
+  $('lad-sub').textContent = 'expected OCT a day for each of the ' + bonds.length + ' bonded validators, ranked by bond';
+  axisEl.innerHTML = [ymax, ymax / 2, 0].map(v => '<span>' + (v ? fmt(v, v < 10 ? 1 : 0) : '0') + '</span>').join('');
+  barsEl.innerHTML = '<i class="grid" style="bottom:50%"></i><i class="grid" style="bottom:100%"></i>'
+    + vals.map((v, i) => '<div class="lad-b" data-i="' + i + '" title="' + oct(bonds[i], 0) + ' bonded · '
+      + fmt(v, 2) + ' OCT a day" aria-label="rank ' + (i + 1) + ', ' + oct(bonds[i], 0) + ' bonded, ' + fmt(v, 2) + ' OCT a day">'
+      + '<u class="prop" style="height:' + (v / ymax * propPct).toFixed(2) + '%"></u>'
+      + '<u class="pool" style="height:' + (v / ymax * (100 - propPct)).toFixed(2) + '%"></u></div>').join('');
+  const top5 = vals.slice(0, 5).reduce((a, b) => a + b, 0);
+  const minBond = bonds[bonds.length - 1];
+  const atMin = bonds.filter(w => Math.abs(w - minBond) < 1e-6).length;
+  $('lad-xaxis').innerHTML = '<span>largest bond</span><span>rank</span><span>smallest bond</span>';
+  $('lad-foot').textContent = 'top five bonds take ' + fmt(top5 / pot * 100, 0) + '% of the pot · '
+    + atMin + ' validators at the ' + oct(minBond, 0) + ' minimum, ' + fmt(vals[vals.length - 1], 2) + ' OCT a day each · '
+    + 'median ' + fmt(median(vals), 2) + ' OCT a day · '
+    + (net.apr_pct ? 'every bar earns ' + fmt(net.apr_pct, 2) + '% apr: bond buys size, not rate' : 'rewards follow bond exactly');
+  window.__lad = { bonds, vals, pot, apr: net.apr_pct };
+  readEl.innerHTML = '<span>hover a bar for its bond, share and daily OCT</span>';
+}
+
+function wireLadder() {
+  const barsEl = $('lad-bars'), readEl = $('lad-read');
+  const show = (el) => {
+    const d = window.__lad, i = Number(el.dataset.i);
+    if (!d || !d.bonds[i] && d.bonds[i] !== 0) return;
+    barsEl.classList.add('hovering');
+    barsEl.querySelectorAll('.lad-b.on').forEach(b => b.classList.remove('on'));
+    el.classList.add('on');
+    const rank = i === 0 ? 'largest bond' : i === d.bonds.length - 1 ? 'smallest bond' : '';
+    readEl.innerHTML = '<b>#' + (i + 1) + '</b> · ' + (rank ? rank + ' · ' : '') + oct(d.bonds[i], 0) + ' bonded'
+      + ' <span>·</span> ' + fmt(d.bonds[i] / d.bonds.reduce((a, b) => a + b, 0) * 100, 2) + '% of the pot'
+      + ' <span>·</span> ' + fmt(d.vals[i], 2) + ' OCT a day <span>·</span> ' + fmt(d.vals[i] * 365, 0) + ' OCT a year'
+      + (d.apr ? ' <span>·</span> ' + fmt(d.apr, 2) + '% apr' : '');
+  };
+  const clear = () => {
+    barsEl.classList.remove('hovering');
+    barsEl.querySelectorAll('.lad-b.on').forEach(b => b.classList.remove('on'));
+    readEl.innerHTML = '<span>hover a bar for its bond, share and daily OCT</span>';
+  };
+  barsEl.addEventListener('mouseover', e => { const b = e.target.closest('.lad-b'); if (b) show(b); });
+  barsEl.addEventListener('mouseleave', clear);
+}
+wireLadder();
+
+function wireSupplyHover() {
+  const panel = $('p-supply');
+  panel.addEventListener('mouseover', e => {
+    const t = e.target.closest('.legend [data-k], #capbar [data-k]');
+    if (!t) return;
+    panel.dataset.hl = t.dataset.k;
+    panel.querySelectorAll('#capbar i').forEach(i => i.classList.toggle('on', i.dataset.k === t.dataset.k));
+  });
+  panel.addEventListener('mouseleave', () => {
+    delete panel.dataset.hl;
+    panel.querySelectorAll('#capbar i.on').forEach(i => i.classList.remove('on'));
+  });
+}
+wireSupplyHover();
+
+function redraw() {
+  if (!E) return;
+  const ps = (E.price_series || []).filter(x => Number.isFinite(x[1]));
+  if (ps.length > 1 && E.supply.circulating) drawMcap(E);
+  if (E.ath) drawAthRange(E);
+  const issuedE = E.flow ? E.flow.issued_day : (E.net && E.net.per_day_oct);
+  if (issuedE > 0) drawHorizon(E, issuedE);
+  if ((E.tx || []).length > 1) chart($('ch-tx'), {series: [{data: E.tx.map(r => [r[0], r[1]]), color: CO.blue, width: 2}, {data: rollingMedian(E.tx, 15), color: CO.muted, width: 1.6, dash: '4 3'}], min: 0, height: 150, ticks: 2, xLeft: 'epoch ' + E.tx[0][0], xRight: 'epoch ' + E.tx[E.tx.length - 1][0], yFmt: v => fmt(v, 0)});
+}
+window.addEventListener('resize', () => { clearTimeout(window.__r); window.__r = setTimeout(redraw, 150); });
+
+function jitterEcon(D) {
+  const wob = (v, amt) => typeof v === 'number' ? v * (1 + (Math.random() - 0.5) * amt) : v;
+  if (D.price) { D.price.usd = wob(D.price.usd, 0.03); D.price.change_24h = wob(D.price.change_24h, 0.2); }
+  if (D.supply) {
+    D.supply.circulating = Math.round(wob(D.supply.circulating, 0.0006));
+    D.supply.encrypted = Math.round(wob(D.supply.encrypted, 0.02));
+    D.supply.remaining = D.supply.max - D.supply.circulating;
+  }
+  if (D.flow) {
+    D.flow.issued_day = wob(D.flow.issued_day, 0.03);
+    D.flow.returned_day = wob(D.flow.returned_day, 0.15);
+    D.flow.step_oct = wob(D.flow.step_oct, 0.02);
+  }
+  if (D.net) { D.net.fees_rewarded_day = wob(D.net.fees_rewarded_day, 0.15); D.net.apr_pct = wob(D.net.apr_pct, 0.02); }
+  if (D.stake) D.stake.bonded_oct = wob(D.stake.bonded_oct, 0.004);
+  if (Array.isArray(D.bonds)) D.bonds = D.bonds.map(b => wob(b, 0.05));
+  if (Array.isArray(D.price_series) && D.price_series.length) {
+    const last = D.price_series[D.price_series.length - 1];
+    last[1] = wob(last[1], 0.03);
+  }
+  if (Array.isArray(D.tx)) D.tx.slice(-6).forEach(r => { r[1] = Math.max(0, Math.round(wob(r[1], 0.25))); });
+  if (Array.isArray(D.history)) D.history.slice(-3).forEach(r => { if (typeof r.total === 'number') r.total = Math.round(wob(r.total, 0.0008)); });
+  return D;
+}
+
+function load() {
+  fetch('/api/economics', {cache: 'no-store'}).then(r => r.json()).then(D => render(DEMO ? jitterEcon(D) : D)).catch(() => {});
+}
+load(); setInterval(load, ECON_REFRESH_MS);
+</script>
+<script src="/static/anim.js?v=2"></script>
+</body>
+</html>

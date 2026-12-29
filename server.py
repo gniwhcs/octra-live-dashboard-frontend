@@ -3075,9 +3075,11 @@ def econ_ghost_row():
     now = time.time()
     if not rows:
         return None
-    for want, label_below in ((86400, 3600), (3600, 600), (600, 60)):
-        cand = [r for r in rows if now - r[0] >= label_below]
-        if cand and now - cand[-1][0] >= want:
+    # the newest sample that is at least a day old, else an hour, else ten minutes;
+    # the label prints the real age, so a short history still shows a ghost bar
+    for want in (86400, 3600, 600):
+        cand = [r for r in rows if now - r[0] >= want]
+        if cand:
             r = cand[-1]
             return {"ago_s": now - r[0], "total": r[1], "encrypted": r[2], "remaining": r[3], "vault": r[4]}
     return None

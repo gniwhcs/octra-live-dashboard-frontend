@@ -4,13 +4,14 @@ Static frontend for the live Octra mainnet validator dashboard.
 
 **Live:** <https://schnode.exe.xyz/> (mainnet validator `octra schnode`)
 
-Four pages share one header and link to each other:
+Five pages share one header and link to each other:
 
 | page | what it shows | data endpoint |
 | --- | --- | --- |
 | `/` | this validator node: status, stake, rewards, consensus, host health, 7-day rank trend | `/api/snapshot` |
 | `/performance` | every validator in the active set, scored and ranked | `/api/performance` |
 | `/decentralization` | stake concentration, Lorenz curve, Nakamoto coefficient, cross-chain comparison | `/api/decentralization` |
+| `/octranomics` | OCT supply against the 1B cap, the burn outside it, market cap, what the bonded stake earns, the fee ladder | `/api/economics` |
 | `/octrifier` | browser-only image tool: artwork / ascii output, exports at up to 1024 px | none (runs in the tab) |
 
 ![Octra](static/logo.svg)
@@ -31,6 +32,13 @@ Four pages share one header and link to each other:
   top-k shares, cumulative voting weight and Lorenz charts, 7-day concentration
   trend, stake-size histogram, cross-chain comparison (nakaflow.io and
   mempool.space), sortable weight table.
+- **`/octranomics`** — the 1B cap as one bar and one grid of figures (on octra,
+  still to mint, bonded to validators, encrypted, transparent, locked in the
+  bridge vault, burned), a horizon chart projecting when the cap fills at the
+  measured pace, market cap with its recorded range and CoinGecko all-time
+  extremes, the reward pot and network apr in the hero card, a reward ladder
+  showing each bonded validator's expected daily OCT, the quoted fee floor and
+  the transactions per epoch, glossary.
 - **`/octrifier`** — a fork of octrifier.varrock.sh in this dashboard's design
   language: upload / drop / paste an image, render it as Octra blue-and-white
   artwork (smooth, hard two-tone or dithered) or ASCII, crop a square at a
@@ -133,15 +141,17 @@ node's RPC and stores only public aggregate caches.
 index.html
 performance.html
 decentralization.html
+octranomics.html
 static/
   logo.svg
   base.css                    # font import, colour tokens, html/body, .shell, panels — every page
-  common.js                   # helpers shared by all four pages
+  common.js                   # helpers shared by all five pages
   script.js                   # node page logic
   style.css                   # node page only: validator strip, host health, gauges, cpu graph
   shared.css                  # rules shared by performance, decentralization and octrifier: statbox, tables, chips, charts
   performance.css             # performance page only
   decentralization.css        # decentralization page only
+  octranomics.css             # octranomics page only: supply bar, ladder, chart labels
   header.css                  # topbar, spacing tokens, type scale, charts, glossary, footer
   hero.css                    # hero, sync card and rings
   octrifier.css               # octrifier page: hero, controls, preview stage, crop dialog
@@ -151,7 +161,7 @@ static/
     processor.mjs             # image → artwork / ascii pixel work
     omggif.js gif.js gif.worker.js  # GIF encode/decode used by app.js
 octrifier.html                # the /octrifier page (loads common.js + static/octrifier/)
-server.py                     # reference backend (all three /api/* endpoints)
+server.py                     # reference backend (all four /api/* endpoints)
 deploy/octra-dashboard.service # systemd unit that runs server.py
 docs/schemas.md               # JSON payloads returned by the three endpoints
 docs/design-notes.md          # layout rationale, scoring detail, payload notes
@@ -177,7 +187,7 @@ stylesheet, linked last (there is no inline `<style>` in any page).
 `renderSourceBadge`, `renderConnection` (one state word — `live`, `degraded`,
 `stale` or `offline` — sets the pill's label and its dot's colour together).
 
-`anim.js` sits on top of all four pages and animates what each refresh
+`anim.js` sits on top of all five pages and animates what each refresh
 changes, without touching the page code: it wraps the render functions
 (`update`, `render`, `renderTable`, `renderOwners`, `renderComparison`,
 `renderCumulative`, `renderLorenz`, `renderTrend`, `drawRankTrend`,
