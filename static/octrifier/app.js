@@ -85,6 +85,7 @@ const elements = {
   applyPfp: document.querySelector("#applyPfp"),
   forumOptimize: document.querySelector("#forumOptimize"),
   forumInfo: document.querySelector("#forumInfo"),
+  forumNote: document.querySelector("#forumNote"),
 };
 
 const offscreenCanvas = document.createElement("canvas");
@@ -543,6 +544,12 @@ function updateControls() {
   elements.thresholdControl.hidden = elements.processor.value === "smooth";
   elements.ditherSpreadControl.hidden = elements.processor.value !== "dither";
   elements.ditherStyleControl.hidden = elements.processor.value !== "dither";
+  // the forum note states the format this export will actually take
+  if (elements.forumNote) {
+    elements.forumNote.textContent = isTwoToneArtwork({ mode: isAscii ? "ascii" : "image", processor: elements.processor.value })
+      ? "lossless png · max 1024 px · ≤ 60 KB"
+      : "webp/jpeg · max 1024 px · ≤ 60 KB";
+  }
   elements.thresholdValue.textContent = elements.threshold.value;
   elements.ditherValue.textContent = elements.ditherSpread.value;
   elements.flashbangValue.textContent = Number(elements.flashbang.value).toFixed(2);

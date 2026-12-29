@@ -42,7 +42,8 @@ Four pages share one header and link to each other:
   dither is generated at the size it will be exported at, not resampled) and the
   first lossless PNG that fits wins — a crisp PNG one step down beats a webp
   that has blurred the pattern; smooth and ASCII art keep the webp → jpeg,
-  quality 0.82 → 0.30 ladder. Nothing leaves the
+  quality 0.82 → 0.30 ladder. The note under the checkbox names the format the
+  current settings will produce (`lossless png` or `webp/jpeg`). Nothing leaves the
   tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
   shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE
