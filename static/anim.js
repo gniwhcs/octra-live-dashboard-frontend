@@ -14,8 +14,8 @@
  *                      over the new one instead
  *
  * ?anim=0 turns the layer off, ?demo=1 jitters the fetched payload so there is
- * something to animate on every refresh. Both are also toggles in the little
- * panel in the bottom right corner.
+ * something to animate on every refresh. Both are query parameters only: the
+ * page carries no visible control of its own.
  */
 (function () {
   'use strict';
@@ -429,28 +429,4 @@
     }
   }
 
-  /* ---------- control panel ---------- */
-
-  function panel() {
-    const box = document.createElement('div');
-    box.className = 'anim-panel';
-    box.innerHTML = '<button type="button" data-anim="on"></button><button type="button" data-anim="demo"></button>';
-    document.body.appendChild(box);
-    const paint = () => {
-      box.querySelector('[data-anim="on"]').textContent = 'animations: ' + (enabled ? 'on' : 'off');
-      box.querySelector('[data-anim="demo"]').textContent = 'demo jitter: ' + (demo ? 'on' : 'off');
-    };
-    box.addEventListener('click', ev => {
-      const btn = ev.target.closest('button');
-      if (!btn) return;
-      if (btn.dataset.anim === 'on') enabled = !enabled;
-      else demo = !demo;
-      paint();
-      if (demo) location.reload();
-    });
-    paint();
-  }
-
-  if (document.body) panel();
-  else window.addEventListener('DOMContentLoaded', panel);
 })();
