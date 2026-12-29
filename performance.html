@@ -205,7 +205,7 @@ function render(D) {
         + ' expected seals in the base window are scored over a longer look-back (at most '
         + Number(w.evidence_max_epochs || 0).toLocaleString() + ' epochs), so every score rests on a comparable sample';
       if (w.evidence_since) {
-        tip += ' · measured this way since ' + new Date(w.evidence_since * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' utc';
+        tip += ' · measured this way since ' + new Date(w.evidence_since * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
       }
       item.title = tip;
     }
