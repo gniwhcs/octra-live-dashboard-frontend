@@ -2838,6 +2838,7 @@ def cached_snapshot():
 MIME = {
     ".html": "text/html; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
+    ".mjs": "application/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
@@ -2899,6 +2900,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in ("/decentralization", "/decentralization/", "/decentralization.html"):
             target = WEB / "decentralization.html"
+            if not target.is_file():
+                self._send(404, b"not found", "text/plain")
+                return
+            self._send(200, target.read_bytes(), MIME[".html"])
+            return
+        if path in ("/octrifier", "/octrifier/", "/octrifier.html"):
+            target = WEB / "octrifier.html"
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return

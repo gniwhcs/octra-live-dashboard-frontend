@@ -1,0 +1,149 @@
+/* octrifier page — a fork of octrifier.varrock.sh in the dashboard's language:
+   white paper, 1px solid blue boxes, dotted blue dividers, dashed borders only
+   for placeholders, DM Mono lowercase labels, no radii or shadows, and no
+   native-looking form widgets. The class names are the fork's (its app.js sets
+   .is-dragging and .preview-stage.has-image.mode-*); the look is the
+   dashboard's. */
+
+/* the two panels are one row and always share its height: the controls set it
+   (the preview can never push it, see .preview-stage), and both stretch, so the
+   box on the right is the same size as the controls on the left whatever the
+   image's aspect ratio is. */
+.octrifier-workspace{display:grid;grid-template-columns:minmax(272px,300px) minmax(0,1fr);gap:20px;align-items:stretch}
+
+/* --- panels: same head as the dashboard's panels, tightened to one line --- */
+.panel{background:var(--surface);border:1px solid var(--blue);min-width:0}
+.control-panel .panel-title,.preview-head{min-height:0;padding:14px 20px;gap:8px 18px;flex-wrap:wrap}
+.control-panel{display:flex;flex-direction:column}
+.control-panel .panel-body{display:flex;flex-direction:column;gap:0;padding:16px 18px 18px;flex:1}
+.control-panel .button-row{margin-top:auto}
+.render-meta{margin:0 0 0 auto;font:10px var(--font-mono);color:var(--blue);text-align:right}
+.render-meta:empty{display:none}
+
+[hidden]{display:none!important}
+
+/* --- upload: a control box like .menu-toggle, soft fill on hover, dashed
+       while a file is being dragged over it --- */
+.upload-target{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:center;min-height:44px;border:1px solid var(--blue);padding:8px 12px;background:#fff;cursor:pointer}
+.upload-target:hover{background:var(--soft)}
+.upload-target.dragging,.is-dragging .upload-target{background:var(--soft);border-style:dashed}
+.upload-target:focus-within{outline:1px dotted var(--blue);outline-offset:2px}
+.upload-target input{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.upload-icon{display:grid;width:24px;height:24px;place-items:center;border:1px solid var(--blue);color:var(--blue);font:14px/1 var(--font-mono)}
+.upload-copy{min-width:0}
+.upload-copy strong{font:11px var(--font-mono);font-weight:500;color:var(--blue);text-transform:lowercase}
+.upload-copy small{margin-left:6px;font:10px var(--font-mono);color:var(--muted);text-transform:lowercase}
+
+/* --- control groups: a dotted rule and a 10px blue label, the same header a
+       table column or a statbox cell carries --- */
+.control-group{border-top:1px dotted var(--blue);margin-top:13px;padding-top:12px;display:grid;gap:8px}
+.control-group[hidden]{display:none}
+.control-group h2{margin:0;font:10px var(--font-mono);font-weight:500;color:var(--blue);text-transform:lowercase;letter-spacing:.04em}
+.group-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:14px}
+
+.stacked-control,.range-control,.check-control{display:grid;gap:6px;margin:0;font:10px var(--font-mono);color:var(--muted);text-transform:lowercase}
+output{color:var(--blue);font-variant-numeric:tabular-nums}
+
+.check-control{grid-template-columns:auto 1fr;align-items:center;gap:6px;color:var(--ink);font-size:10px;cursor:pointer}
+.check-control input{-webkit-appearance:none;appearance:none;width:13px;height:13px;margin:0;border:1px solid var(--blue);border-radius:0;background:#fff;cursor:pointer}
+.check-control input:hover{background:var(--soft)}
+.check-control input:checked{background:var(--blue);box-shadow:inset 0 0 0 2px #fff}
+
+/* sliders on one line with their label and value; the rail is a 1px blue rule
+   and the thumb a solid blue block, the same vocabulary as the chart marks */
+.range-control{grid-template-columns:104px minmax(0,1fr);align-items:center;gap:9px}
+.range-control>span{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap}
+
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+
+/* selects: white box, 1px blue border, a blue chevron (the glossary's marker) */
+select{-webkit-appearance:none;appearance:none;width:100%;min-height:30px;border:1px solid var(--blue);border-radius:0;color:var(--ink);font:11px var(--font-mono);text-transform:lowercase;padding:0 22px 0 8px;cursor:pointer;
+  background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='6'><path d='M0 0h8L4 6z' fill='%230000db'/></svg>") no-repeat right 8px center}
+select:hover{background-color:var(--soft)}
+
+input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:18px;margin:0;background:transparent;cursor:pointer}
+input[type="range"]::-webkit-slider-runnable-track{height:1px;background:var(--blue)}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:7px;height:15px;margin-top:-7px;background:var(--blue);border:0;border-radius:0}
+input[type="range"]::-moz-range-track{height:1px;background:var(--blue)}
+input[type="range"]::-moz-range-thumb{width:7px;height:15px;background:var(--blue);border:0;border-radius:0}
+input[type="range"]:disabled{cursor:not-allowed}
+input[type="range"]:disabled::-webkit-slider-runnable-track{background:rgba(0,0,219,.25)}
+input[type="range"]:disabled::-webkit-slider-thumb{background:rgba(0,0,219,.25)}
+input[type="range"]:disabled::-moz-range-track{background:rgba(0,0,219,.25)}
+input[type="range"]:disabled::-moz-range-thumb{background:rgba(0,0,219,.25)}
+input[type="range"]:focus-visible{outline:1px dotted var(--blue);outline-offset:2px}
+
+/* mode switch: a bordered box split by a dotted rule, the active side filled
+   (the one inverted surface, like .menu-toggle[aria-expanded] and the strip) */
+.segmented{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--blue);background:#fff}
+.segmented label{min-width:0}
+.segmented input{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.segmented span{display:grid;min-height:30px;place-items:center;font:10px var(--font-mono);color:var(--blue);text-transform:lowercase;cursor:pointer;letter-spacing:.04em}
+.segmented label+label span{border-left:1px dotted var(--blue)}
+.segmented span:hover{background:var(--soft)}
+.segmented input:checked+span{background:var(--blue);color:#fff}
+.segmented input:focus-visible+span{outline:1px dotted var(--blue);outline-offset:2px}
+
+.note{margin:0;font:10px/1.5 var(--font-mono);color:var(--muted)}
+.note.out{color:var(--blue)}
+.note.out:empty{display:none}
+
+/* buttons: outlined blue mono labels, soft fill on hover (like .more-btn); the
+   download button is the one filled action, and inverts on hover */
+#downloadImage{grid-column:1/-1;order:-1}
+button{min-height:34px;padding:0 8px;border:1px solid var(--blue);border-radius:0;background:var(--blue);color:#fff;font:10px var(--font-mono);text-transform:lowercase;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+button.secondary-button{background:#fff;color:var(--blue)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:not(:disabled):hover,button:not(:disabled):focus-visible{background:#fff;color:var(--blue)}
+button.secondary-button:not(:disabled):hover,button.secondary-button:not(:disabled):focus-visible{background:rgba(0,0,255,.04);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:1px dotted var(--blue);outline-offset:2px}
+.button-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.button-row button{min-width:0}
+
+/* --- preview panel --- */
+.preview-panel{display:flex;flex-direction:column;min-width:0}
+/* plain white stage: the dashboard's panels are white paper with rules, no
+   patterning; the artwork itself carries the 1px blue frame */
+/* the stage takes whatever height the row has left and never contributes its
+   own: the artwork and the ascii block are laid out absolutely inside it, so a
+   loaded image can only be scaled to fit, never resize the panel or the page */
+.preview-stage{position:relative;flex:1;display:grid;place-items:center;min-height:440px;overflow:hidden;background:#fff}
+.empty-state{display:grid;place-items:center;gap:6px;min-width:min(340px,calc(100% - 20px));border:1px dashed var(--blue);padding:28px;background:#fff;text-align:center}
+.empty-state strong{font:11px var(--font-mono);font-weight:500;color:var(--blue);text-transform:lowercase;letter-spacing:.04em}
+.empty-state small{font:10px var(--font-mono);color:var(--muted);text-transform:lowercase}
+.preview-stage.has-image .empty-state{display:none}
+.canvas-stack{position:absolute;inset:0;display:none;place-items:center;padding:22px}
+.preview-stage.mode-image .canvas-stack{display:grid}
+.preview-stage.mode-image .canvas-stack canvas{display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;width:auto;height:auto;background:#fff;border:1px solid var(--blue)}
+canvas{border-radius:0}
+pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:auto;background:#fff;border:1px solid var(--blue);color:var(--blue);font:8px/1 "SFMono-Regular",Consolas,"Liberation Mono",monospace;white-space:pre}
+.preview-stage.mode-ascii pre{display:block}
+
+/* --- twitter pfp crop dialog: a panel that happens to be modal --- */
+.crop-dialog{width:min(740px,calc(100vw - 24px));max-height:calc(100vh - 24px);border:1px solid var(--blue);border-radius:0;padding:18px;background:#fff;color:var(--ink)}
+.crop-dialog::backdrop{background:rgba(0,0,219,.22)}
+.crop-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px dotted var(--blue)}
+.crop-dialog-header h2{margin:0;font:13px var(--font-mono);font-weight:500;color:var(--blue);text-transform:lowercase}
+.crop-stage{display:grid;max-height:min(520px,calc(100vh - 280px));place-items:center;overflow:auto;border:1px solid var(--blue);background:var(--soft)}
+#cropCanvas{display:block;max-width:100%;cursor:grab;touch-action:none}
+#cropCanvas.is-dragging{cursor:grabbing}
+.crop-dialog .range-control{margin-top:14px}
+.crop-dialog .button-row{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+
+@media(max-width:1080px){
+  .octrifier-workspace{grid-template-columns:minmax(0,1fr)}
+  .preview-stage{min-height:380px}
+}
+@media(max-width:680px){
+  .control-panel .panel-body{padding:16px}
+  .control-panel .panel-title,.preview-head{padding:14px 16px}
+  .preview-stage{min-height:300px}
+  .canvas-stack{padding:14px}
+  pre{inset:14px}
+  button{min-height:40px}
+}
+
+/* --- hero: this page has no status card, so the copy takes the whole row --- */
+.hero{grid-template-columns:minmax(0,1fr)}
+.hero h2{font-size:clamp(38px,min(11.6cqi,10.8vh),96px)}
+.hero-meta .meta-item small{white-space:normal}

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Octrifier: turn images into blue-white Octra-style artwork or ASCII art in the browser, with a one-click export that already fits the octra.forum upload limits.">
+<title>octra network — octrifier</title>
+<link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
+<link rel="stylesheet" href="static/shared.css?v=4">
+<link rel="stylesheet" href="static/header.css?v=23">
+<link rel="stylesheet" href="static/hero.css?v=4">
+<link rel="stylesheet" href="static/octrifier.css?v=1">
+</head>
+<body id="top">
+<main class="shell">
+  <header class="topbar">
+    <a class="brand" href="/" title="SCHNODE dashboard">
+      <img class="brand-logo" src="static/logo.svg?v=1" alt="">
+      <div><h1>octra</h1><p>octrifier</p></div></a>
+    <div class="top-actions">
+      <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
+      <div class="statusbox" id="statusbox">
+        <span class="status-live"><span class="live-dot online" id="dot"></span><span id="conn">local</span></span>
+        <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
+      </div>
+      <div class="menu">
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
+        <nav class="top-nav" id="top-nav" hidden aria-label="pages">
+          <a href="/">SCHNODE dashboard</a>
+          <a href="/performance">performance</a>
+          <a href="/decentralization">decentralization</a>
+          <a href="/octrifier" class="here" aria-current="page">octrifier</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow">browser tool · every pixel stays in this tab</div>
+      <h2>octrifier</h2>
+      <div class="hero-meta">
+        <div class="meta-item"><span>export</span><strong>png · gif · txt</strong><small>or the forum-ready webp</small></div>
+        <div class="meta-item"><span>processing</span><strong>local</strong><small>nothing is uploaded</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="octrifier-workspace" aria-label="Image processor">
+    <aside class="panel control-panel" aria-label="Controls">
+      <div class="panel-title"><div><span>controls</span><small>bluescale or ascii · any image</small></div></div>
+      <div class="panel-body">
+        <label class="upload-target" for="imageInput" id="dropZone">
+          <input id="imageInput" type="file" accept="image/*">
+          <span class="upload-icon" aria-hidden="true">+</span>
+          <span class="upload-copy"><strong>choose an image</strong> <small>png, jpg, gif, svg, webp</small></span>
+        </label>
+
+        <div class="control-group">
+          <div class="group-head">
+            <h2>output</h2>
+            <label class="check-control"><input id="flipPalette" type="checkbox"><span>flip palette</span></label>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="output mode">
+            <label><input type="radio" name="outputMode" value="image" checked><span>bluescale</span></label>
+            <label><input type="radio" name="outputMode" value="ascii"><span>ascii</span></label>
+          </div>
+        </div>
+
+        <div class="control-group" id="toneOptions">
+          <div class="group-head"><h2>image tone</h2></div>
+          <div class="pair">
+            <label class="stacked-control"><span>processor</span>
+              <select id="processor">
+                <option value="smooth">smooth bluescale</option>
+                <option value="threshold">hard two-tone</option>
+                <option value="dither" selected>dither</option>
+              </select>
+            </label>
+            <label class="stacked-control" id="ditherStyleControl"><span>dither style</span>
+              <select id="ditherStyle">
+                <option value="ordered">ordered dither</option>
+                <option value="bayer-coarse">bayer coarse</option>
+                <option value="diagonal-hatch">diagonal hatch</option>
+                <option value="dot-matrix">dot matrix</option>
+                <option value="newspaper-halftone">newspaper halftone</option>
+                <option value="chunky-pixel">chunky pixel</option>
+              </select>
+            </label>
+          </div>
+          <label class="range-control" id="thresholdControl">
+            <span>threshold <output id="thresholdValue">128</output></span>
+            <input id="threshold" type="range" min="0" max="255" value="128">
+          </label>
+          <label class="range-control" id="ditherSpreadControl">
+            <span>dither spread <output id="ditherValue">96</output></span>
+            <input id="ditherSpread" type="range" min="0" max="192" value="96">
+          </label>
+          <label class="range-control">
+            <span>flashbang ×<output id="flashbangValue">1.00</output></span>
+            <input id="flashbang" type="range" min="1" max="12" step="0.25" value="1">
+          </label>
+        </div>
+
+        <div class="control-group" id="asciiOptions" hidden>
+          <div class="group-head">
+            <h2>ascii</h2>
+            <label class="check-control"><input id="autoCellSize" type="checkbox" checked><span>auto size</span></label>
+          </div>
+          <label class="stacked-control"><span>character set</span>
+            <select id="charset">
+              <option value="dense"> .:-=+*#%@</option>
+              <option value="blocks">  .░▒▓█</option>
+              <option value="binary"> █</option>
+              <option value="octra"> OCTRA#@</option>
+            </select>
+          </label>
+          <label class="range-control">
+            <span>cell size (px)<output id="cellSizeValue">8</output></span>
+            <input id="cellSize" type="range" min="2" max="256" value="8">
+          </label>
+          <label class="range-control">
+            <span>font size (px)<output id="fontSizeValue">8</output></span>
+            <input id="fontSize" type="range" min="4" max="18" value="8">
+          </label>
+        </div>
+
+        <div class="control-group" id="forumOptions">
+          <div class="group-head">
+            <h2>forum upload</h2>
+            <label class="check-control" title="longest side 1024 → 240 px, webp then jpeg, quality 0.82 → 0.30, first fit under 43.9 KB wins, metadata stripped"><input id="forumOptimize" type="checkbox"><span>optimize for forum</span></label>
+          </div>
+          <p class="note">max side 1024 px · webp/jpeg · ≤ 60 KB</p>
+          <p class="note out" id="forumInfo" aria-live="polite"></p>
+        </div>
+
+        <div class="button-row">
+          <button id="preparePfp" class="secondary-button" type="button">twitter pfp</button>
+          <button id="downloadImage" type="button">download png</button>
+          <button id="downloadText" class="secondary-button" type="button">download txt</button>
+        </div>
+      </div>
+    </aside>
+
+    <section class="panel preview-panel" aria-label="Preview">
+      <div class="panel-title preview-head">
+        <div><span>preview</span><small id="imageMeta">no image loaded</small></div>
+        <small class="render-meta" id="renderMeta"></small>
+      </div>
+      <div class="preview-stage" id="previewStage">
+        <div class="empty-state" id="emptyState"><strong>drop or paste an image here</strong><small>click the page, then ctrl+v (⌘v on mac)</small></div>
+        <div class="canvas-stack" id="canvasStack">
+          <canvas id="outputCanvas" aria-label="Processed image preview"></canvas>
+        </div>
+        <pre id="asciiOutput" aria-label="ASCII art preview"></pre>
+      </div>
+    </section>
+  </section>
+
+  <details class="glossary">
+    <summary>legend · controls and limits<small class="legend-count"></small></summary>
+    <dl>
+      <div><dt>ascii</dt><dd>output mode: one character per cell from the cell's average brightness; no dither or flashbang.</dd></div>
+      <div><dt>bluescale</dt><dd>output mode: the picture mapped onto the Octra blue and white pair in two tones.</dd></div>
+      <div><dt>cell size</dt><dd>ascii sampling grid in pixels; auto picks it from the image so the text fits the export canvas.</dd></div>
+      <div><dt>display box</dt><dd>posts show media contained in 560 × 360, so a bigger export is stored but never shown larger.</dd></div>
+      <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
+      <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
+      <div><dt>forum export</dt><dd>runs the forum uploader's own ladder here first, so the forum stores the file untouched.</dd></div>
+      <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
+      <div><dt>payload cap</dt><dd>the forum circle's 60 KB attachment limit, measured on the base64 payload, not the file.</dd></div>
+      <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
+      <div><dt>raw image</dt><dd>43.9 KB: what still encodes into a 60 KB base64 payload (60,000 × 3/4 − 16 bytes).</dd></div>
+      <div><dt>scales</dt><dd>longest-side steps the forum tries in order: 1024, 800, 640, 480, 360, 240 px.</dd></div>
+      <div><dt>twitter pfp</dt><dd>square crop exported at 400 × 400, the size the avatar is displayed at.</dd></div>
+    </dl>
+  </details>
+
+  <footer>
+    <span>octrifier fork of <a href="https://octrifier.varrock.sh/" target="_blank" rel="noopener">octrifier.varrock.sh</a> · all processing happens in this tab</span>
+    <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
+  </footer>
+</main>
+
+<dialog id="pfpDialog" class="crop-dialog" aria-labelledby="pfpDialogTitle">
+  <div class="crop-dialog-header">
+    <h2 id="pfpDialogTitle">twitter pfp</h2>
+    <button id="closePfpDialog" class="secondary-button" type="button">close</button>
+  </div>
+  <div class="crop-stage">
+    <canvas id="cropCanvas" aria-label="Square crop selector"></canvas>
+  </div>
+  <label class="range-control">
+    <span>crop size (px)<output id="cropSizeValue">0</output></span>
+    <input id="cropSize" type="range" min="1" max="1" value="1">
+  </label>
+  <div class="button-row">
+    <button id="cancelPfp" class="secondary-button" type="button">cancel</button>
+    <button id="applyPfp" type="button">apply 400x400</button>
+  </div>
+</dialog>
+
+<script src="static/common.js?v=16"></script>
+<script>startPriceTicker();</script>
+<script src="static/octrifier/omggif.js?v=1"></script>
+<script src="static/octrifier/gif.js?v=1"></script>
+<script type="module" src="static/octrifier/app.js?v=1"></script>
+</body>
+</html>
