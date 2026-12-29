@@ -4,13 +4,14 @@ Static frontend for the live Octra mainnet validator dashboard.
 
 **Live:** <https://schnode.exe.xyz/> (mainnet validator `octra schnode`)
 
-Three pages share one header and link to each other:
+Four pages share one header and link to each other:
 
 | page | what it shows | data endpoint |
 | --- | --- | --- |
 | `/` | this validator node: status, stake, rewards, consensus, host health, 7-day rank trend | `/api/snapshot` |
 | `/performance` | every validator in the active set, scored and ranked | `/api/performance` |
 | `/decentralization` | stake concentration, Lorenz curve, Nakamoto coefficient, cross-chain comparison | `/api/decentralization` |
+| `/octrifier` | browser-only image tool: bluescale / ascii artwork and a forum-ready export | none (runs in the tab) |
 
 ![Octra](static/logo.svg)
 
@@ -30,6 +31,14 @@ Three pages share one header and link to each other:
   top-k shares, cumulative voting weight and Lorenz charts, 7-day concentration
   trend, stake-size histogram, cross-chain comparison (nakaflow.io and
   mempool.space), sortable weight table.
+- **`/octrifier`** — a fork of octrifier.varrock.sh in this dashboard's design
+  language: upload / drop / paste an image, render it as Octra blue-and-white
+  artwork (smooth, hard two-tone or dithered) or ASCII, crop a 400×400 avatar,
+  export PNG / GIF / TXT. The `forum upload` option runs the octra.forum
+  uploader's own compression ladder before exporting (longest side 1024 → 240
+  px, webp then jpeg, quality 0.82 → 0.30, first fit under 43.9 KB raw = 60 KB
+  base64 payload), so the forum stores the file untouched. Nothing leaves the
+  tab; the page makes no `/api/*` request beyond the shared price ticker.
 - OCT/USD ticker read from the Arkenstone Labs oracle program on mainnet — no
   off-chain price API in the path.
 
@@ -52,19 +61,25 @@ static/
   hero.css                    # hero, sync card and rings — all three pages
   shared.css                  # rules shared by performance.html + decentralization.html
   anim.js                     # animation layer: FLIP rows, tweened numbers, morphing charts
+  octrifier.css               # octrifier page: controls, preview stage, crop dialog
+  octrifier/
+    app.js                    # octrifier UI and export pipeline (ES module)
+    processor.mjs             # image → bluescale / ascii pixel work
+    omggif.js gif.js gif.worker.js  # GIF encode/decode used by app.js
+octrifier.html                # the /octrifier page (loads common.js + static/octrifier/)
 server.py                     # reference backend (all three /api/* endpoints)
 deploy/octra-dashboard.service # systemd unit that runs server.py
 docs/schemas.md               # JSON payloads returned by the three endpoints
 docs/design-notes.md          # layout rationale, scoring detail, payload notes
 ```
 
-All three pages link the same `header.css`, so their topbars (brand, page
+All pages link the same `header.css`, so their topbars (brand, page
 navigation behind a hamburger, price ticker, status pill) are pixel-identical.
 `common.js` holds the helpers they share: `$`, `REFRESH_MS`, `fmt`, `esc`,
 `octShort`/`octCompact`, `usdPrice`/`renderPrice`, `refreshPrice`,
 `renderRelease`, `tick`, `renderSourceBadge`, `renderConnection`.
 
-`anim.js` sits on top of the three pages and animates what each refresh
+`anim.js` sits on top of the three dashboard pages and animates what each refresh
 changes, without touching the page code: it wraps the render functions
 (`update`, `render`, `renderTable`, `renderOwners`, `renderComparison`,
 `renderCumulative`, `renderLorenz`, `renderTrend`, `drawRankTrend`,
@@ -130,6 +145,15 @@ Rules worth keeping in mind when editing:
   a bar, `i.mark` 5x14 for the score tick; colours come from `c-*` classes that
   read the chart variables, never inline styles, and `.legend > span` centres
   every key on its label.
+- **The octrifier page is a dashboard page, not a widget.** It reuses the shared
+  topbar, hero, panel header and glossary; its own `octrifier.css` only styles
+  what the dashboard has no vocabulary for (sliders, selects, the preview stage).
+  The controls column is `minmax(272px, 300px)` wide and both panels share one
+  row height (`align-items: stretch`, the preview stage is `flex: 1` with its
+  content laid out inside it) so an image can only scale to fit — it never
+  resizes the panel or the page. `[hidden] { display: none !important }` is
+  page-scoped: the grid display rules on `.range-control` would otherwise
+  override the `hidden` attribute the tone controls rely on.
 - **Glossary entries earn their place.** A term belongs there only when the value
   behind it is on screen, the wording is checked against the code that computes
   it, and each entry stays about as long as its neighbours (one row's height is
