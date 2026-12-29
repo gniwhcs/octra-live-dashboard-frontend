@@ -73,7 +73,16 @@ Four pages share one header and link to each other:
   goes 163 KB at 1×, 80 KB at 2×, 57 KB at 3× and 47 KB at 4× — at 4× it fits
   octra.forum's 60 KB cap and is stored at 1024×768 webp q 0.82 instead of
   jpeg q 0.3 at 640×480). The caption names the cell size (`dither / ordered
-  (2 px cells)`). Nothing leaves the tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
+  (2 px cells)`). An `image scale` select in the output group sets the artwork's
+  longest side — 1024 px (full, the cap) down through 800, 640, 480, 360 and 240
+  px, the steps octra.forum's uploader itself shrinks to, so a size picked here
+  is one the forum keeps instead of one it shrinks down to; the caption shows
+  the result (`640 x 480 (from 4000 x 3000)`). GIF frames are kept capped at
+  1024 px and re-derived from that when the scale moves, so going down and back
+  up does not degrade them. The twitter pfp crop dialog carries the same
+  `image scale` select for the exported square (400 px by default, the avatar
+  size; the button and the file name follow: `apply 640x640`,
+  `name-twitter-pfp-640.png`). Nothing leaves the tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
   shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE
   when it does not.

@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="static/shared.css?v=4">
 <link rel="stylesheet" href="static/header.css?v=25">
 <link rel="stylesheet" href="static/hero.css?v=4">
-<link rel="stylesheet" href="static/octrifier.css?v=7">
+<link rel="stylesheet" href="static/octrifier.css?v=8">
 </head>
 <body id="top">
 <main class="shell">
@@ -67,6 +67,16 @@
             <label><input type="radio" name="outputMode" value="image" checked><span>bluescale</span></label>
             <label><input type="radio" name="outputMode" value="ascii"><span>ascii</span></label>
           </div>
+          <label class="stacked-control"><span>image scale</span>
+            <select id="imageScale" title="longest side of the artwork, in pixels. these are the same steps octra.forum's uploader shrinks to, so a size picked here is the one it keeps instead of one it shrinks down to.">
+              <option value="1024" selected>1024 px (full)</option>
+              <option value="800">800 px</option>
+              <option value="640">640 px</option>
+              <option value="480">480 px</option>
+              <option value="360">360 px</option>
+              <option value="240">240 px</option>
+            </select>
+          </label>
         </div>
 
         <div class="control-group" id="toneOptions">
@@ -174,8 +184,9 @@
       <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
       <div><dt>octra.forum check</dt><dd>runs octra.forum's own upload ladder (1024 → 240 px, webp then jpeg, q 0.82 → 0.30, under 44,000 bytes) on this artwork and previews the file it would store; the download is unchanged.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
+      <div><dt>image scale</dt><dd>longest side of the artwork, 1024 px down to 240 px — the steps octra.forum's uploader shrinks to: the artwork is rendered at that size, so the preview is the same pixels as the file.</dd></div>
       <div><dt>size cap</dt><dd>downloads stop at 1024 px on the longest side: the artwork is rendered at that size, so the preview is the same pixels as the file.</dd></div>
-      <div><dt>twitter pfp</dt><dd>square crop exported at 400 × 400, the size the avatar is displayed at.</dd></div>
+      <div><dt>twitter pfp</dt><dd>square crop; the image scale inside the dialog sets the exported square's side — 400 px, the size the avatar is displayed at, by default.</dd></div>
     </dl>
   </details>
 
@@ -196,6 +207,17 @@
   <label class="range-control">
     <span>crop size (px)<output id="cropSizeValue">0</output></span>
     <input id="cropSize" type="range" min="1" max="1" value="1">
+  </label>
+  <label class="stacked-control"><span>image scale</span>
+    <select id="cropScale" title="side of the exported square, in pixels: 400 is the size the twitter avatar is displayed at, the rest are the steps octra.forum's uploader shrinks to, so a size picked here is one it keeps">
+      <option value="1024">1024 px</option>
+      <option value="800">800 px</option>
+      <option value="640">640 px</option>
+      <option value="480">480 px</option>
+      <option value="400" selected>400 px (twitter pfp)</option>
+      <option value="360">360 px</option>
+      <option value="240">240 px</option>
+    </select>
   </label>
   <div class="button-row">
     <button id="cancelPfp" class="secondary-button" type="button">cancel</button>
@@ -228,7 +250,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=15"></script>
+<script type="module" src="static/octrifier/app.js?v=17"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>

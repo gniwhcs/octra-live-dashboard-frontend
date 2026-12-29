@@ -28,6 +28,7 @@ const state = {
   dragDepth: 0,
   finalCanvas: null,
   gifFrames: [],
+  gifBaseFrames: [],
   gifPreviewFrames: [],
   gifAsciiFrames: [],
   gifLoopCount: null,
@@ -56,6 +57,7 @@ const elements = {
   renderMeta: document.querySelector("#renderMeta"),
   outputMode: document.querySelectorAll("input[name='outputMode']"),
   flipPalette: document.querySelector("#flipPalette"),
+  imageScale: document.querySelector("#imageScale"),
   processor: document.querySelector("#processor"),
   thresholdControl: document.querySelector("#thresholdControl"),
   threshold: document.querySelector("#threshold"),
@@ -91,6 +93,7 @@ const elements = {
   cropSizeValue: document.querySelector("#cropSizeValue"),
   cancelPfp: document.querySelector("#cancelPfp"),
   applyPfp: document.querySelector("#applyPfp"),
+  cropScale: document.querySelector("#cropScale"),
 };
 
 const offscreenCanvas = document.createElement("canvas");
@@ -105,7 +108,14 @@ const manualCellSizeMax = Number(elements.cellSize.max);
 const ARTWORK_MAX_SIDE = 1024;
 const monoFontFamily = '"SFMono-Regular", Consolas, "Liberation Mono", monospace';
 const cropContext = elements.cropCanvas.getContext("2d");
-const pfpOutputSize = 400;
+const pfpDefaultSize = 400;
+
+// the crop dialog exports a square whose side is the image scale picked there
+// (400 px, the twitter avatar size, unless another size is chosen)
+function getPfpOutputSize() {
+  const size = Number(elements.cropScale ? elements.cropScale.value : 0);
+  return Number.isFinite(size) && size > 0 ? size : pfpDefaultSize;
+}
 const cropState = {
   dragging: false,
   dragOffsetX: 0,
@@ -188,14 +198,22 @@ function getMediaSize() {
   throw new Error("No media is loaded");
 }
 
-function limitArtworkSize(width, height) {
+// the image scale control picks the artwork's longest side out of the steps
+// octra.forum's uploader uses, so a size chosen here is one the forum keeps
+// rather than one it shrinks down to (1024 px, the cap, when it is left at full)
+function getArtworkMaxSide() {
+  const side = Number(elements.imageScale ? elements.imageScale.value : 0);
+  return Number.isFinite(side) && side > 0 ? side : ARTWORK_MAX_SIDE;
+}
+
+function limitArtworkSize(width, height, maxSide = getArtworkMaxSide()) {
   const longest = Math.max(width, height);
 
-  if (longest <= ARTWORK_MAX_SIDE) {
+  if (longest <= maxSide) {
     return { width, height };
   }
 
-  const scale = ARTWORK_MAX_SIDE / longest;
+  const scale = maxSide / longest;
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
@@ -1087,6 +1105,7 @@ function loadStaticImage(file) {
     state.imageName = file.name;
     state.mediaType = "image";
     state.gifFrames = [];
+    state.gifBaseFrames = [];
     state.gifPreviewFrames = [];
     state.gifAsciiFrames = [];
     state.gifImageSettings = null;
@@ -1113,7 +1132,8 @@ async function loadGifFile(file) {
     state.image = null;
     state.imageName = file.name;
     state.mediaType = "gif";
-    state.gifFrames = limitGifFrames(gif.frames);
+    state.gifBaseFrames = limitGifFrames(gif.frames, ARTWORK_MAX_SIDE);
+    state.gifFrames = limitGifFrames(state.gifBaseFrames, getArtworkMaxSide());
     state.gifPreviewFrames = [];
     state.gifAsciiFrames = [];
     state.gifImageSettings = null;
@@ -1130,14 +1150,14 @@ async function loadGifFile(file) {
 
 // gif frames come out of the decoder at the file's own size: scale them to the
 // artwork limit with smoothing so they are re-processed at that size
-function limitGifFrames(frames) {
+function limitGifFrames(frames, maxSide = getArtworkMaxSide()) {
   const first = frames[0];
 
   if (!first) {
     return frames;
   }
 
-  const { width, height } = limitArtworkSize(first.imageData.width, first.imageData.height);
+  const { width, height } = limitArtworkSize(first.imageData.width, first.imageData.height, maxSide);
 
   if (width === first.imageData.width && height === first.imageData.height) {
     return frames;
@@ -1316,6 +1336,7 @@ function openPfpDialog() {
   cropState.y = (state.image.naturalHeight - maxCropSize) / 2;
   elements.cropSize.max = maxCropSize;
   elements.cropSize.value = maxCropSize;
+  updateCropScaleLabel();
   elements.pfpDialog.showModal();
   resizeCropCanvas();
 }
@@ -1447,6 +1468,11 @@ function stopCropDrag(event) {
   }
 }
 
+function updateCropScaleLabel() {
+  const size = getPfpOutputSize();
+  elements.applyPfp.textContent = `apply ${size}x${size}`;
+}
+
 function updateCropSize() {
   const nextSize = Number(elements.cropSize.value);
   const centerX = cropState.x + cropState.size / 2;
@@ -1460,10 +1486,11 @@ function applyPfpCrop() {
     return;
   }
 
+  const pfpSize = getPfpOutputSize();
   const pfpCanvas = document.createElement("canvas");
   const pfpContext = pfpCanvas.getContext("2d");
-  pfpCanvas.width = pfpOutputSize;
-  pfpCanvas.height = pfpOutputSize;
+  pfpCanvas.width = pfpSize;
+  pfpCanvas.height = pfpSize;
   pfpContext.imageSmoothingEnabled = true;
   pfpContext.imageSmoothingQuality = "high";
   pfpContext.drawImage(
@@ -1474,8 +1501,8 @@ function applyPfpCrop() {
     cropState.size,
     0,
     0,
-    pfpOutputSize,
-    pfpOutputSize
+    pfpSize,
+    pfpSize
   );
 
   const image = new Image();
@@ -1514,6 +1541,7 @@ function captureControlDefaults() {
   return {
     outputMode: document.querySelector("input[name='outputMode']:checked").value,
     flipPalette: elements.flipPalette.checked,
+    imageScale: elements.imageScale.value,
     processor: elements.processor.value,
     threshold: elements.threshold.value,
     ditherSpread: elements.ditherSpread.value,
@@ -1552,6 +1580,7 @@ function resetControls() {
 
   setOutputMode(controlDefaults.outputMode);
   elements.flipPalette.checked = controlDefaults.flipPalette;
+  elements.imageScale.value = controlDefaults.imageScale;
   elements.processor.value = controlDefaults.processor;
   elements.threshold.value = controlDefaults.threshold;
   elements.ditherSpread.value = controlDefaults.ditherSpread;
@@ -1563,12 +1592,35 @@ function resetControls() {
   elements.cellSize.value = controlDefaults.cellSize;
   elements.fontSize.value = controlDefaults.fontSize;
   elements.forumCheck.checked = controlDefaults.forumCheck;
+  applyImageScale();
+}
+
+// the image scale control moved: gif frames are derived again from the frames
+// capped at full size, everything derived from the old size is dropped
+function applyImageScale() {
+  if (state.mediaType === "gif" && state.gifBaseFrames.length > 0) {
+    cancelGifRenderJob();
+    stopGifAnimation();
+    state.gifFrames = limitGifFrames(state.gifBaseFrames, getArtworkMaxSide());
+    state.gifPreviewFrames = [];
+    state.gifAsciiFrames = [];
+    state.gifImageSettings = null;
+    state.gifAsciiSettings = null;
+    state.gifFrameIndex = 0;
+  }
+
   render();
 }
 
 function buildPfpName() {
-  const base = state.imageName.replace(/\.[^.]+$/, "").replace(/[^a-z0-9_-]+/gi, "-").toLowerCase();
-  return `${base || "image"}-twitter-pfp.png`;
+  const base = state.imageName
+    .replace(/\.[^.]+$/, "")
+    .replace(/-twitter-pfp(-\d+)?$/i, "")
+    .replace(/[^a-z0-9_-]+/gi, "-")
+    .toLowerCase();
+  const size = getPfpOutputSize();
+  const suffix = size === pfpDefaultSize ? "" : `-${size}`;
+  return `${base || "image"}-twitter-pfp${suffix}.png`;
 }
 
 async function downloadCanvas() {
@@ -2045,6 +2097,7 @@ function bindEvents() {
     control.addEventListener("change", render);
   });
 
+  elements.imageScale.addEventListener("change", applyImageScale);
   elements.downloadImage.addEventListener("click", downloadCanvas);
   elements.resetControls.addEventListener("click", resetControls);
   elements.forumCheck.addEventListener("change", render);
@@ -2054,6 +2107,7 @@ function bindEvents() {
   elements.cancelPfp.addEventListener("click", closePfpDialog);
   elements.applyPfp.addEventListener("click", applyPfpCrop);
   elements.cropSize.addEventListener("input", updateCropSize);
+  elements.cropScale.addEventListener("change", updateCropScaleLabel);
   elements.cropCanvas.addEventListener("pointerdown", startCropDrag);
   elements.cropCanvas.addEventListener("pointermove", dragCrop);
   elements.cropCanvas.addEventListener("pointerup", stopCropDrag);

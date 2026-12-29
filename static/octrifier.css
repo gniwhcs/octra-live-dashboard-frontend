@@ -137,7 +137,7 @@ pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:aut
 .crop-stage{display:grid;max-height:min(520px,calc(100vh - 280px));place-items:center;overflow:auto;border:1px solid var(--blue);background:var(--soft)}
 #cropCanvas{display:block;max-width:100%;cursor:grab;touch-action:none}
 #cropCanvas.is-dragging{cursor:grabbing}
-.crop-dialog .range-control{margin-top:14px}
+.crop-dialog .range-control,.crop-dialog .stacked-control{margin-top:14px}
 .crop-dialog .button-row{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
 
 /* tall viewports: once the shell is taller than the page, the controls+preview
