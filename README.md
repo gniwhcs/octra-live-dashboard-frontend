@@ -11,7 +11,7 @@ Four pages share one header and link to each other:
 | `/` | this validator node: status, stake, rewards, consensus, host health, 7-day rank trend | `/api/snapshot` |
 | `/performance` | every validator in the active set, scored and ranked | `/api/performance` |
 | `/decentralization` | stake concentration, Lorenz curve, Nakamoto coefficient, cross-chain comparison | `/api/decentralization` |
-| `/octrifier` | browser-only image tool: bluescale / ascii artwork and a forum-ready export | none (runs in the tab) |
+| `/octrifier` | browser-only image tool: bluescale / ascii artwork, exports at up to 1024 px | none (runs in the tab) |
 
 ![Octra](static/logo.svg)
 
@@ -34,36 +34,25 @@ Four pages share one header and link to each other:
 - **`/octrifier`** — a fork of octrifier.varrock.sh in this dashboard's design
   language: upload / drop / paste an image, render it as Octra blue-and-white
   artwork (smooth, hard two-tone or dithered) or ASCII, crop a 400×400 avatar,
-  export PNG / GIF / TXT. The `forum upload` option steps the artwork down the
-  octra.forum uploader's size ladder here (longest side 1024 → 240 px, first fit
-  under 43.9 KB raw = 60 KB base64 payload). Dither and hard two-tone art is a
-  two-colour pattern that lossy webp/jpeg smears, so for those processors the
-  artwork is re-rendered from the original image at each candidate size (the
-  dither is generated at the size it will be exported at, not resampled) and the
-  first lossless PNG that fits wins — a crisp PNG one step down beats a webp
-  that has blurred the pattern; smooth and ASCII art keep the webp → jpeg,
-  quality 0.82 → 0.30 ladder. The forum re-encodes whatever it is handed, so a
-  dithered export is also built out of 2 px cells (dithered at half size,
-  doubled with nearest neighbour) and takes the largest ladder size the forum
-  keeps at its top webp quality and shows without shrinking (≤ 560 × 360); a
-  1 px dither does not survive the forum's webp 4:2:0 encode — on a photo it
-  returns 77 % pure blue/white, the 2 px cells 81 %, and on very fine detail the
-  forum drops a 1 px export to 240 px of grey mush where the 2 px one stays at
-  360 px. Hard two-tone keeps full resolution: flat colour either side of an
-  edge survives the encoder. While the option is on, the preview shows that
-  copy rather than the plain artwork: the export canvas decoded back from the
-  blob at its real pixel size (480×320 for a typical dither, the webp q 0.82 for
-  smooth art), scaled with `image-rendering: pixelated` so the 2 px cells stay
-  square, and the preview caption names the size and format
-  (`dither / ordered - 480 x 320 png (lossless) · octra.forum copy`, plus
-  `still frame` for a GIF source). The plain artwork draws at once and the copy
-  replaces it a beat later (180 ms debounce, one cached ladder run per
-  image + settings), so dragging a slider never blanks the preview. ASCII mode
-  keeps its normal preview: its output is a `<pre>` of text, not a canvas. The note under the checkbox names the format the
-  current settings will produce (`lossless png` or `webp/jpeg`). The group
-  heading, the hero meta and the glossary link out to octra.forum in a new tab
-  (`target="_blank" rel="noopener"`), so the place the file is optimised for is
-  named next to the control and reachable from it. Nothing leaves the
+  export PNG / GIF / TXT. Downloads stop at 1024 px on the longest side
+  (`ARTWORK_MAX_SIDE`): the artwork is rendered at that size in the first place
+  (static images and GIF frames are scaled down to it on load, high-quality
+  smoothing), so the canvas in the preview *is* the file the button saves and
+  nothing is resampled on the way out — a 4000×3000 upload becomes a 1024×768
+  artwork, a 1200×3000 one becomes 410×1024, and anything already inside the
+  limit is untouched. The preview stage fits that canvas to the window without
+  ever upscaling it (CSS `max-width/height:100%`), and while the picture is
+  two-tone (dither, hard two-tone) it is scaled with
+  `image-rendering: pixelated` (`.preview-stage.two-tone`): a smoothed
+  downscale averages blue and white into grey and hides the pattern, nearest
+  keeps every screen pixel a real artwork pixel. The caption under `preview`
+  names the artwork size (`dither / ordered - 1024 x 768 PNG`) and the loaded
+  file's own size is in the caption beside it (`huge.png - 1024 x 768 (from
+  4000 x 3000)`). A `reset` button in the controls head puts every control back
+  to the value the page shipped with (read from the DOM at load, so the HTML
+  stays the single source of defaults) without touching the loaded image; it is
+  dimmed while nothing has changed, and auto cell size is not counted as a
+  change because it rewrites its own slider from the image. Nothing leaves the
   tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
   shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE

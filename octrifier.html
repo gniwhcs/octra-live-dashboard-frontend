@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<meta name="description" content="Octrifier: turn images into blue-white Octra-style artwork or ASCII art in the browser, with a one-click export that already fits the octra.forum upload limits.">
+<meta name="description" content="Octrifier: turn images into blue-white Octra-style artwork or ASCII art in the browser and download them at up to 1024 px on the longest side.">
 <title>octra network — octrifier</title>
 <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
 <link rel="stylesheet" href="static/shared.css?v=4">
 <link rel="stylesheet" href="static/header.css?v=25">
 <link rel="stylesheet" href="static/hero.css?v=4">
-<link rel="stylesheet" href="static/octrifier.css?v=3">
+<link rel="stylesheet" href="static/octrifier.css?v=5">
 </head>
 <body id="top">
 <main class="shell">
@@ -42,7 +42,7 @@
       <div class="eyebrow">browser tool · every pixel stays in this tab</div>
       <h2>octrifier</h2>
       <div class="hero-meta">
-        <div class="meta-item"><span>export</span><strong>png · gif · txt</strong><small>or the <a href="https://octra.forum" target="_blank" rel="noopener">octra.forum</a> copy</small></div>
+        <div class="meta-item"><span>export</span><strong>png · gif · txt</strong><small>up to 1024 px on the longest side</small></div>
         <div class="meta-item"><span>processing</span><strong>local</strong><small>nothing is uploaded</small></div>
       </div>
     </div>
@@ -50,7 +50,7 @@
 
   <section class="octrifier-workspace" aria-label="Image processor">
     <aside class="panel control-panel" aria-label="Controls">
-      <div class="panel-title"><div><span>controls</span><small>bluescale or ascii · any image</small></div></div>
+      <div class="panel-title"><div><span>controls</span><small>bluescale or ascii · any image</small></div><button id="resetControls" class="secondary-button" type="button">reset</button></div>
       <div class="panel-body">
         <label class="upload-target" for="imageInput" id="dropZone">
           <input id="imageInput" type="file" accept="image/*">
@@ -127,15 +127,6 @@
           </label>
         </div>
 
-        <div class="control-group" id="forumOptions">
-          <div class="group-head">
-            <h2><a href="https://octra.forum" target="_blank" rel="noopener">forum upload</a></h2>
-            <label class="check-control" title="octra.forum re-encodes every upload, so dither is exported in 2 px cells (a 1 px dither is smeared away) at the largest size the forum keeps at quality 0.82 inside its 560 × 360 display box; dither and hard two-tone export as a lossless png, smooth and ascii as webp then jpeg at quality 0.82 → 0.30; longest side 1024 → 240 px, first fit under 43.9 KB wins, metadata stripped; the preview shows this copy at its real pixel size while the option is on"><input id="forumOptimize" type="checkbox"><span>optimize for octra.forum</span></label>
-          </div>
-          <p class="note" id="forumNote">lossless png · up to 560 × 360 · ≤ 60 KB</p>
-          <p class="note out" id="forumInfo" aria-live="polite"></p>
-        </div>
-
         <div class="button-row">
           <button id="preparePfp" class="secondary-button" type="button">twitter pfp</button>
           <button id="downloadImage" type="button">download png</button>
@@ -165,15 +156,11 @@
       <div><dt>ascii</dt><dd>output mode: one character per cell from the cell's average brightness; no dither or flashbang.</dd></div>
       <div><dt>bluescale</dt><dd>output mode: the picture mapped onto the Octra blue and white pair in two tones.</dd></div>
       <div><dt>cell size</dt><dd>ascii sampling grid in pixels; auto picks it from the image so the text fits the export canvas.</dd></div>
-      <div><dt>display box</dt><dd>octra.forum posts show media contained in 560 × 360, so a bigger export is stored but never shown larger.</dd></div>
       <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
-      <div><dt>forum export</dt><dd>steps the artwork down <a href="https://octra.forum" target="_blank" rel="noopener">octra.forum</a>'s own size ladder here: dither and hard two-tone as a lossless png re-rendered at each step, smooth and ascii as webp then jpeg. the forum re-encodes what it is given, so dither is built in 2 px cells at the largest size it keeps at top quality and shows 1:1. the preview shows that copy, at its own pixel size, while the option is on.</dd></div>
       <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
-      <div><dt>payload cap</dt><dd>octra.forum's 60 KB attachment limit, measured on the base64 payload, not the file.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
-      <div><dt>raw image</dt><dd>43.9 KB: what still encodes into a 60 KB base64 payload (60,000 × 3/4 − 16 bytes).</dd></div>
-      <div><dt>scales</dt><dd>longest-side steps octra.forum tries in order: 1024, 800, 640, 480, 360, 240 px.</dd></div>
+      <div><dt>size cap</dt><dd>downloads stop at 1024 px on the longest side: the artwork is rendered at that size, so the preview is the same pixels as the file.</dd></div>
       <div><dt>twitter pfp</dt><dd>square crop exported at 400 × 400, the size the avatar is displayed at.</dd></div>
     </dl>
   </details>
@@ -227,7 +214,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=11"></script>
+<script type="module" src="static/octrifier/app.js?v=13"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>

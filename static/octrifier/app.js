@@ -1,7 +1,8 @@
 // Fork of octrifier.varrock.sh, served as the /octrifier page of the SCHNODE
-// dashboard. Upstream logic is unchanged; this adds the forum upload target
-// (the octra.forum attachment ladder, see FORUM_* below) and moves the worker
-// and module paths under /static/octrifier/.
+// dashboard. Upstream logic is unchanged except that the artwork is rendered at
+// most ARTWORK_MAX_SIDE px on its longest side (see limitArtworkSize), so the
+// canvas the preview shows is the file the download button saves, and the
+// worker and module paths move under /static/octrifier/.
 import {
   charsets,
   getAutoAsciiCellSize,
@@ -40,7 +41,6 @@ const state = {
   gifExportJobId: 0,
   gifExportKind: null,
   gifExportPromise: null,
-  forumPreview: null,
 };
 
 const elements = {
@@ -77,6 +77,7 @@ const elements = {
   preparePfp: document.querySelector("#preparePfp"),
   downloadImage: document.querySelector("#downloadImage"),
   downloadText: document.querySelector("#downloadText"),
+  resetControls: document.querySelector("#resetControls"),
   pfpDialog: document.querySelector("#pfpDialog"),
   closePfpDialog: document.querySelector("#closePfpDialog"),
   cropCanvas: document.querySelector("#cropCanvas"),
@@ -84,9 +85,6 @@ const elements = {
   cropSizeValue: document.querySelector("#cropSizeValue"),
   cancelPfp: document.querySelector("#cancelPfp"),
   applyPfp: document.querySelector("#applyPfp"),
-  forumOptimize: document.querySelector("#forumOptimize"),
-  forumInfo: document.querySelector("#forumInfo"),
-  forumNote: document.querySelector("#forumNote"),
 };
 
 const offscreenCanvas = document.createElement("canvas");
@@ -95,6 +93,10 @@ const outputContext = elements.outputCanvas.getContext("2d");
 const measureCanvas = document.createElement("canvas");
 const measureContext = measureCanvas.getContext("2d");
 const manualCellSizeMax = Number(elements.cellSize.max);
+// Downloads stop here on the longest side. The artwork is rendered at this size
+// in the first place, so the canvas the preview draws is the file the download
+// button saves: no separate export path, no resampling on the way out.
+const ARTWORK_MAX_SIDE = 1024;
 const monoFontFamily = '"SFMono-Regular", Consolas, "Liberation Mono", monospace';
 const cropContext = elements.cropCanvas.getContext("2d");
 const pfpOutputSize = 400;
@@ -179,13 +181,30 @@ function getMediaSize() {
   throw new Error("No media is loaded");
 }
 
+function limitArtworkSize(width, height) {
+  const longest = Math.max(width, height);
+
+  if (longest <= ARTWORK_MAX_SIDE) {
+    return { width, height };
+  }
+
+  const scale = ARTWORK_MAX_SIDE / longest;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
 function getStaticImageData() {
   const { naturalWidth, naturalHeight } = state.image;
-  offscreenCanvas.width = naturalWidth;
-  offscreenCanvas.height = naturalHeight;
-  offscreenContext.clearRect(0, 0, naturalWidth, naturalHeight);
-  offscreenContext.drawImage(state.image, 0, 0, naturalWidth, naturalHeight);
-  return offscreenContext.getImageData(0, 0, naturalWidth, naturalHeight);
+  const { width, height } = limitArtworkSize(naturalWidth, naturalHeight);
+  offscreenCanvas.width = width;
+  offscreenCanvas.height = height;
+  offscreenContext.clearRect(0, 0, width, height);
+  offscreenContext.imageSmoothingEnabled = width !== naturalWidth || height !== naturalHeight;
+  offscreenContext.imageSmoothingQuality = "high";
+  offscreenContext.drawImage(state.image, 0, 0, width, height);
+  return offscreenContext.getImageData(0, 0, width, height);
 }
 
 function processSourceImageData(source, settings) {
@@ -218,7 +237,6 @@ function render() {
   updateButtons();
 
   const settings = getSettings();
-  scheduleForumPreview(settings);
 
   if (!hasLoadedMedia()) {
     cancelGifRenderJob();
@@ -237,10 +255,21 @@ function render() {
   renderStaticImage(settings);
 }
 
+function previewStageClass(settings) {
+  // two-tone art is drawn with nearest-neighbour scaling (octrifier.css)
+  const tone = settings.mode === "image" && settings.processor !== "smooth" ? " two-tone" : "";
+  return `preview-stage has-image mode-${settings.mode}${tone}`;
+}
+
 function renderStaticImage(settings) {
   const source = getStaticImageData();
-  elements.previewStage.className = `preview-stage has-image mode-${settings.mode}`;
-  elements.imageMeta.textContent = `${state.imageName} - ${state.image.naturalWidth} x ${state.image.naturalHeight}`;
+  elements.previewStage.className = previewStageClass(settings);
+  const artworkSize = limitArtworkSize(state.image.naturalWidth, state.image.naturalHeight);
+  const loadedSize = `${state.image.naturalWidth} x ${state.image.naturalHeight}`;
+  elements.imageMeta.textContent =
+    artworkSize.width === state.image.naturalWidth && artworkSize.height === state.image.naturalHeight
+      ? `${state.imageName} - ${loadedSize}`
+      : `${state.imageName} - ${artworkSize.width} x ${artworkSize.height} (from ${loadedSize})`;
 
   if (settings.mode === "ascii") {
     const processed = processAsciiSourceImageData(source, settings);
@@ -255,7 +284,7 @@ function renderStaticImage(settings) {
 }
 
 function renderGif(settings) {
-  elements.previewStage.className = `preview-stage has-image mode-${settings.mode}`;
+  elements.previewStage.className = previewStageClass(settings);
   normalizeGifFrameIndex();
   elements.imageMeta.textContent = `${state.imageName} - ${state.gifFrames[0].imageData.width} x ${state.gifFrames[0].imageData.height} - ${state.gifFrames.length} frames`;
 
@@ -533,7 +562,6 @@ function clearPreview() {
   elements.previewStage.className = "preview-stage";
   elements.imageMeta.textContent = "no image loaded";
   elements.renderMeta.textContent = "";
-  if (elements.forumInfo) elements.forumInfo.textContent = "";
   outputContext.clearRect(0, 0, elements.outputCanvas.width, elements.outputCanvas.height);
 }
 
@@ -546,18 +574,13 @@ function updateControls() {
   elements.thresholdControl.hidden = elements.processor.value === "smooth";
   elements.ditherSpreadControl.hidden = elements.processor.value !== "dither";
   elements.ditherStyleControl.hidden = elements.processor.value !== "dither";
-  // the forum note states the format this export will actually take
-  if (elements.forumNote) {
-    elements.forumNote.textContent = isTwoToneArtwork({ mode: isAscii ? "ascii" : "image", processor: elements.processor.value })
-      ? "lossless png · up to 560 × 360 · ≤ 60 KB"
-      : "webp/jpeg · max 1024 px · ≤ 60 KB";
-  }
   elements.thresholdValue.textContent = elements.threshold.value;
   elements.ditherValue.textContent = elements.ditherSpread.value;
   elements.flashbangValue.textContent = Number(elements.flashbang.value).toFixed(2);
   elements.cellSize.disabled = elements.autoCellSize.checked;
   elements.cellSizeValue.textContent = elements.cellSize.value;
   elements.fontSizeValue.textContent = elements.fontSize.value;
+  elements.resetControls.disabled = atControlDefaults();
 }
 
 function imageDataToCanvas(imageData) {
@@ -584,14 +607,13 @@ function getCanvasContext(canvas) {
 }
 
 function drawPreview() {
-  const source = state.forumPreview ? state.forumPreview.canvas : state.finalCanvas;
-  if (!source) {
+  if (!state.finalCanvas) {
     return;
   }
 
-  resizeOutputCanvas(source);
+  resizeOutputCanvas(state.finalCanvas);
   outputContext.clearRect(0, 0, elements.outputCanvas.width, elements.outputCanvas.height);
-  outputContext.drawImage(source, 0, 0);
+  outputContext.drawImage(state.finalCanvas, 0, 0);
 }
 
 function ensureGifAnimation() {
@@ -731,308 +753,10 @@ function updateButtons() {
   const hasMedia = hasLoadedMedia();
   const isAscii = document.querySelector("input[name='outputMode']:checked").value === "ascii";
   elements.preparePfp.disabled = state.mediaType !== "image" || !state.image;
-  const forumOn = Boolean(elements.forumOptimize?.checked);
   elements.downloadImage.disabled = !hasMedia;
-  elements.downloadImage.textContent = forumOn
-    ? "download for octra.forum"
-    : state.mediaType === "gif" ? (isAscii ? "download ascii gif" : "download gif") : "download png";
+  elements.downloadImage.textContent =
+    state.mediaType === "gif" ? (isAscii ? "download ascii gif" : "download gif") : "download png";
   elements.downloadText.disabled = !hasMedia || !isAscii;
-}
-
-// ---- octra.forum upload target ---------------------------------------------
-// The forum compresses every attachment in the browser before it goes on chain:
-// the longest side steps down 1024 -> 800 -> 640 -> 480 -> 360 -> 240 px, each
-// size is tried as webp then jpeg, at quality 0.82 -> 0.70 -> 0.56 -> 0.42 ->
-// 0.30, and the first result under the byte cap wins. The cap is the circle's
-// max_media_kb (60 on octra.forum) measured on the base64 payload, so
-// 60,000 * 3 / 4 - 16 = 44,984 raw bytes. Running the same ladder here means
-// the forum stores the file untouched; the note under the checkbox says what
-// the upload will weigh and how it lands in the 560 x 360 display box.
-const FORUM_MAX_KB = 60;
-const FORUM_MAX_RAW_BYTES = Math.floor((FORUM_MAX_KB * 1000 * 3) / 4) - 16;
-const FORUM_SCALES = [1024, 800, 640, 480, 360, 240];
-const FORUM_MIMES = ["image/webp", "image/jpeg"];
-const FORUM_QUALITIES = [0.82, 0.7, 0.56, 0.42, 0.3];
-
-// Dither and hard two-tone artwork is two colours per pixel, and the lossy half
-// of the ladder is the worst thing that can happen to it: at quality 0.42 the
-// webp encoder smears the pattern into blue-grey, and a smoothed downscale
-// averages blue and white into a mid blue before the encoder even sees it.
-// That art therefore takes a lossless png route down the same size ladder, and
-// the scale-down re-renders the artwork from the original image at the target
-// size so the dither is generated there instead of being resampled.
-//
-// The forum still re-encodes whatever it is given (webp first, 4:2:0 chroma),
-// and a one-pixel dither is what that destroys first: a crisp 480 x 320 png
-// comes back from its compressor with about half its pixels no longer pure
-// blue or white. A 2 x 2 dither cell is exactly one chroma sample, so it
-// survives: the same test comes back 77 % pure and small enough that the
-// forum's ladder stays on webp 0.82 at full size instead of dropping quality
-// or shrinking the image. Two-tone forum exports are therefore dithered at half
-// resolution and doubled with nearest neighbour, and the size picked is the
-// largest step where the forum's first encode (webp 0.82, no resize) fits the
-// cap, so what it stores is that encode of this file and nothing smaller.
-const FORUM_DITHER_BLOCK = 2;
-// the cell each dither style is drawn with: only the 1 px styles need doubling,
-// the coarse ones are already big enough to survive the forum's encoder
-const DITHER_STYLE_CELL = {
-  "ordered": 1,
-  "diagonal-hatch": 1,
-  "dot-matrix": 1,
-  "newspaper-halftone": 1,
-  "bayer-coarse": 2,
-  "chunky-pixel": 6,
-};
-// posts show media contained in 560 x 360, so anything larger is resampled by
-// the browser before anyone sees it, and that resample softens the 2 px cells
-// again: the size chosen is the largest one that is shown 1:1
-const FORUM_DISPLAY_WIDTH = 560;
-const FORUM_DISPLAY_HEIGHT = 360;
-
-function isTwoToneArtwork(settings) {
-  return settings.mode !== "ascii" && (settings.processor === "dither" || settings.processor === "threshold");
-}
-
-function forumScaleCanvas(source, settings, maxDim, twoTone) {
-  let width = source.width;
-  let height = source.height;
-  if (width > maxDim || height > maxDim) {
-    const scale = maxDim / Math.max(width, height);
-    width = Math.max(1, Math.round(width * scale));
-    height = Math.max(1, Math.round(height * scale));
-  }
-  if (twoTone && state.mediaType === "image") {
-    // resize the photo, then run the same processor: the dither pattern belongs
-    // to the export size, not to the size it was previewed at. The dither is
-    // generated at 1 / FORUM_DITHER_BLOCK of the size and doubled with nearest
-    // neighbour so each dither cell is a block the forum's encoder keeps.
-    // threshold art keeps its full resolution: its hard edges are flat colour
-    // either side and survive the forum's encoder; it is the dither pattern that
-    // has to be built out of cells big enough to survive it
-    const cell = DITHER_STYLE_CELL[settings.ditherStyle] || 1;
-    const block = settings.processor === "dither" ? Math.max(1, Math.ceil(FORUM_DITHER_BLOCK / cell)) : 1;
-    const smallWidth = Math.max(1, Math.round(width / block));
-    const smallHeight = Math.max(1, Math.round(height / block));
-    offscreenCanvas.width = smallWidth;
-    offscreenCanvas.height = smallHeight;
-    offscreenContext.clearRect(0, 0, smallWidth, smallHeight);
-    offscreenContext.imageSmoothingEnabled = true;
-    offscreenContext.imageSmoothingQuality = "high";
-    offscreenContext.drawImage(state.image, 0, 0, smallWidth, smallHeight);
-    const processed = offscreenContext.getImageData(0, 0, smallWidth, smallHeight);
-    processImageData(processed, settings);
-    const small = imageDataToCanvas(processed);
-    const canvas = createCanvas(smallWidth * block, smallHeight * block);
-    const context = getCanvasContext(canvas);
-    context.imageSmoothingEnabled = false;
-    context.drawImage(small, 0, 0, canvas.width, canvas.height);
-    return canvas;
-  }
-  const canvas = createCanvas(width, height);
-  const context = getCanvasContext(canvas);
-  context.fillStyle = "#ffffff";
-  context.fillRect(0, 0, width, height);
-  // a still frame of a gif cannot be re-dithered without re-running the frame
-  // pipeline, so it is copied with nearest neighbour to keep it two-tone
-  context.imageSmoothingEnabled = !twoTone;
-  context.drawImage(source, 0, 0, width, height);
-  return canvas;
-}
-function forumSourceCanvas() {
-  if (!hasLoadedMedia()) {
-    return null;
-  }
-  const settings = getSettings();
-  if (settings.mode === "ascii") {
-    return state.asciiText ? renderAsciiTextToCanvas(state.asciiText, settings) : null;
-  }
-  return state.finalCanvas;
-}
-
-function canvasToBlob(canvas, mime, quality) {
-  return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
-}
-
-async function optimizeForForum() {
-  const source = forumSourceCanvas();
-  if (!source) {
-    return null;
-  }
-  const settings = getSettings();
-  const twoTone = isTwoToneArtwork(settings);
-  // two-tone art: try a lossless png at every size before any lossy encode, so
-  // a crisp png one step smaller always beats a webp that has smeared the pattern
-  if (twoTone) {
-    let keptLarger = null;
-    let anyPng = null;
-    for (const maxDim of FORUM_SCALES) {
-      const canvas = forumScaleCanvas(source, settings, maxDim, true);
-      const png = await canvasToBlob(canvas, "image/png");
-      if (!png || png.type !== "image/png" || png.size > FORUM_MAX_RAW_BYTES) {
-        continue;
-      }
-      const result = { blob: png, mime: "image/png", quality: null, width: canvas.width, height: canvas.height, maxDim };
-      // the forum's ladder starts at webp 0.82 with the size unchanged: if that
-      // fits, this png is uploaded at the size and quality it will be stored at
-      const probe = await canvasToBlob(canvas, FORUM_MIMES[0], FORUM_QUALITIES[0]);
-      const kept = probe && probe.type === FORUM_MIMES[0] && probe.size <= FORUM_MAX_RAW_BYTES;
-      if (kept && canvas.width <= FORUM_DISPLAY_WIDTH && canvas.height <= FORUM_DISPLAY_HEIGHT) {
-        return result;
-      }
-      if (kept && !keptLarger) {
-        keptLarger = result;
-      }
-      if (!anyPng) {
-        anyPng = result;
-      }
-    }
-    if (keptLarger) return keptLarger;
-    if (anyPng) return anyPng;
-  }
-  for (const maxDim of FORUM_SCALES) {
-    const canvas = forumScaleCanvas(source, settings, maxDim, twoTone);
-    const { width, height } = canvas;
-    for (const mime of FORUM_MIMES) {
-      for (const quality of FORUM_QUALITIES) {
-        const blob = await canvasToBlob(canvas, mime, quality);
-        if (!blob || blob.type !== mime) {
-          continue;
-        }
-        if (blob.size <= FORUM_MAX_RAW_BYTES) {
-          return { blob, mime, quality, width, height, maxDim };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-function forumBase64Bytes(size) {
-  return Math.ceil(size / 3) * 4;
-}
-
-function forumSummary(result) {
-  if (!result) {
-    return "no octra.forum export at this state";
-  }
-  const kind = result.mime.replace("image/", "");
-  const kb = (result.blob.size / 1000).toFixed(1);
-  const payload = (forumBase64Bytes(result.blob.size) / 1000).toFixed(1);
-  const frame = state.mediaType === "gif" ? " · still frame (gif sources upload as a still)" : "";
-  const loss = result.quality == null ? "lossless" : `q ${result.quality}`;
-  return `${result.width} x ${result.height} · ${kb} KB ${kind} (${loss}) · payload ${payload} of ${FORUM_MAX_KB} KB · shows at most 560 x 360${frame}`;
-}
-
-// With the forum option on, the preview shows the file that upload would be:
-// the canvas the export builds (2 px dither cells, at the size the ladder
-// picks; smooth art the webp it is encoded to), decoded back from the blob and
-// drawn with pixelated scaling so the cells stay square on screen. The plain
-// artwork draws first and the copy replaces it once the ladder has run, so
-// dragging a slider never blanks the preview.
-const FORUM_PREVIEW_DELAY = 180;
-let forumPreviewTimer = null;
-let forumPreviewJob = 0;
-let forumPreviewCache = { key: "", canvas: null, result: null };
-
-function forumOptimizeOn() {
-  return Boolean(elements.forumOptimize && elements.forumOptimize.checked);
-}
-
-function forumPreviewKey(settings) {
-  return JSON.stringify([
-    state.mediaType,
-    state.imageName,
-    state.image ? state.image.naturalWidth : 0,
-    state.image ? state.image.naturalHeight : 0,
-    settings,
-  ]);
-}
-
-function scheduleForumPreview(settings) {
-  window.clearTimeout(forumPreviewTimer);
-  forumPreviewTimer = null;
-  forumPreviewJob += 1;
-  state.forumPreview = null;
-  elements.previewStage.classList.remove("forum-copy");
-  elements.previewStage.classList.remove("forum-copy-exact");
-
-  if (!forumOptimizeOn() || !hasLoadedMedia() || settings.mode === "ascii") {
-    return;
-  }
-
-  const job = forumPreviewJob;
-  forumPreviewTimer = window.setTimeout(() => {
-    refreshForumPreview(job, settings);
-  }, FORUM_PREVIEW_DELAY);
-}
-
-async function refreshForumPreview(job, settings) {
-  const key = forumPreviewKey(settings);
-  let entry = forumPreviewCache.key === key ? forumPreviewCache : null;
-
-  if (!entry) {
-    const result = await optimizeForForum();
-    if (job !== forumPreviewJob || !result) {
-      return;
-    }
-    const bitmap = await createImageBitmap(result.blob);
-    const canvas = createCanvas(bitmap.width, bitmap.height);
-    getCanvasContext(canvas).drawImage(bitmap, 0, 0);
-    entry = { key, canvas, result };
-    forumPreviewCache = entry;
-  }
-
-  if (job !== forumPreviewJob) {
-    return;
-  }
-
-  state.forumPreview = entry;
-  elements.previewStage.classList.add("forum-copy");
-  // a two-tone copy is small enough to be shown at or above its own pixel size,
-  // so whole-pixel scaling keeps the cells square
-  if (entry.result.mime === "image/png") {
-    elements.previewStage.classList.add("forum-copy-exact");
-  }
-  drawPreview();
-  elements.renderMeta.textContent = buildForumCopyMeta(entry.result, settings);
-}
-
-function buildForumCopyMeta(copy, settings) {
-  const processorLabel =
-    settings.processor === "dither" ? `${settings.processor} / ${settings.ditherStyle}` : settings.processor;
-  const kind = copy.mime.replace("image/", "");
-  const loss = copy.quality == null ? "lossless" : `q ${copy.quality}`;
-  const still = state.mediaType === "gif" ? " · still frame" : "";
-
-  return `${processorLabel} - ${copy.width} x ${copy.height} ${kind} (${loss}) · octra.forum copy${still}`;
-}
-
-async function downloadForumImage() {
-  if (!hasLoadedMedia()) {
-    return;
-  }
-  const previousText = elements.downloadImage.textContent;
-  elements.downloadImage.disabled = true;
-  elements.downloadImage.textContent = "optimizing";
-  try {
-    const result = await optimizeForForum();
-    if (!result) {
-      elements.renderMeta.textContent = "octra.forum export failed at this size";
-      return;
-    }
-    const extension = result.mime === "image/png" ? "png" : result.mime === "image/webp" ? "webp" : "jpg";
-    const prefix = getOutputMode() === "ascii" ? "octrified-ascii" : "octrified";
-    downloadBlob(result.blob, buildDownloadName(prefix, extension));
-    if (elements.forumInfo) {
-      elements.forumInfo.textContent = forumSummary(result);
-    }
-  } catch (error) {
-    console.error(error);
-    elements.renderMeta.textContent = "octra.forum export failed";
-  } finally {
-    elements.downloadImage.textContent = previousText;
-    updateButtons();
-  }
 }
 
 function loadFile(file) {
@@ -1095,7 +819,7 @@ async function loadGifFile(file) {
     state.image = null;
     state.imageName = file.name;
     state.mediaType = "gif";
-    state.gifFrames = gif.frames;
+    state.gifFrames = limitGifFrames(gif.frames);
     state.gifPreviewFrames = [];
     state.gifAsciiFrames = [];
     state.gifImageSettings = null;
@@ -1108,6 +832,31 @@ async function loadGifFile(file) {
     console.error(error);
     showLoadError("GIF could not be decoded by this browser");
   }
+}
+
+// gif frames come out of the decoder at the file's own size: scale them to the
+// artwork limit with smoothing so they are re-processed at that size
+function limitGifFrames(frames) {
+  const first = frames[0];
+
+  if (!first) {
+    return frames;
+  }
+
+  const { width, height } = limitArtworkSize(first.imageData.width, first.imageData.height);
+
+  if (width === first.imageData.width && height === first.imageData.height) {
+    return frames;
+  }
+
+  return frames.map((frame) => {
+    const canvas = createCanvas(width, height);
+    const context = getCanvasContext(canvas);
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(imageDataToCanvas(frame.imageData), 0, 0, width, height);
+    return { ...frame, imageData: context.getImageData(0, 0, width, height) };
+  });
 }
 
 function decodeGif(arrayBuffer) {
@@ -1463,6 +1212,62 @@ function setOutputMode(mode) {
   });
 }
 
+// the controls as the page ships them: reset puts every control back to the
+// value it had at load, leaving the loaded image alone
+let controlDefaults = null;
+
+function captureControlDefaults() {
+  return {
+    outputMode: document.querySelector("input[name='outputMode']:checked").value,
+    flipPalette: elements.flipPalette.checked,
+    processor: elements.processor.value,
+    threshold: elements.threshold.value,
+    ditherSpread: elements.ditherSpread.value,
+    ditherStyle: elements.ditherStyle.value,
+    flashbang: elements.flashbang.value,
+    charset: elements.charset.value,
+    autoCellSize: elements.autoCellSize.checked,
+    cellSize: elements.cellSize.value,
+    fontSize: elements.fontSize.value,
+  };
+}
+
+function atControlDefaults() {
+  if (!controlDefaults) {
+    return true;
+  }
+
+  const current = captureControlDefaults();
+  return Object.keys(controlDefaults).every((key) => {
+    // auto cell size rewrites the slider from the loaded image, so it is not a
+    // user change while the box is ticked
+    if (key === "cellSize" && current.autoCellSize) {
+      return true;
+    }
+
+    return current[key] === controlDefaults[key];
+  });
+}
+
+function resetControls() {
+  if (!controlDefaults) {
+    return;
+  }
+
+  setOutputMode(controlDefaults.outputMode);
+  elements.flipPalette.checked = controlDefaults.flipPalette;
+  elements.processor.value = controlDefaults.processor;
+  elements.threshold.value = controlDefaults.threshold;
+  elements.ditherSpread.value = controlDefaults.ditherSpread;
+  elements.ditherStyle.value = controlDefaults.ditherStyle;
+  elements.flashbang.value = controlDefaults.flashbang;
+  elements.charset.value = controlDefaults.charset;
+  elements.autoCellSize.checked = controlDefaults.autoCellSize;
+  elements.cellSize.value = controlDefaults.cellSize;
+  elements.fontSize.value = controlDefaults.fontSize;
+  render();
+}
+
 function buildPfpName() {
   const base = state.imageName.replace(/\.[^.]+$/, "").replace(/[^a-z0-9_-]+/gi, "-").toLowerCase();
   return `${base || "image"}-twitter-pfp.png`;
@@ -1470,11 +1275,6 @@ function buildPfpName() {
 
 async function downloadCanvas() {
   if (!hasLoadedMedia()) {
-    return;
-  }
-
-  if (elements.forumOptimize?.checked) {
-    await downloadForumImage();
     return;
   }
 
@@ -1859,6 +1659,7 @@ function buildDownloadName(prefix, extension) {
 }
 
 function bindEvents() {
+  controlDefaults = captureControlDefaults();
   elements.imageInput.addEventListener("change", (event) => {
     const [file] = event.target.files;
 
@@ -1945,9 +1746,8 @@ function bindEvents() {
     control.addEventListener("change", render);
   });
 
-  elements.forumOptimize?.addEventListener("change", updateButtons);
-  elements.forumOptimize?.addEventListener("change", render);
   elements.downloadImage.addEventListener("click", downloadCanvas);
+  elements.resetControls.addEventListener("click", resetControls);
   elements.downloadText.addEventListener("click", downloadAsciiText);
   elements.preparePfp.addEventListener("click", openPfpDialog);
   elements.closePfpDialog.addEventListener("click", closePfpDialog);

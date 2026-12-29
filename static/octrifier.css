@@ -14,6 +14,9 @@
 /* --- panels: same head as the dashboard's panels, tightened to one line --- */
 .panel{background:var(--surface);border:1px solid var(--blue);min-width:0}
 .control-panel .panel-title,.preview-head{min-height:0;padding:14px 20px;gap:8px 18px;flex-wrap:wrap}
+/* reset sits in the controls head opposite the caption, like the render meta
+   in the preview head: a small outlined action, dimmed when nothing changed */
+.reset-button{flex:none;min-height:26px;padding:0 8px}
 .control-panel{display:flex;flex-direction:column}
 .control-panel .panel-body{display:flex;flex-direction:column;gap:0;padding:16px 18px 18px;flex:1}
 .control-panel .button-row{margin-top:auto}
@@ -39,9 +42,6 @@
 .control-group{border-top:1px dotted var(--blue);margin-top:13px;padding-top:12px;display:grid;gap:8px}
 .control-group[hidden]{display:none}
 .control-group h2{margin:0;font:10px var(--font-mono);font-weight:500;color:var(--blue);text-transform:lowercase;letter-spacing:.04em}
-/* the forum-upload heading is the link out to octra.forum */
-.control-group h2 a{color:inherit;text-decoration:none;border-bottom:1px dotted currentColor}
-.control-group h2 a:hover{opacity:.65}
 .group-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:14px}
 
 .stacked-control,.range-control,.check-control{display:grid;gap:6px;margin:0;font:10px var(--font-mono);color:var(--muted);text-transform:lowercase}
@@ -87,10 +87,6 @@ input[type="range"]:focus-visible{outline:1px dotted var(--blue);outline-offset:
 .segmented input:checked+span{background:var(--blue);color:#fff}
 .segmented input:focus-visible+span{outline:1px dotted var(--blue);outline-offset:2px}
 
-.note{margin:0;font:10px/1.5 var(--font-mono);color:var(--muted)}
-.note.out{color:var(--blue)}
-.note.out:empty{display:none}
-
 /* buttons: outlined blue mono labels, soft fill on hover (like .more-btn); the
    download button is the one filled action, and inverts on hover */
 #downloadImage{grid-column:1/-1;order:-1}
@@ -118,10 +114,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .canvas-stack{position:absolute;inset:0;display:none;place-items:center;padding:22px}
 .preview-stage.mode-image .canvas-stack{display:grid}
 .preview-stage.mode-image .canvas-stack canvas{display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;width:auto;height:auto;background:#fff;border:1px solid var(--blue)}
-/* with the forum option on the canvas holds the octra.forum copy at its real
-   pixel size, so let the browser enlarge it in whole pixels: the 2 px dither
-   cells stay square instead of being blurred into a smooth gradient */
-.preview-stage.forum-copy-exact .canvas-stack canvas{image-rendering:pixelated}
+/* the canvas is the artwork itself and the stage fits it to the window with
+   whole-pixel sampling when the picture is two-tone (dither, hard two-tone):
+   a smoothed downscale averages blue and white into grey and hides the
+   pattern, nearest keeps every screen pixel a real artwork pixel */
+.preview-stage.two-tone .canvas-stack canvas{image-rendering:pixelated}
 canvas{border-radius:0}
 pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:auto;background:#fff;border:1px solid var(--blue);color:var(--blue);font:8px/1 "SFMono-Regular",Consolas,"Liberation Mono",monospace;white-space:pre}
 .preview-stage.mode-ascii pre{display:block}
