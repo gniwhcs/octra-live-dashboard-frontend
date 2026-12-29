@@ -163,6 +163,10 @@ Every bordered box in the bar — ticker, status pill and the hamburger — take
 its height from `--top-box` on `.topbar` (34 px; 40 px on phones, where it is
 also the button's tap target), so the three line up edge to edge; the pill's
 spans stretch to fill it, which keeps the dotted dividers border to border.
+The brand is the ring and the wordmark `octra`, vertically centred as one unit
+and nothing else: the page name is already in the hero title, the tab title
+and the nav, so it is not repeated under the wordmark. With the brand down to
+118–127 px the bar keeps the price ticker down to a 760 px viewport.
 Every page links `base.css` first and `header.css` and `hero.css` next;
 the rules a page does not share with any other live in that page's own
 stylesheet, linked last (there is no inline `<style>` in any page).

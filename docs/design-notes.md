@@ -6,6 +6,18 @@ where the "why" lives so the README can stay short.
 
 ## Layout and type
 
+### The brand
+
+The topbar's brand is the ring plus the wordmark `octra` and nothing under it.
+It used to carry the page name in a second line (`node dashboard`, `validator
+performance`, `decentralization`, `octrifier`) — which is the hero title
+directly below it, the tab title, and the label in the nav, said a fourth time.
+Removing it also fixed the alignment: `octra` has no descenders and only a
+short ascender, so a 24 px line box centred on the ring left the ink 1 px low;
+`transform: translateY(-1px)` on `.brand h1` puts the ink centre on the ring's
+centre (measured, 0.01 px). The narrower brand is what let the price ticker
+keep its place down to a 760 px viewport instead of 820 px.
+
 ### Spacing
 
 One set of spacing rules, declared once in `static/header.css`, applies to all
