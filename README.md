@@ -52,7 +52,6 @@ static/
   hero.css                    # hero, sync card and rings — all three pages
   shared.css                  # rules shared by performance.html + decentralization.html
   anim.js                     # animation layer: FLIP rows, tweened numbers, morphing charts
-  anim.css                    # the small on/off panel in the bottom right corner
 server.py                     # reference backend (all three /api/* endpoints)
 deploy/octra-dashboard.service # systemd unit that runs server.py
 docs/schemas.md               # JSON payloads returned by the three endpoints
@@ -76,8 +75,8 @@ grouping and decimals, and SVG paths morph point by point (a whole-chart
 crossfade when the point count changes). It honours
 `prefers-reduced-motion: reduce`. Two query parameters: `?anim=0` turns it off,
 `?demo=1` jitters the fetched payload so there is something to animate on every
-refresh. Both are also toggles in the floating panel in the bottom right
-corner (production loads them as `static/anim.js?v=1`, `static/anim.css?v=1`).
+refresh. Both are query parameters only — the pages carry no visible control
+(loaded as `static/anim.js?v=2`).
 
 ## Conventions
 
