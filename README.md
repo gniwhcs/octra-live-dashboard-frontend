@@ -134,14 +134,17 @@ performance.html
 decentralization.html
 static/
   logo.svg
-  common.js                   # helpers shared by all three pages
-  script.js
-  style.css                   # dashboard-only rules
+  base.css                    # font import, colour tokens, html/body, .shell, panels — every page
+  common.js                   # helpers shared by all four pages
+  script.js                   # node page logic
+  style.css                   # node page only: validator strip, host health, gauges, cpu graph
+  shared.css                  # rules shared by performance, decentralization and octrifier: statbox, tables, chips, charts
+  performance.css             # performance page only
+  decentralization.css        # decentralization page only
   header.css                  # topbar, spacing tokens, type scale, charts, glossary, footer
-  hero.css                    # hero, sync card and rings — all three pages
-  shared.css                  # rules shared by performance.html + decentralization.html
+  hero.css                    # hero, sync card and rings
+  octrifier.css               # octrifier page: hero, controls, preview stage, crop dialog
   anim.js                     # animation layer: FLIP rows, tweened numbers, morphing charts
-  octrifier.css               # octrifier page: controls, preview stage, crop dialog
   octrifier/
     app.js                    # octrifier UI and export pipeline (ES module)
     processor.mjs             # image → artwork / ascii pixel work
@@ -159,9 +162,15 @@ Every bordered box in the bar — ticker, status pill and the hamburger — take
 its height from `--top-box` on `.topbar` (34 px; 40 px on phones, where it is
 also the button's tap target), so the three line up edge to edge; the pill's
 spans stretch to fill it, which keeps the dotted dividers border to border.
+Every page links `base.css` first and `header.css` and `hero.css` next;
+the rules a page does not share with any other live in that page's own
+stylesheet, linked last (there is no inline `<style>` in any page).
+
 `common.js` holds the helpers they share: `$`, `REFRESH_MS`, `fmt`, `esc`,
 `octShort`/`octCompact`, `usdPrice`/`renderPrice`, `refreshPrice`,
-`renderRelease`, `tick`, `renderSourceBadge`, `renderConnection`.
+`startPriceTicker`, `startSnapshotTicker`, `renderRelease`, `tick`,
+`renderSourceBadge`, `renderConnection` (one state word — `live`, `degraded`,
+`stale` or `offline` — sets the pill's label and its dot's colour together).
 
 `anim.js` sits on top of all four pages and animates what each refresh
 changes, without touching the page code: it wraps the render functions

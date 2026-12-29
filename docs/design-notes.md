@@ -85,8 +85,8 @@ The chart primitives — `.panel-body`, `.legend` (and its swatch rules), the ba
 plot) — live in `header.css`, not in `shared.css` where they used to. The node
 page plots a trend of its own and loads `style.css`, `header.css` and `hero.css`
 only, so those rules were unreachable without a copy. `header.css` is linked by
-all three pages, so one definition now serves the node page's rank trend and the
-two sub-page charts. `performance.html` no longer carries its own `.trendfoot`
+all four pages, so one definition now serves the node page's rank trend and the
+sub-page charts. `performance.html` no longer carries its own `.trendfoot`
 or `.legend[hidden]` rule.
 
 The three second-series lines are all dashed orange (`#b35c00`) and all keyed
@@ -160,8 +160,10 @@ used to exist twice — grown in `style.css` for the node page and as a stale co
 in `shared.css` for the two sub-pages — and the copies had drifted: the title and
 epoch were sized off the viewport on one page and off the column on the other, the
 tracking differed, and the ring was 130 px on the sub-pages but height-scaled to
-56–88 px on the node page. All three pages now link this file last, so the hero
-is the same everywhere; `style.css` and `shared.css` carry no hero selectors.
+56–88 px on the node page. Every page links this file after `header.css`, so the hero is
+the same everywhere; `style.css` and `shared.css` carry no hero selectors. (A
+page's own stylesheet comes after this one: `performance.css`,
+`decentralization.css`, `octrifier.css`.)
 
 ### The ring must hold its label
 
@@ -261,11 +263,14 @@ defined it: *"the four-component total before the shrink toward the field
 median; the details row shows raw → shrunk."* The grid is 21 entries (seven
 full rows) again, and both new entries sit in a 93px row like the rest.
 
-`static/common.js` holds the helpers all three pages used to define separately:
+`static/common.js` holds the helpers the pages used to define separately:
 `$`, `REFRESH_MS`, `fmt`, `esc`, `octShort`/`octCompact`, `usdPrice`,
-`renderPrice`, `refreshPrice`, `renderRelease`, `tick`, `renderSourceBadge` and
-`renderConnection`. The index page loads it before `script.js`; the two
-sub-pages load it before their inline `<script>`.
+`renderPrice`, `refreshPrice`, `startPriceTicker`, `startSnapshotTicker`,
+`renderRelease`, `tick`, `renderSourceBadge` and `renderConnection` (which
+takes one state word — live, degraded, stale, offline — and writes the pill's
+label and its dot's colour together). The index page loads it before
+`script.js`; the sub-pages load it before their script, and the octrifier page
+calls `startSnapshotTicker()` from its one inline script.
 
 ## Performance scoring and payload notes
 
