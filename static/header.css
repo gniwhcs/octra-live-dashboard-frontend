@@ -250,6 +250,10 @@ svg{display:block;width:100%;height:auto}
 .glossary[open]>summary::after{transform:rotate(90deg)}
 .glossary:not([open])>dl{display:none}
 .glossary>summary:focus-visible{outline:1px dotted var(--blue);outline-offset:-3px}
+/* inline links in body copy (glossary, hero meta) follow the footer's link
+   style: the site blue with a dotted rule under it, not the browser default */
+.glossary a,.hero-meta a{color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor}
+.glossary a:hover,.hero-meta a:hover{opacity:.65}
 .glossary dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
 /* dividers: top rule on every entry except the first row, right rule on every
    entry except the last column. Written this way so a ragged final row (an

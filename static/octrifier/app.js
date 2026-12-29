@@ -731,7 +731,7 @@ function updateButtons() {
   const forumOn = Boolean(elements.forumOptimize?.checked);
   elements.downloadImage.disabled = !hasMedia;
   elements.downloadImage.textContent = forumOn
-    ? "download for forum"
+    ? "download for octra.forum"
     : state.mediaType === "gif" ? (isAscii ? "download ascii gif" : "download gif") : "download png";
   elements.downloadText.disabled = !hasMedia || !isAscii;
 }
@@ -850,7 +850,7 @@ function forumBase64Bytes(size) {
 
 function forumSummary(result) {
   if (!result) {
-    return "no forum export at this state";
+    return "no octra.forum export at this state";
   }
   const kind = result.mime.replace("image/", "");
   const kb = (result.blob.size / 1000).toFixed(1);
@@ -870,7 +870,7 @@ async function downloadForumImage() {
   try {
     const result = await optimizeForForum();
     if (!result) {
-      elements.renderMeta.textContent = "forum export failed at this size";
+      elements.renderMeta.textContent = "octra.forum export failed at this size";
       return;
     }
     const extension = result.mime === "image/png" ? "png" : result.mime === "image/webp" ? "webp" : "jpg";
@@ -881,7 +881,7 @@ async function downloadForumImage() {
     }
   } catch (error) {
     console.error(error);
-    elements.renderMeta.textContent = "forum export failed";
+    elements.renderMeta.textContent = "octra.forum export failed";
   } finally {
     elements.downloadImage.textContent = previousText;
     updateButtons();
