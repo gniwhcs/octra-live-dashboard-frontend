@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="static/shared.css?v=4">
 <link rel="stylesheet" href="static/header.css?v=25">
 <link rel="stylesheet" href="static/hero.css?v=4">
-<link rel="stylesheet" href="static/octrifier.css?v=1">
+<link rel="stylesheet" href="static/octrifier.css?v=3">
 </head>
 <body id="top">
 <main class="shell">
@@ -130,7 +130,7 @@
         <div class="control-group" id="forumOptions">
           <div class="group-head">
             <h2><a href="https://octra.forum" target="_blank" rel="noopener">forum upload</a></h2>
-            <label class="check-control" title="octra.forum re-encodes every upload, so dither is exported in 2 px cells (a 1 px dither is smeared away) at the largest size the forum keeps at quality 0.82 inside its 560 × 360 display box; dither and hard two-tone export as a lossless png, smooth and ascii as webp then jpeg at quality 0.82 → 0.30; longest side 1024 → 240 px, first fit under 43.9 KB wins, metadata stripped"><input id="forumOptimize" type="checkbox"><span>optimize for octra.forum</span></label>
+            <label class="check-control" title="octra.forum re-encodes every upload, so dither is exported in 2 px cells (a 1 px dither is smeared away) at the largest size the forum keeps at quality 0.82 inside its 560 × 360 display box; dither and hard two-tone export as a lossless png, smooth and ascii as webp then jpeg at quality 0.82 → 0.30; longest side 1024 → 240 px, first fit under 43.9 KB wins, metadata stripped; the preview shows this copy at its real pixel size while the option is on"><input id="forumOptimize" type="checkbox"><span>optimize for octra.forum</span></label>
           </div>
           <p class="note" id="forumNote">lossless png · up to 560 × 360 · ≤ 60 KB</p>
           <p class="note out" id="forumInfo" aria-live="polite"></p>
@@ -168,7 +168,7 @@
       <div><dt>display box</dt><dd>octra.forum posts show media contained in 560 × 360, so a bigger export is stored but never shown larger.</dd></div>
       <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
-      <div><dt>forum export</dt><dd>steps the artwork down <a href="https://octra.forum" target="_blank" rel="noopener">octra.forum</a>'s own size ladder here: dither and hard two-tone as a lossless png re-rendered at each step, smooth and ascii as webp then jpeg. the forum re-encodes what it is given, so dither is built in 2 px cells at the largest size it keeps at top quality and shows 1:1.</dd></div>
+      <div><dt>forum export</dt><dd>steps the artwork down <a href="https://octra.forum" target="_blank" rel="noopener">octra.forum</a>'s own size ladder here: dither and hard two-tone as a lossless png re-rendered at each step, smooth and ascii as webp then jpeg. the forum re-encodes what it is given, so dither is built in 2 px cells at the largest size it keeps at top quality and shows 1:1. the preview shows that copy, at its own pixel size, while the option is on.</dd></div>
       <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
       <div><dt>payload cap</dt><dd>octra.forum's 60 KB attachment limit, measured on the base64 payload, not the file.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
@@ -227,7 +227,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=8"></script>
+<script type="module" src="static/octrifier/app.js?v=11"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>

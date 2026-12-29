@@ -40,6 +40,7 @@ const state = {
   gifExportJobId: 0,
   gifExportKind: null,
   gifExportPromise: null,
+  forumPreview: null,
 };
 
 const elements = {
@@ -216,14 +217,15 @@ function render() {
   updateControls();
   updateButtons();
 
+  const settings = getSettings();
+  scheduleForumPreview(settings);
+
   if (!hasLoadedMedia()) {
     cancelGifRenderJob();
     stopGifAnimation();
     clearPreview();
     return;
   }
-
-  const settings = getSettings();
 
   if (state.mediaType === "gif") {
     renderGif(settings);
@@ -582,13 +584,14 @@ function getCanvasContext(canvas) {
 }
 
 function drawPreview() {
-  if (!state.finalCanvas) {
+  const source = state.forumPreview ? state.forumPreview.canvas : state.finalCanvas;
+  if (!source) {
     return;
   }
 
-  resizeOutputCanvas(state.finalCanvas);
+  resizeOutputCanvas(source);
   outputContext.clearRect(0, 0, elements.outputCanvas.width, elements.outputCanvas.height);
-  outputContext.drawImage(state.finalCanvas, 0, 0);
+  outputContext.drawImage(source, 0, 0);
 }
 
 function ensureGifAnimation() {
@@ -918,6 +921,90 @@ function forumSummary(result) {
   const frame = state.mediaType === "gif" ? " · still frame (gif sources upload as a still)" : "";
   const loss = result.quality == null ? "lossless" : `q ${result.quality}`;
   return `${result.width} x ${result.height} · ${kb} KB ${kind} (${loss}) · payload ${payload} of ${FORUM_MAX_KB} KB · shows at most 560 x 360${frame}`;
+}
+
+// With the forum option on, the preview shows the file that upload would be:
+// the canvas the export builds (2 px dither cells, at the size the ladder
+// picks; smooth art the webp it is encoded to), decoded back from the blob and
+// drawn with pixelated scaling so the cells stay square on screen. The plain
+// artwork draws first and the copy replaces it once the ladder has run, so
+// dragging a slider never blanks the preview.
+const FORUM_PREVIEW_DELAY = 180;
+let forumPreviewTimer = null;
+let forumPreviewJob = 0;
+let forumPreviewCache = { key: "", canvas: null, result: null };
+
+function forumOptimizeOn() {
+  return Boolean(elements.forumOptimize && elements.forumOptimize.checked);
+}
+
+function forumPreviewKey(settings) {
+  return JSON.stringify([
+    state.mediaType,
+    state.imageName,
+    state.image ? state.image.naturalWidth : 0,
+    state.image ? state.image.naturalHeight : 0,
+    settings,
+  ]);
+}
+
+function scheduleForumPreview(settings) {
+  window.clearTimeout(forumPreviewTimer);
+  forumPreviewTimer = null;
+  forumPreviewJob += 1;
+  state.forumPreview = null;
+  elements.previewStage.classList.remove("forum-copy");
+  elements.previewStage.classList.remove("forum-copy-exact");
+
+  if (!forumOptimizeOn() || !hasLoadedMedia() || settings.mode === "ascii") {
+    return;
+  }
+
+  const job = forumPreviewJob;
+  forumPreviewTimer = window.setTimeout(() => {
+    refreshForumPreview(job, settings);
+  }, FORUM_PREVIEW_DELAY);
+}
+
+async function refreshForumPreview(job, settings) {
+  const key = forumPreviewKey(settings);
+  let entry = forumPreviewCache.key === key ? forumPreviewCache : null;
+
+  if (!entry) {
+    const result = await optimizeForForum();
+    if (job !== forumPreviewJob || !result) {
+      return;
+    }
+    const bitmap = await createImageBitmap(result.blob);
+    const canvas = createCanvas(bitmap.width, bitmap.height);
+    getCanvasContext(canvas).drawImage(bitmap, 0, 0);
+    entry = { key, canvas, result };
+    forumPreviewCache = entry;
+  }
+
+  if (job !== forumPreviewJob) {
+    return;
+  }
+
+  state.forumPreview = entry;
+  elements.previewStage.classList.add("forum-copy");
+  // a two-tone copy is small enough to be shown at or above its own pixel size,
+  // so whole-pixel scaling keeps the cells square
+  if (entry.result.mime === "image/png") {
+    elements.previewStage.classList.add("forum-copy-exact");
+  }
+  drawPreview();
+  elements.renderMeta.textContent = buildForumCopyMeta(entry.result, settings);
+}
+
+function buildForumCopyMeta(copy, settings) {
+  const processorLabel =
+    settings.processor === "dither" ? `${settings.processor} / ${settings.ditherStyle}` : settings.processor;
+  const kind = copy.mime.replace("image/", "");
+  const loss = copy.quality == null ? "lossless" : `q ${copy.quality}`;
+  const still = state.mediaType === "gif" ? " · still frame" : "";
+
+  return `${processorLabel} - ${copy.width} x ${copy.height} ${kind} (${loss}) · octra.forum copy${still}`;
 }
 
 async function downloadForumImage() {
@@ -1859,6 +1946,7 @@ function bindEvents() {
   });
 
   elements.forumOptimize?.addEventListener("change", updateButtons);
+  elements.forumOptimize?.addEventListener("change", render);
   elements.downloadImage.addEventListener("click", downloadCanvas);
   elements.downloadText.addEventListener("click", downloadAsciiText);
   elements.preparePfp.addEventListener("click", openPfpDialog);

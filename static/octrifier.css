@@ -118,6 +118,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .canvas-stack{position:absolute;inset:0;display:none;place-items:center;padding:22px}
 .preview-stage.mode-image .canvas-stack{display:grid}
 .preview-stage.mode-image .canvas-stack canvas{display:block;min-width:0;min-height:0;max-width:100%;max-height:100%;width:auto;height:auto;background:#fff;border:1px solid var(--blue)}
+/* with the forum option on the canvas holds the octra.forum copy at its real
+   pixel size, so let the browser enlarge it in whole pixels: the 2 px dither
+   cells stay square instead of being blurred into a smooth gradient */
+.preview-stage.forum-copy-exact .canvas-stack canvas{image-rendering:pixelated}
 canvas{border-radius:0}
 pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:auto;background:#fff;border:1px solid var(--blue);color:var(--blue);font:8px/1 "SFMono-Regular",Consolas,"Liberation Mono",monospace;white-space:pre}
 .preview-stage.mode-ascii pre{display:block}

@@ -50,7 +50,16 @@ Four pages share one header and link to each other:
   returns 77 % pure blue/white, the 2 px cells 81 %, and on very fine detail the
   forum drops a 1 px export to 240 px of grey mush where the 2 px one stays at
   360 px. Hard two-tone keeps full resolution: flat colour either side of an
-  edge survives the encoder. The note under the checkbox names the format the
+  edge survives the encoder. While the option is on, the preview shows that
+  copy rather than the plain artwork: the export canvas decoded back from the
+  blob at its real pixel size (480×320 for a typical dither, the webp q 0.82 for
+  smooth art), scaled with `image-rendering: pixelated` so the 2 px cells stay
+  square, and the preview caption names the size and format
+  (`dither / ordered - 480 x 320 png (lossless) · octra.forum copy`, plus
+  `still frame` for a GIF source). The plain artwork draws at once and the copy
+  replaces it a beat later (180 ms debounce, one cached ladder run per
+  image + settings), so dragging a slider never blanks the preview. ASCII mode
+  keeps its normal preview: its output is a `<pre>` of text, not a canvas. The note under the checkbox names the format the
   current settings will produce (`lossless png` or `webp/jpeg`). The group
   heading, the hero meta and the glossary link out to octra.forum in a new tab
   (`target="_blank" rel="noopener"`), so the place the file is optimised for is
