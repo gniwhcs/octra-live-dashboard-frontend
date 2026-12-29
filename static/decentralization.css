@@ -1,0 +1,58 @@
+/* decentralization.css — the rules only this page needs. It is linked after shared.css,
+   header.css and hero.css, the same way octrifier.css is, so a page rule can
+   simply restate a shared one instead of out-specificity-ing it. The rules
+   every page shares are in base.css and shared.css; the phone table cards,
+   once copied into this file and decentralization's, are in shared.css. */
+.statbox .strip dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
+.statbox .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.statbox .cell{padding:22px 24px;min-height:140px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
+.statbox .cell:nth-child(5n+1){border-left:0}
+.statbox .cell:nth-child(-n+5){border-top:0}
+.crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18)}
+.crow .ctrack .seg{display:block;height:100%;float:left}
+.crow.bkt{grid-template-columns:110px minmax(0,1fr) 128px;align-items:center;min-height:30px}
+.crow.bkt .cname{text-align:left}
+.crow.bkt .bktrails{grid-area:track;display:flex;flex-direction:column;gap:2px}
+.crow.bkt .bktrails .ctrack{height:9px}
+.topkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
+.topkstrip div{padding:6px 12px;border-left:1px dotted var(--blue)}
+.topkstrip div:first-child{border-left:0}
+.topkstrip span{display:block;font:10px "DM Mono",monospace;color:var(--muted);text-transform:lowercase}
+.topkstrip strong{display:block;font:500 18px "DM Mono",monospace;margin-top:2px}
+.topkstrip .tkbar{display:block;height:4px;margin-top:6px;background:rgba(0,0,219,.10);border-radius:1px;overflow:hidden}
+.topkstrip .tkbar b{display:block;height:100%;background:var(--blue)}
+@media(max-width:680px){.topkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.topkstrip div:nth-child(4n+1){border-left:0}.topkstrip div:nth-child(n+5){border-top:1px dotted var(--blue)}}
+#trendplot[hidden]{display:none}
+/* the BOOTSTRAP kpi label sits in a .k cell whose rule lowercases its text */
+.uc{text-transform:uppercase}
+.up{color:#b35c00}
+.down{color:#007834}
+.flat{color:var(--muted)}
+.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px}
+.topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
+.topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
+.topk button.on{background:var(--blue);color:#fff}
+.cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
+/* the summary is prose, not a flex row: reusing .cmpsort made every inline node
+   a flex item and scattered the sentence across the panel */
+.cmpsum{font:10px/1.7 DM Mono,monospace;color:var(--muted);margin-bottom:10px;overflow-wrap:anywhere}
+.cmpsum b{color:var(--ink);font-weight:500}
+.cmpsort button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:3px 8px;cursor:pointer}
+.cmpsort button.on{background:var(--blue);color:#fff}
+.cmprow{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) 44px;gap:10px;align-items:center;font:11px DM Mono,monospace;min-height:20px}
+.cmprow .nm{text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmprow .tr{height:12px;background:rgba(0,0,219,.07);border-radius:1px;overflow:hidden}
+.cmprow .fl{display:block;height:100%;background:#8f8fff}
+.cmprow.octra .nm{color:#b35c00;font-weight:600}
+.cmprow.pow .fl{background:#8a8a8a}
+.cmprow.pow .nm{color:var(--muted)}
+.cmprow.octra .fl{background:#b35c00}
+.cmprow .vv{text-align:right;font-variant-numeric:tabular-nums}
+.cmprow.octra .vv{color:#b35c00;font-weight:600}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-section);align-items:stretch}
+.lorenz-wrap svg{width:100%;height:auto;display:block}
+@media(max-width:1100px){.grid2{grid-template-columns:1fr}}
+.star{color:#b35c00;font-size:11px}
+tr.own .star{display:inline}
+@media(max-width:1050px){.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+5){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}/* five tiles over two columns leaves the last one alone in its row: span it, so the dotted rule above it runs the full width instead of stopping at the column divider */.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}/* same two-column rhythm as the KPI grid below it: the 5 tiles sit in pairs and the last one spans the row, so every divider lands on the same x as the grid's */.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}.statbox .strip dl>div:last-child:nth-child(2n+1){grid-column:1/-1;border-left:0}}
+@media(max-width:680px){.statbox .cell{min-height:120px;padding:18px 16px}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl small{white-space:normal}}

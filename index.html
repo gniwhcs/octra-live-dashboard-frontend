@@ -3,39 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Live status of the node dashboard for the SCHNODE validator: epoch, voting weight, consensus round, rewards and host health.">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Live status of the octra SCHNODE validator: epoch, voting weight, consensus round, rewards and host health.">
-  <title>octra network — schnode validator node</title>
+  <title>octra network — node dashboard</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-  <link rel="stylesheet" href="static/style.css?v=136">
-  <style>/* same 10px line box as the single-note tile next to it, and the same 4px top
-   margin its note has, so the two tiles keep one vertical rhythm */
-.host-panel .gauge-stats .uptime-notes{display:block;font-style:normal;white-space:nowrap;font-size:var(--t-micro);line-height:normal;margin-top:4px}
-.host-panel .gauge-stats .uptime-notes i{margin-top:0}
-.host-panel .gauge-stats .uptime-notes i:not([hidden]){display:inline}
-.host-panel .gauge-stats .uptime-notes i:not([hidden])+i:not([hidden])::before{content:" · "}
-@media(max-width:680px){.host-panel .gauge-stats .uptime-notes{letter-spacing:-.02em}}</style>
-<link rel="stylesheet" href="static/header.css?v=25">
+  <link rel="stylesheet" href="static/base.css?v=1">
+  <link rel="stylesheet" href="static/style.css?v=137">
+  <link rel="stylesheet" href="static/header.css?v=26">
   <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body>
-  <div class="noise"></div>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="/" title="SCHNODE dashboard">
+      <a class="brand" href="/" title="node dashboard">
         <img class="brand-logo" src="static/logo.svg?v=1" alt="">
         <div><h1>octra</h1><p>node dashboard</p></div></a>
       <div class="top-actions">
         <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="statusbox" id="statusbox">
-          <span class="status-live"><span class="live-dot" id="live-dot"></span><span id="connection">connecting</span></span>
+          <span class="status-live" role="status"><span class="live-dot" id="live-dot"></span><span id="connection">CONNECTING</span></span>
           <span id="srcbadge" hidden></span>
           <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
         </div>
         <div class="menu">
           <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
           <nav class="top-nav" id="top-nav" hidden aria-label="pages">
-            <a href="/" class="here" aria-current="page">SCHNODE dashboard</a>
+            <a href="/" class="here" aria-current="page">node dashboard</a>
             <a href="/performance">performance</a>
             <a href="/decentralization">decentralization</a>
             <a href="/octrifier">octrifier</a>
@@ -47,7 +40,7 @@
     <section class="hero" id="network">
       <div class="hero-copy">
         <div class="eyebrow" id="role-label">mainnet &middot; validator</div>
-        <h2>octra schnode</h2>
+        <h2>node dashboard</h2>
         <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
         <div class="hero-meta">
           <div class="meta-item"><span>recent cadence</span><strong id="recent-cadence">—</strong><small>median · p95 <span id="recent-cadence95">—</span></small></div>
@@ -63,7 +56,7 @@
       <div class="validator-identity">
         <span class="validator-pulse"></span>
         <div class="validator-status-copy"><strong id="validator-status">checking validator membership</strong><small id="voting-status">reading consensus state</small></div>
-        <div class="validator-address"><div class="validator-address-row"><span id="address">loading node identity…</span><button id="copy" title="Copy address">copy</button></div><div class="validator-wallet"><span>wallet</span><b id="wallet-balance">—</b><span>OCT</span></div></div>
+        <div class="validator-address"><div class="validator-address-row"><span id="address">loading node identity…</span><button id="copy" title="copy address">copy</button></div><div class="validator-wallet"><span>wallet</span><b id="wallet-balance">—</b><span>OCT</span></div></div>
       </div>
       <dl>
         <div class="reward-stat"><dt>lifetime rewards</dt><dd><span id="total-rewards">—</span> OCT</dd><small>full validator history</small></div>
@@ -93,7 +86,7 @@
         </div>
         <div class="cpu-graph">
           <div class="cpu-graph-head"><div><span>cpu usage</span><small>rolling 60-second utilization</small></div><strong id="cpu-pct">—</strong></div>
-          <canvas id="cpu-chart" aria-label="CPU usage over the last 60 seconds"></canvas>
+          <canvas id="cpu-chart" role="img" aria-label="CPU usage over the last 60 seconds"></canvas>
           <div class="cpu-axis"><span>60s ago</span><span>now</span></div>
         </div>
       </article>
@@ -103,7 +96,7 @@
       <div class="panel-title"><div><span>rank trend</span><small>this node's rank and its 4 h average in the /performance ranking · half-hourly, last 7 days</small></div></div>
       <div class="panel-body">
         <div class="legend" id="ranktrendlegendkey"><span><i class="line"></i>rank, lower is better</span><span id="ranktrendlegend-avg"><i class="dash c-orange"></i>4 h average, dashed</span></div>
-        <svg id="ranktrend" viewBox="0 0 1000 200"></svg>
+        <svg id="ranktrend" role="img" aria-label="This node's rank in the performance table, lower is better, half-hourly over the last 7 days, with its 4 h average dashed" viewBox="0 0 1000 200"></svg>
         <div class="trendfoot" id="ranktrendfoot"></div>
       </div>
     </section>
@@ -129,7 +122,7 @@
         <div><dt>quorum</dt><dd>validators whose combined weight finalizes an epoch, ⅔ of stake.</dd></div>
         <div><dt>rank trend</dt><dd>this node's place in /performance, half-hourly for a week; dashed = its 4 h average, lower is better.</dd></div>
         <div><dt>reachable validators</dt><dd>set members heard from in the last two minutes; below quorum an epoch cannot finalize.</dd></div>
-        <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5 % tail); a sustained rise means the chain is slowing.</dd></div>
+        <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5% tail); a sustained rise means the chain is slowing.</dd></div>
         <div><dt>round</dt><dd>retry counter inside one epoch: 0 unless a failed round made the epoch re-run.</dd></div>
         <div><dt>validator status</dt><dd>in the active set, scheduled for the next set change, or only observing.</dd></div>
         <div><dt>voting enabled</dt><dd>this node is casting consensus votes, not just sitting in the set; silent members still count.</dd></div>
@@ -144,8 +137,8 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/common.js?v=16"></script>
-  <script src="static/script.js?v=64"></script>
-<script src="static/anim.js?v=2"></script>
+  <script src="static/common.js?v=17"></script>
+  <script src="static/script.js?v=65"></script>
+  <script src="static/anim.js?v=2"></script>
 </body>
 </html>

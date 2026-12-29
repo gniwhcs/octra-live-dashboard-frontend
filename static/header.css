@@ -1,8 +1,8 @@
-/* shared header — used by index.html, performance.html and decentralization.html */
+/* shared header — used by all four pages */
 :root{--gutter:clamp(14px,5.8vw,60px);--gap-section:clamp(10px,1.4vh,20px)}
 .shell{width:min(1440px,calc(100% - var(--gutter)*2));margin:auto}
 
-/* --- one section rhythm, one source of truth, all three pages ---
+/* --- one section rhythm, one source of truth, every page ---
    The node page spaced its blocks with a flex gap on .shell, while the two
    sub-pages spaced them with a 20px margin-bottom on .panel/.statbox/.grid2 and
    had no gap at all between the top bar and the hero or between the hero and
@@ -15,7 +15,7 @@
 .shell{display:flex;flex-direction:column;gap:var(--gap-section);min-height:100dvh}
 .shell>*{flex:none}
 .shell>footer{margin-top:auto}
-/* --- one type scale, declared once for all three pages ---
+/* --- one type scale, declared once for every page ---
    The monospace scale is a single ladder that every page reads from, instead of
    each page growing its own numbers. Two pages had drifted: the top strip's
    label and caption were 11px on the node page and 10px on the sub-pages, the
@@ -118,8 +118,12 @@ a.brand:hover h1{opacity:.75}
 .statusbox #srcbadge{color:var(--muted);text-transform:lowercase}
 .statusbox #srcbadge[hidden]{display:none}
 .statusbox .clock{font:11px DM Mono,monospace;color:var(--blue);padding-right:12px}
+/* one dot, four states, written by renderConnection (common.js): green for a
+   fresh answer, amber for degraded or a cached one, red for offline. Amber is
+   the bare dot's colour too, so the pill is amber before the first poll. */
 .live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:8px}
 .live-dot.online{background:var(--good)}
+.live-dot.warn{background:var(--warn)}
 .live-dot.offline{background:var(--bad)}
 
 /* laptop-height screens: bar shrinks with the viewport so the board stays above the fold */
@@ -238,7 +242,7 @@ svg{display:block;width:100%;height:auto}
 .trendfoot{font:10px/1.5 "DM Mono",monospace;color:var(--muted);margin-top:8px}
 @media(max-width:680px){.panel-body{padding:14px 16px 18px}}
 
-/* glossary — shared by all three pages so a legend looks the same everywhere.
+/* glossary — shared by every page so a legend looks the same everywhere.
    It is a <details>: one summary line until the reader opens it, and the open
    state is remembered across pages (common.js). */
 .glossary{border:1px solid var(--blue);border-radius:0;margin:0;padding:0}
@@ -286,12 +290,16 @@ svg{display:block;width:100%;height:auto}
 .more-btn:hover{background:rgba(0,0,255,.04);color:var(--ink)}
 .more-btn:focus-visible{outline:1px dotted var(--blue);outline-offset:-3px}
 .more-btn[hidden]{display:none}
-/* footer — one design for all three pages. It lived three times before (each
+/* footer — one design for every page. It lived three times before (each
    page had its own rules, and the index page's were spread across style.css),
    so the same line rendered at three sizes and could drift apart again. Now a
    single block: three slots on one row, wrapping on phones. */
 footer{display:flex;justify-content:space-between;gap:16px;padding:22px 0;font:10px DM Mono,monospace;color:var(--blue);text-transform:lowercase;flex-wrap:wrap}
 footer b{color:var(--ink);font-weight:500}
+/* the footer's lowercase is for the prose around it; UTC is an initialism and
+   reads the same in the clock above and in the build stamp (common.js writes
+   it uppercase, so the rule must not lower it back) */
+footer time{text-transform:none}
 footer a{color:var(--blue);text-decoration:none;border-bottom:1px dotted currentColor}
 footer a:hover{opacity:.65}
 /* the build stamp is one logical line made of several inline pieces */

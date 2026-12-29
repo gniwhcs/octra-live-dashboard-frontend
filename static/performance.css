@@ -1,0 +1,82 @@
+/* performance.css — the rules only this page needs. It is linked after shared.css,
+   header.css and hero.css, the same way octrifier.css is, so a page rule can
+   simply restate a shared one instead of out-specificity-ing it. The rules
+   every page shares are in base.css and shared.css; the phone table cards,
+   once copied into this file and decentralization's, are in shared.css. */
+.statbox .strip dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+/* the scoring-window note can run long once some rows are measured further
+   back; let it wrap instead of clipping at the edge of the strip */
+#winitem{flex-wrap:wrap}
+#winitem small{white-space:normal;min-width:0}
+/* the scoring-window note plus the cadence fact need ~780px of column, so the
+   hero strip (header.css) stacks at this much wider threshold on this page and
+   drops the dotted divider instead of letting the second fact wrap under it */
+@container (max-width:840px){
+  .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
+  .hero-meta .meta-item{padding:0;border-left:0}
+  .hero-meta .meta-item span{min-width:88px}
+}
+/* six tiles, three columns: two full rows, so the dotted rules form an
+   unbroken grid. The figures the hero row above already prints (median score,
+   validator set, window length) are folded into these tiles as subtext
+   instead of repeating them as their own cells. */
+.statbox .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.statbox .cell{padding:22px 24px;min-height:132px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
+.statbox .cell:nth-child(3n+1){border-left:0}
+.statbox .cell:nth-child(-n+3){border-top:0}
+.crow .cname .chip.boot{border-color:#0f6f6f;color:#0f6f6f}
+.crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18);z-index:2;pointer-events:none}
+.crow .ctrack .seg{display:block;height:100%;float:left;position:relative;z-index:1}
+.bootlegend{display:inline-block;color:#0f6f6f;border:1px solid #0f6f6f;padding:1px 7px;font:10px "DM Mono",monospace;white-space:nowrap;letter-spacing:.02em}
+.bootlegend[hidden]{display:none}
+/* the chips the ranking rows carry get their own key in the panel header:
+   on a wide screen it sits right of the description, on a phone it wraps below it */
+.panel-title.rankhead{flex-wrap:wrap;gap:10px 24px}
+.rankhead>div{flex:1 1 280px;min-width:0}
+.rankhead .bootlegend{flex:none;align-self:flex-start}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{text-decoration:underline}
+th.sortable.on{color:var(--ink)}
+/* combined chart: stacked component bar + a dark marker for the final score */
+.crow .ctrack .cmark{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.5px;z-index:4;pointer-events:none;background:linear-gradient(90deg,#fff 0 20%,#111 20% 80%,#fff 80%)}
+th .arrow{display:inline-block;margin-left:4px;opacity:.35;font-size:9px}
+th.sortable.on .arrow{opacity:1}
+/* the NEW chip is an initialism too; scoped to this page so the comparison
+   chart's privacy chip (also class "chip new") keeps its lowercase word */
+.chip.new,.chip.new.own{text-transform:uppercase}
+.chip.boot.own{background:#0f6f6f;color:#fff}
+td .rk{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+td .rk em{font-style:normal;font-size:9px;color:var(--muted)}
+td .rk em.up{color:var(--good)}
+td .rk em.down{color:var(--bad)}
+/* data-source badge next to the connection pill (local node vs public RPC) */
+.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px;letter-spacing:.02em;white-space:nowrap}
+/* low-confidence flag: the score rests on a thin sample */
+.chip.lowconf{border:1px dashed #696969;color:#696969;text-transform:lowercase}
+/* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
+/* tap-to-expand detail strip: ten facts in a fixed five-column grid, so the
+   two rows are always full. The previous rules were worse in opposite
+   directions: repeat(auto-fit,minmax(150px,1fr)) gave seven or eight columns
+   and left the last two facts orphaned on a second row, and one cell per table
+   column lined the facts up under the headers but stacked three figures in the
+   narrow sealed/exp column, so the strip ran five lines tall with most columns
+   empty. */
+tr.detailrow td{background:var(--soft);border-bottom:1px dotted var(--blue);padding:10px clamp(8px,1.5vw,24px)}
+tr.detailrow dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 18px;margin:0}
+tr.detailrow dl>div{min-width:0}
+tr.detailrow dt{font:9px "DM Mono",monospace;color:var(--blue);text-transform:lowercase}
+tr.detailrow dd{margin:1px 0 0;font:10px/1.35 "DM Mono",monospace;color:var(--ink);white-space:normal}
+td .xbtn{display:inline-block;border:1px solid var(--blue);background:var(--surface);color:var(--blue);font:10px "DM Mono",monospace;line-height:1;padding:3px 6px;cursor:pointer;border-radius:1px}
+td .xbtn:hover{background:var(--blue);color:#fff}
+tr.openrow td{background:var(--soft)}
+/* note line under a panel */
+.panel-note{font:10px/1.5 "DM Mono",monospace;color:var(--muted);padding:10px 24px 12px;border-bottom:1px dotted var(--blue)}
+.panel-note b{color:var(--ink);font-weight:500}
+.panel-note[hidden]{display:none}
+@media(max-width:1050px){.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(3n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+3){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}}
+@media(max-width:680px){
+  /* the detail strip is one <td>: two columns here instead of five */
+  tr.detailrow td{display:block;padding:10px 16px}
+  tr.detailrow dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+}
+@media(max-width:680px){.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .grid .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .grid .cell:nth-child(2n){border-left:1px dotted var(--blue) !important}.statbox .grid .cell:nth-child(-n+2){border-top:0}/* a two-line label on a half-width tile must not push its value below the neighbour's */.statbox .grid .cell .k{min-height:2.4em}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl>div:nth-child(2n+1){border-left:0}.statbox .strip dl>div:nth-child(-n+2){border-top:0}.statbox .strip dl small{white-space:normal}.panel-note{padding:10px 16px 12px}}

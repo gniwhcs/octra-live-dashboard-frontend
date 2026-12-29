@@ -174,7 +174,17 @@ pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:aut
   button{min-height:40px}
 }
 
-/* --- hero: this page has no status card, so the copy takes the whole row --- */
+/* --- hero: this page has no status card, so the copy takes the whole row ---
+   The title is sized off the copy column (hero.css: 11.6cqi), and on the three
+   data pages that column is the row minus the 410px card and its 64px gap —
+   686px of 1160px at 1280px. Here the copy is the whole row, so the same
+   measure is derived from the row instead: 11.6% of (row - 474px). The title
+   then sits at the 79.6px it has on the other pages instead of the 96px the
+   full-width cqi produced, and the meta line still spans the row. Below the
+   stacking breakpoint every page's copy is full width and hero.css's 13cqi
+   rule applies to all four alike. */
 .hero{grid-template-columns:minmax(0,1fr)}
-.hero h2{font-size:clamp(38px,min(11.6cqi,10.8vh),96px)}
+@media(min-width:1000px){
+  .hero h2{font-size:clamp(38px,min(calc((100cqw - 474px)*.116),10.8vh),120px)}
+}
 .hero-meta .meta-item small{white-space:normal}

@@ -1,27 +1,10 @@
-/* shared by performance.html and decentralization.html: the ~100 rules that
-   were byte-identical in both inline <style> blocks (hero, statbox, panel,
-   sync card, table, chips, charts). Kept in one file so the two pages cannot
-   drift apart; page-specific rules stay inline in each page. */
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,100..1000&display=swap');
-:root{
-  --bg:#fff; --surface:#fff; --soft:#f4f5ff; --ink:#161616; --muted:#696969;
-  --blue:#0000db; --blue2:#1737f7; --line:#0000db; --good:#007834; --warn:#c56700; --bad:#bc0019;
-}
-*{box-sizing:border-box}
-html{background:var(--bg);color:var(--ink);font-family:var(--font-sans)}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
-/* layout, rhythm and base padding come from header.css; only the pieces unique
-   to the two sub-pages stay here */
-.shell{padding:38px 0 28px}
-
-@property --pct{syntax:'<number>';inherits:false;initial-value:50}
-.validator-strip{display:block;border:1px solid var(--blue);padding:0;color:var(--blue)}
-.validator-strip dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
-.validator-strip dl>div{padding:18px clamp(10px,1.5vw,20px);border-left:1px dotted currentColor;min-width:0;min-height:96px;display:flex;flex-direction:column;justify-content:center}
-.validator-strip dl>div:first-child{border-left:0}
-.validator-strip dt{font-family:var(--font-mono);text-transform:lowercase}
-.validator-strip dd{font-family:var(--font-mono);margin:7px 0 0;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.validator-strip dl small{display:block;font-family:var(--font-mono);margin-top:6px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* shared by performance.html, decentralization.html and octrifier.html: the
+   78 rules those three pages share (statbox, tables, chips, charts, the
+   phone table cards). Kept in one file so the pages cannot drift apart; each
+   page's own rules sit in its own stylesheet (performance.css,
+   decentralization.css, octrifier.css) linked after header.css and hero.css.
+   The font import, the colour tokens and the element rules every page needs
+   are in base.css, which is linked first. */
 .statbox{border:1px solid var(--blue);background:var(--surface)}
 .statbox .strip{background:var(--blue);color:#fff;border-bottom:1px dotted var(--blue)}
 .statbox .strip dl>div{padding:16px clamp(10px,1.4vw,20px);border-left:1px dotted currentColor;min-width:0;min-height:88px;display:flex;flex-direction:column;justify-content:center}
@@ -57,10 +40,6 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
   .chartaxis .ticks{display:none}
   .chartaxis .chartlegend{grid-column:1;grid-row:auto}
 }
-.panel{background:var(--surface);border:1px solid var(--blue);min-width:0}
-.panel-title{display:flex;align-items:center;justify-content:space-between;min-height:96px;padding:21px 24px;border-bottom:1px dotted var(--blue)}
-.panel-title>div>span{display:block;font-size:15px;font-weight:750;color:var(--blue);text-transform:lowercase}
-.panel-title small{display:block;color:var(--muted);font:10px DM Mono;margin-top:5px}
 /* .panel-body, .legend, .lbl, .trendfoot and the bare `svg` rule now live in
    header.css: the node page plots a trend too, and it does not load this file.
    One definition, all three pages. */
@@ -159,7 +138,22 @@ tr.own td.addr{color:#b35c00;font-weight:500}
 .chip.boot{border-color:#0f6f6f;color:#0f6f6f;font-weight:500;text-transform:uppercase}
 tr.newrow td{color:var(--muted)}
 tr.newrow td.addr{color:var(--muted)}
-.newtag{display:inline-block;margin-left:7px;padding:1px 6px;border:1px dashed var(--ink);color:var(--ink);font:9px "DM Mono",monospace;text-transform:uppercase;letter-spacing:.06em;vertical-align:2px}
+@media(max-width:680px){
+  .table-wrap{overflow-x:visible}
+  table,thead,tbody,tr,td{display:block;width:auto}
+  thead{display:none}
+  tbody tr{border-bottom:1px dotted var(--blue);padding:10px 0}
+  tbody tr:last-child{border-bottom:0}
+  tbody td{border:0;padding:3px 16px;display:flex;justify-content:space-between;gap:12px;white-space:normal;max-width:none}
+  tbody td::before{content:attr(data-label);font:10px "DM Mono",monospace;color:var(--blue);text-transform:lowercase;flex:none}
+  tbody td.n{text-align:right}
+  tbody td.addr{display:block;padding:2px 16px 6px;font-size:11px;overflow:visible;text-overflow:clip;white-space:normal;word-break:break-all}
+  tbody td.addr::before{content:attr(data-label);display:block;margin-bottom:2px}
+  tbody td[data-label="#"]{display:none}
+  tbody tr.own td{background:transparent}
+  tbody tr.own{border-left:3px solid #b35c00;background:#fff7e6;padding-left:0}
+  tbody tr.newrow{background:rgba(23,55,247,.03)}
+}
 @media(max-width:680px){tr.own td{background:#fff7e6}}
 /* the bar is a visual cue, not a measurement: capped so the percentage next to
    it sets the column width (it was up to 50px wide, which is what pushed the

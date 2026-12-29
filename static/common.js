@@ -1,4 +1,5 @@
-// Helpers shared by all three pages (index, performance, decentralization).
+// Helpers shared by all four pages (index, performance, decentralization,
+// octrifier).
 //
 // Each page used to define its own copy of these: they were byte-identical for
 // usdPrice, and carried small drifts for the clock, the build stamp and the
@@ -6,8 +7,9 @@
 // `octShort` were the same function under two names). Every drift had to be
 // found twice, so they live here once.
 
-// one refresh cadence for all three pages; the footer prints this same value so
-// the label can never drift from what the poller actually does
+// one refresh cadence for the three data pages; the footer prints this same
+// value so the label can never drift from what the poller actually does. The
+// ticker polls on its own 30 s cadence (startPriceTicker / startSnapshotTicker).
 const REFRESH_MS = 6000;
 
 const elements = new Map();
@@ -118,8 +120,29 @@ function startPriceTicker() {
   setInterval(refreshPrice, 30000);
 }
 
+// /octrifier has no API of its own: the ticker and the header's connection and
+// source read-outs are its whole use of the snapshot, so they take the same
+// poll, the same 30 s cadence and the same state mapping as the three data
+// pages instead of a second copy of this loop in the page.
+function startSnapshotTicker(localTitle) {
+  async function poll() {
+    try {
+      const res = await fetch('/api/snapshot', {cache: 'no-store'});
+      if (!res.ok) throw new Error(res.status);
+      const data = await res.json();
+      renderPrice(data.price);
+      renderConnection(data.online === false ? 'degraded' : 'live');
+      renderSourceBadge(data.source, localTitle);
+    } catch (e) {
+      renderConnection('offline');
+    }
+  }
+  poll();
+  setInterval(poll, 30000);
+}
+
 // Footer build stamp — the same three facts the node dashboard prints, so all
-// three pages end with one identical source line.
+// pages that have a build line end with one identical source line.
 function renderRelease(release, networkVersion) {
   if (release) {
     if (release.repo && $('release-repo')) $('release-repo').textContent = release.repo;
@@ -132,7 +155,7 @@ function renderRelease(release, networkVersion) {
         const when = new Date(release.commit_at);
         if (!Number.isNaN(when.getTime())) {
           at.dateTime = release.commit_at;
-          at.textContent = when.toISOString().slice(0, 16).replace('T', ' ') + ' utc';
+          at.textContent = when.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
         }
       } else {
         at.textContent = '—';
@@ -207,14 +230,23 @@ function renderSourceBadge(source, localTitle) {
   sb.hidden = false;
 }
 
-// The connection pill + dot. The index page has a three-way state (live /
-// degraded / offline); the two secondary pages only ever see live-or-stale.
-function renderConnection(elementId, dotId, state) {
-  const label = state === 'live' ? 'LIVE' : state === 'degraded' ? 'DEGRADED' : 'OFFLINE';
-  const dotClass = state === 'live' ? 'online' : 'offline';
-  const el = $(elementId);
-  if (el) el.textContent = label;
-  const dot = $(dotId);
+// The connection pill + dot, one implementation for all four pages: the ids
+// are the same everywhere (connection / live-dot) and so is the vocabulary.
+//   live      green   the answer in front of you is fresh
+//   degraded  amber   an answer, but the node reports a problem with it
+//   stale     amber   an answer, but the API served a cached one (the footer
+//                     says "cached" for the same fact, so the label does too)
+//   offline   red     no answer
+// The label and the dot are written together, so they cannot disagree.
+function renderConnection(state) {
+  const known = state === 'live' || state === 'degraded' || state === 'stale' ? state : 'offline';
+  const label = {live: 'LIVE', degraded: 'DEGRADED', stale: 'CACHED', offline: 'OFFLINE'}[known];
+  const dotClass = known === 'live' ? 'online' : known === 'offline' ? 'offline' : 'warn';
+  const el = $('connection');
+  // only touch the text when the state really changed: the pill is a live
+  // region, and re-setting the same text on every 6 s poll would re-announce it
+  if (el && el.textContent !== label) el.textContent = label;
+  const dot = $('live-dot');
   if (dot) dot.className = 'live-dot ' + dotClass;
 }
 
@@ -410,7 +442,7 @@ function drawRankTrend(trend, ids) {
 // may append its own reading of the figure with data-def-extra, so the shared
 // sentence cannot drift again.
 const SHARED_DEFS = {
-  'recent cadence': "median gap of the last 24 finalized epochs and its p95 (slow 5 % tail); a sustained rise means the chain is slowing.",
+  'recent cadence': "median gap of the last 24 finalized epochs and its p95 (slow 5% tail); a sustained rise means the chain is slowing.",
   'bootstrap': "opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.",
   'attributed epochs': "window epochs sealed by a validator still in the set; expected and seal shares are normalised to it.",
   'quorum / f': "quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.",

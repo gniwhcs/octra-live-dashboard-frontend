@@ -520,11 +520,11 @@ function update(data) {
   // Estimated APY: what the validator's lifetime rewards come to as a yearly
   // rate on its bond. Lifetime rewards are the only sample long enough to
   // average over - the 2,000-epoch window can catch a single daily
-  // validator-share payout (46 OCT in 3 h here, an apparent 40 %/yr) and
+  // validator-share payout (46 OCT in 3 h here, an apparent 40%/yr) and
   // reads nothing at all in the hours between. Annualising uses the wall time
   // the bond has actually been in place (snapshot performance.bonded_seconds,
   // measured off the epoch index) rather than the recent 24-epoch cadence: that
-  // cadence swings 4.1-4.9 s, which moved this figure between 3.4 % and 4.1 %
+  // cadence swings 4.1-4.9 s, which moved this figure between 3.4% and 4.1%
   // on every poll. The cadence-based number is still worth showing in the
   // tooltip, because on a chain that has sped up it is the better forecast.
   const bondOct = enrollment.bond ? Number(enrollment.bond) / 1e6 : NaN;
@@ -589,8 +589,10 @@ function update(data) {
     netVersion.hidden = !version;
   }
   // three states on this page (live / degraded / offline); the shared helper
-  // writes the label and the dot together so the two cannot disagree
-  renderConnection('connection', 'live-dot', data.stale ? 'offline' : data.online ? 'live' : 'degraded');
+  // writes the label and the dot together so the two cannot disagree. The
+  // snapshot has no `stale` field — a cached answer is still answered here by
+  // /api/snapshot itself, which is why the index page has never printed one.
+  renderConnection(data.online ? 'live' : 'degraded');
   renderSourceBadge(data.source, "reading this node's local Octra RPC");
 }
 
@@ -609,7 +611,7 @@ async function refresh() {
     update(await response.json());
   } catch (error) {
     if (error.name === 'AbortError') return;
-    renderConnection('connection', 'live-dot', 'offline');
+    renderConnection('offline');
   } finally {
     if (inflight === controller) inflight = null;
   }

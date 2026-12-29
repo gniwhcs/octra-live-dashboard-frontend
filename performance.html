@@ -1,126 +1,35 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Validator performance for the octra active set: sealed epochs against stake weight, consistency, throughput and rank.">
-<meta name="theme-color" content="#ffffff">
-<title>octra network — validator performance</title>
-<link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="static/shared.css?v=4">
-<style>.statbox .strip dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
-/* the scoring-window note can run long once some rows are measured further
-   back; let it wrap instead of clipping at the edge of the strip */
-#winitem{flex-wrap:wrap}
-#winitem small{white-space:normal;min-width:0}
-/* the scoring-window note plus the cadence fact need ~780px of column, so the
-   hero strip (header.css) stacks at this much wider threshold on this page and
-   drops the dotted divider instead of letting the second fact wrap under it */
-@container (max-width:840px){
-  .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
-  /* header.css is linked after this block, so beat its .meta-item rule on
-     specificity, not on order */
-  .hero-meta .meta-item{padding:0;border-left:0}
-  .hero-meta .meta-item span{min-width:88px}
-}
-/* six tiles, three columns: two full rows, so the dotted rules form an
-   unbroken grid. The figures the hero row above already prints (median score,
-   validator set, window length) are folded into these tiles as subtext
-   instead of repeating them as their own cells. */
-.statbox .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-.statbox .cell{padding:22px 24px;min-height:132px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
-.statbox .cell:nth-child(3n+1){border-left:0}
-.statbox .cell:nth-child(-n+3){border-top:0}
-.crow .cname .chip.boot{border-color:#0f6f6f;color:#0f6f6f}
-.crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18);z-index:2;pointer-events:none}
-.crow .ctrack .seg{display:block;height:100%;float:left;position:relative;z-index:1}
-.bootlegend{display:inline-block;color:#0f6f6f;border:1px solid #0f6f6f;padding:1px 7px;font:10px "DM Mono",monospace;white-space:nowrap;letter-spacing:.02em}
-.bootlegend[hidden]{display:none}
-/* the chips the ranking rows carry get their own key in the panel header:
-   on a wide screen it sits right of the description, on a phone it wraps below it */
-.panel-title.rankhead{flex-wrap:wrap;gap:10px 24px}
-.rankhead>div{flex:1 1 280px;min-width:0}
-.rankhead .bootlegend{flex:none;align-self:flex-start}
-th.sortable{cursor:pointer;user-select:none}
-th.sortable:hover{text-decoration:underline}
-th.sortable.on{color:var(--ink)}
-/* combined chart: stacked component bar + a dark marker for the final score */
-.crow .ctrack .cmark{position:absolute;top:0;bottom:0;width:5px;margin-left:-2.5px;z-index:4;pointer-events:none;background:linear-gradient(90deg,#fff 0 20%,#111 20% 80%,#fff 80%)}
-th .arrow{display:inline-block;margin-left:4px;opacity:.35;font-size:9px}
-th.sortable.on .arrow{opacity:1}
-/* the NEW chip is an initialism too; scoped to this page so the comparison
-   chart's privacy chip (also class "chip new") keeps its lowercase word */
-.chip.new,.chip.new.own{text-transform:uppercase}
-.chip.boot.own{background:#0f6f6f;color:#fff}
-td .rk{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.15}
-td .rk em{font-style:normal;font-size:9px;color:var(--muted)}
-td .rk em.up{color:var(--good)}
-td .rk em.down{color:var(--bad)}
-/* data-source badge next to the connection pill (local node vs public RPC) */
-.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px;letter-spacing:.02em;white-space:nowrap}
-/* low-confidence flag: the score rests on a thin sample */
-.chip.lowconf{border:1px dashed #696969;color:#696969;text-transform:lowercase}
-/* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
-/* tap-to-expand detail strip: ten facts in a fixed five-column grid, so the
-   two rows are always full. The previous rules were worse in opposite
-   directions: repeat(auto-fit,minmax(150px,1fr)) gave seven or eight columns
-   and left the last two facts orphaned on a second row, and one cell per table
-   column lined the facts up under the headers but stacked three figures in the
-   narrow sealed/exp column, so the strip ran five lines tall with most columns
-   empty. */
-tr.detailrow td{background:var(--soft);border-bottom:1px dotted var(--blue);padding:10px clamp(8px,1.5vw,24px)}
-tr.detailrow dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 18px;margin:0}
-tr.detailrow dl>div{min-width:0}
-tr.detailrow dt{font:9px "DM Mono",monospace;color:var(--blue);text-transform:lowercase}
-tr.detailrow dd{margin:1px 0 0;font:10px/1.35 "DM Mono",monospace;color:var(--ink);white-space:normal}
-td .xbtn{display:inline-block;border:1px solid var(--blue);background:var(--surface);color:var(--blue);font:10px "DM Mono",monospace;line-height:1;padding:3px 6px;cursor:pointer;border-radius:1px}
-td .xbtn:hover{background:var(--blue);color:#fff}
-tr.openrow td{background:var(--soft)}
-/* note line under a panel */
-.panel-note{font:10px/1.5 "DM Mono",monospace;color:var(--muted);padding:10px 24px 12px;border-bottom:1px dotted var(--blue)}
-.panel-note b{color:var(--ink);font-weight:500}
-.panel-note[hidden]{display:none}
-@media(max-width:1050px){.shell{width:calc(100% - 48px)}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(3n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+3){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}}
-@media(max-width:680px){
-  /* the detail strip is one <td>: two columns here instead of five */
-  tr.detailrow td{display:block;padding:10px 16px}
-  tr.detailrow dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
-  .table-wrap{overflow-x:visible}
-  table,thead,tbody,tr,td{display:block;width:auto}
-  thead{display:none}
-  tbody tr{border-bottom:1px dotted var(--blue);padding:10px 0}
-  tbody tr:last-child{border-bottom:0}
-  tbody td{border:0;padding:3px 16px;display:flex;justify-content:space-between;gap:12px;white-space:normal;max-width:none}
-  tbody td::before{content:attr(data-label);font:10px "DM Mono",monospace;color:var(--blue);text-transform:lowercase;flex:none}
-  tbody td.n{text-align:right}
-  tbody td.addr{display:block;padding:2px 16px 6px;font-size:11px;overflow:visible;text-overflow:clip;white-space:normal;word-break:break-all}
-  tbody td.addr::before{content:attr(data-label);display:block;margin-bottom:2px}
-  tbody td[data-label="#"]{display:none}
-  tbody tr.own td{background:transparent}
-  tbody tr.own{border-left:3px solid #b35c00;background:#fff7e6;padding-left:0}
-  tbody tr.newrow{background:rgba(23,55,247,.03)}
-}
-@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .grid .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .grid .cell:nth-child(2n){border-left:1px dotted var(--blue) !important}.statbox .grid .cell:nth-child(-n+2){border-top:0}/* a two-line label on a half-width tile must not push its value below the neighbour's */.statbox .grid .cell .k{min-height:2.4em}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl>div:nth-child(2n+1){border-left:0}.statbox .strip dl>div:nth-child(-n+2){border-top:0}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}.panel-note{padding:10px 16px 12px}}</style>
-<link rel="stylesheet" href="static/header.css?v=25">
-<link rel="stylesheet" href="static/hero.css?v=4">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Validator performance for the Octra active set: sealed epochs against stake weight, consistency, throughput and rank.">
+  <meta name="theme-color" content="#ffffff">
+  <title>octra network — validator performance</title>
+  <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
+  <link rel="stylesheet" href="static/base.css?v=1">
+  <link rel="stylesheet" href="static/shared.css?v=5">
+  <link rel="stylesheet" href="static/header.css?v=26">
+  <link rel="stylesheet" href="static/hero.css?v=4">
+  <link rel="stylesheet" href="static/performance.css?v=1">
 </head>
-<body id="top">
+<body>
 <main class="shell">
   <header class="topbar">
-    <a class="brand" href="/" title="SCHNODE dashboard">
+    <a class="brand" href="/" title="node dashboard">
       <img class="brand-logo" src="static/logo.svg?v=1" alt="">
       <div><h1>octra</h1><p>validator performance</p></div></a>
       <div class="top-actions">
         <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="statusbox" id="statusbox">
-          <span class="status-live"><span class="live-dot" id="dot"></span><span id="conn">CONNECTING</span></span>
+          <span class="status-live" role="status"><span class="live-dot" id="live-dot"></span><span id="connection">CONNECTING</span></span>
           <span id="srcbadge" hidden></span>
           <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
         </div>
         <div class="menu">
           <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
           <nav class="top-nav" id="top-nav" hidden aria-label="pages">
-            <a href="/">SCHNODE dashboard</a>
+            <a href="/">node dashboard</a>
             <a href="/performance" class="here" aria-current="page">performance</a>
             <a href="/decentralization">decentralization</a>
             <a href="/octrifier">octrifier</a>
@@ -166,7 +75,7 @@ tr.openrow td{background:var(--soft)}
   </section>
 
   <section class="panel">
-    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw composite score (0–100) split into its four components (availability 45% · recency 20% · consistency 20% · throughput 15%), and the dark marker over it is the composite score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#696969">low confidence</b> = confidence under 75 % · each component is defined in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
+    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw composite score (0–100) split into its four components (availability 45% · recency 20% · consistency 20% · throughput 15%), and the dark marker over it is the composite score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ sealed+10) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#696969">low confidence</b> = confidence under 75% · each component is defined in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
     <div class="panel-body">
       <div class="legend"><span><i></i>availability 45%</span><span><i class="c-blue2"></i>recency 20%</span><span><i class="c-good"></i>consistency 20%</span><span><i class="c-warn"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="guide"></i>healthy threshold 80</span><span><i class="guide c-good"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
@@ -205,12 +114,13 @@ tr.openrow td{background:var(--soft)}
       <div><dt data-def="active set">active set</dt><dd>the validators bonded and eligible at the head epoch; each one's weight is its bond.</dd></div>
       <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the set; expected and seal shares are normalised to it.</dd></div>
       <div><dt>availability (45%)</dt><dd>efficiency capped at 1.0: over-proposing buys nothing, only missing expected epochs costs.</dd></div>
+      <div><dt>base window</dt><dd>the last 2,000 epochs (~2.3 h) — the floor: a validator whose expected seals in it fall under 32 is measured over a longer look-back (4,000, 8,000, 12,000, 16,000 or 24,000 epochs, up to ~28 h) until it has those seals, so every score rests on a comparable sample. Set-wide numbers (cadence, tx per epoch, top-5 share) stay on the base window.</dd></div>
       <div><dt data-def="bond">bond</dt><dd>the OCT staked to enter the set, 300,000 OCT per validator; it sets the validator's weight.</dd></div>
-      <div><dt data-def="bootstrap">BOOTSTRAP</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
-      <div><dt>composite score (0–100)</dt><dd>100 × (45 % availability + 20 % recency + 20 % consistency + 15 % throughput), excess over the median shrunk (25-seal prior).</dd></div>
-      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): under 75 % (≈30 seals) the row is flagged low confidence and shrinks hardest; thin-evidence validators are measured further back so the flag means missed seals, not a short window.</dd></div>
-      <div><dt>consistency (20%)</dt><dd>share of inter-seal gaps within 2× the expected gap, over its 86.5 % random baseline; dashed line = chance.</dd></div>
-      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100 %; with few seals it swings.</dd></div>
+      <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
+      <div><dt>composite score (0–100)</dt><dd>100 × (45% availability + 20% recency + 20% consistency + 15% throughput), excess over the median shrunk (25-seal prior).</dd></div>
+      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): under 75% (≈30 seals) the row is flagged low confidence and shrinks hardest; thin-evidence validators are measured further back so the flag means missed seals, not a short window.</dd></div>
+      <div><dt>consistency (20%)</dt><dd>share of inter-seal gaps within 2× the expected gap, over its 86.5% random baseline; dashed line = chance.</dd></div>
+      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100%; with few seals it swings.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since its last seal and its longest gap in the window; row detail prints these as 'last seal' and 'max gap'.</dd></div>
       <div><dt>expected gap</dt><dd>mean gap between seals its stake implies, 1 ÷ share of stake; consistency and stale test 2× it.</dd></div>
       <div><dt>exposed</dt><dd>epochs inside its own window this validator was in the set for; expected counts only those. The extended look-back is per validator, so 'sealed' in one row and another can span different numbers of epochs.</dd></div>
@@ -219,7 +129,7 @@ tr.openrow td{background:var(--soft)}
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago; the window rolls, so a place or two is noise.</dd></div>
       <div><dt>raw score</dt><dd>the four-component total before the shrink; the dark marker is the shrunk score.</dd></div>
       <div><dt>recency (20%)</dt><dd>decay of the gap since the last seal, relative to its own expected interval; fresh = 1.0.</dd></div>
-      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5 % tail); a sustained rise means the chain is slowing.</dd></div>
+      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5% tail); a sustained rise means the chain is slowing.</dd></div>
       <div><dt>rewards (window, oct)</dt><dd>paid inside the window: daily share plus proposer fee per seal; in a window this short only fees show.</dd></div>
       <div><dt data-def="seal">seal</dt><dd>one epoch finalized by this validator: the weighted leader (proposer) closes each epoch, its <code>finalized_by</code>.</dd></div>
       <div><dt>sealed / expected</dt><dd>epochs finalized vs the number its weight predicts (integrated over the weight it held in each epoch); column 'sealed / exp'.</dd></div>
@@ -229,7 +139,6 @@ tr.openrow td{background:var(--soft)}
       <div><dt>tx per epoch</dt><dd>network transactions per epoch over the window — tile mean, median beside it; the row figure counts this validator's seals.</dd></div>
       <div><dt>weight (oct)</dt><dd>the validator's bond in OCT from <code>octra_validatorSetProof</code>; weight decides who closes each epoch.</dd></div>
       <div><dt>weight share</dt><dd>this validator's weight ÷ total voting weight; the share column on /decentralization.</dd></div>
-      <div><dt>base window</dt><dd>the last 2,000 epochs (~2.3 h) — the floor: a validator whose expected seals in it fall under 32 is measured over a longer look-back (4,000, 8,000, 12,000, 16,000 or 24,000 epochs, up to ~28 h) until it has those seals, so every score rests on a comparable sample. Set-wide numbers (cadence, tx per epoch, top-5 share) stay on the base window.</dd></div>
     </dl>
   </details>
 
@@ -240,7 +149,7 @@ tr.openrow td{background:var(--soft)}
   </footer>
 </main>
 
-<script src="static/common.js?v=16"></script>
+<script src="static/common.js?v=17"></script>
 <script>
 
 startPriceTicker();
@@ -255,7 +164,7 @@ const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest firs
 const bootChip = (r, cls) => r.category === 'bootstrap'
   ? '<span class="chip boot' + (cls || '') + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">BOOTSTRAP</span>'
   : '';
-// low confidence = the row is a thin sample (confidence < 75 %, i.e. < ~30 seals),
+// low confidence = the row is a thin sample (confidence < 75%, i.e. < ~30 seals),
 // so the score has been shrunk toward the field median rather than measured
 const lowChip = r => r.low_confidence
   ? '<span class="chip lowconf" title="confidence ' + fmt(r.confidence * 100, 0) + '% · only ' + r.sealed
@@ -328,7 +237,7 @@ function render(D) {
       + ' · ' + (s.new_validators ?? 0) + ' bonded mid-window'],
     ['median composite score', fmt(med, 1), 'mean ' + fmt(s.mean_score, 1)
       + ' · interquartile ' + fmt(s.p25_score, 0) + '–' + fmt(s.p75_score, 0)
-      + ' · ' + (s.low_confidence ?? 0) + ' of ' + D.validator_count + ' below 75 % confidence (shrunk)'],
+      + ' · ' + (s.low_confidence ?? 0) + ' of ' + D.validator_count + ' below 75% confidence (shrunk)'],
     ['median efficiency', fmt(s.median_efficiency_pct, 1) + '%', 'sealed ÷ expected epochs'
       + ((w.extended_validators ?? 0) > 0 ? ' · per-validator window' : ' · short horizon')],
     ['tx per epoch', fmt(w.tx_per_epoch_mean, 2), 'median ' + fmt(w.tx_per_epoch_median, 1) + ' · ' + Number(w.tx_total || 0).toLocaleString() + ' total'],
@@ -369,7 +278,7 @@ function render(D) {
   // ---- combined chart: stacked component bar + final-score marker
   const parts = [['availability', 0.45, '#0000db'], ['recency', 0.20, '#1737f7'], ['consistency', 0.20, '#007834'], ['throughput', 0.15, '#c56700']];
   // reference line: where the consistency segment lands when the validator is
-  // exactly at its random baseline (86.5 % of gaps within 2x). Anything left of
+  // exactly at its random baseline (86.5% of gaps within 2x). Anything left of
   // the line in the green band is below baseline; past it, better than chance.
   const baseline = (R[0] && Number.isFinite(R[0].consistency_baseline)) ? R[0].consistency_baseline : 0.865;
   const basePos = (0.45 + 0.20) * 100 + 0.20 * 100 * Math.max(0, Math.min(1, baseline));
@@ -501,7 +410,7 @@ function renderTable() {
   }
   const shown = TABLE_ALL ? R : R.slice(0, MORE_LIMIT);
   $('tbody').innerHTML = shown.map(r => {
-    // efficiency bar is capped at 200 %: at 5–15 seals the ratio swings to 0–170 %
+    // efficiency bar is capped at 200%: at 5–15 seals the ratio swings to 0–170%
     // and an uncapped bar just says "very noisy" in bar-shaped form
     const bw = Math.max(2, Math.min(200, r.efficiency_pct)) / 4;
     const own = r.address === D.own_address;
@@ -530,7 +439,7 @@ function renderTable() {
       '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 0) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
       '<td class="n" data-label="weight (oct)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + r.sealed + ' / ' + fmt(r.expected, 1) + '</td>' +
-      '<td class="n" data-label="efficiency" title="' + fmt(r.sealed) + ' sealed vs ' + fmt(r.expected, 1) + ' expected (bar capped at 200 %)"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +
+      '<td class="n" data-label="efficiency" title="' + fmt(r.sealed) + ' sealed vs ' + fmt(r.expected, 1) + ' expected (bar capped at 200%)"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +
       '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? 'var(--muted)' : 'inherit') + '">' + fmt(r.confidence * 100, 0) + '%</span>' + (r.low_confidence ? ' ' + lowChip(r) : '') + '</td>' +
       '<td class="n" data-label="throughput" title="throughput component: tx/seal shrunk toward network median / p90 of set"><span class="eff ' + (r.throughput >= 0.999 ? 'over' : 'under') + '"><i style="width:' + Math.max(2, Math.min(100, r.throughput * 100)) * 0.5 + 'px"></i>' + fmt(r.throughput * 100, 0) + '%</span></td>' +
       '<td class="n" data-label="rewards (window, oct)" title="' + esc(rewardTip) + '">' + fmt(r.rewards_raw / 1e6, 4) + (shareZero ? ' <span style="color:var(--muted)">†</span>' : '') + '</td>' +
@@ -584,12 +493,14 @@ async function refresh() {
     const d = await res.json();
     if (d.error) throw new Error(d.error);
     render(d);
-    // 'live' is the ONLINE state, so the dot must be green: the old class was
-    renderConnection('conn', 'dot', d.stale ? 'stale' : 'live');
+    // live / stale / offline: the helper labels the pill and colours the dot
+    // from the same word (stale = the API served a cached answer, amber dot and
+    // "CACHED", the same fact the footer prints)
+    renderConnection(d.stale ? 'stale' : 'live');
     $('foot-stale').textContent = d.stale ? 'cached' : 'live';
   } catch (e) {
     if (e.name === 'AbortError') return;
-    renderConnection('conn', 'dot', 'offline');
+    renderConnection('offline');
   } finally {
     if (inflight === ctrl) inflight = null;
   }

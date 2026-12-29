@@ -1,0 +1,28 @@
+/* base — the font import, the colour tokens and the element-level rules that
+   all four pages share. These used to exist twice: style.css carried a copy
+   for the node page and shared.css a copy for performance.html,
+   decentralization.html and octrifier.html, and the two copies had drifted
+   (html's scroll-behavior, the .shell padding at phone widths, table
+   padding). One file, linked first on every page; style.css and shared.css
+   keep only what their own pages add. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,100..1000&display=swap');
+:root{
+  --bg:#fff; --surface:#fff; --soft:#f4f5ff; --ink:#161616; --muted:#696969;
+  --blue:#0000db; --blue2:#1737f7; --line:#0000db; --good:#007834; --warn:#c56700; --bad:#bc0019;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--bg);color:var(--ink);font-family:var(--font-sans)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink)}
+
+/* .shell's width and the flex rhythm come from header.css; only the vertical
+   padding is the same on every page */
+.shell{padding:38px 0 28px}
+@media(max-width:680px){.shell{padding-top:18px}}
+
+/* panels: the box, its title row and the two title type sizes are the same on
+   every page, so they live here rather than in each page's stylesheet */
+.panel{background:var(--surface);border:1px solid var(--blue);min-width:0}
+.panel-title{display:flex;align-items:center;justify-content:space-between;min-height:96px;padding:21px 24px;border-bottom:1px dotted var(--blue)}
+.panel-title>div>span{display:block;font-size:15px;font-weight:750;color:var(--blue);text-transform:lowercase}
+.panel-title small{display:block;color:var(--muted);font:10px DM Mono;margin-top:5px}
+@media(max-width:680px){.panel-title{padding:17px}}

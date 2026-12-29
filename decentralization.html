@@ -1,102 +1,35 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Octra voting weight distribution: Nakamoto coefficients, HHI, Gini, Lorenz curve and a comparison with other chains.">
-<meta name="theme-color" content="#ffffff">
-<title>octra network — decentralization</title>
-<link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
-<link rel="stylesheet" href="static/shared.css?v=4">
-<style>.statbox .strip dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0}
-.statbox .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-.statbox .cell{padding:22px 24px;min-height:140px;display:flex;flex-direction:column;border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
-.statbox .cell:nth-child(5n+1){border-left:0}
-.statbox .cell:nth-child(-n+5){border-top:0}
-.crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18)}
-.crow .ctrack .seg{display:block;height:100%;float:left}
-.crow.bkt{grid-template-columns:110px minmax(0,1fr) 128px;align-items:center;min-height:30px}
-.crow.bkt .cname{text-align:left}
-.crow.bkt .bktrails{grid-area:track;display:flex;flex-direction:column;gap:2px}
-.crow.bkt .bktrails .ctrack{height:9px}
-.topkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0}
-.topkstrip div{padding:6px 12px;border-left:1px dotted var(--blue)}
-.topkstrip div:first-child{border-left:0}
-.topkstrip span{display:block;font:10px "DM Mono",monospace;color:var(--muted);text-transform:lowercase}
-.topkstrip strong{display:block;font:500 18px "DM Mono",monospace;margin-top:2px}
-.topkstrip .tkbar{display:block;height:4px;margin-top:6px;background:rgba(0,0,219,.10);border-radius:1px;overflow:hidden}
-.topkstrip .tkbar b{display:block;height:100%;background:var(--blue)}
-@media(max-width:680px){.topkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}.topkstrip div:nth-child(4n+1){border-left:0}.topkstrip div:nth-child(n+5){border-top:1px dotted var(--blue)}}
-#trendplot[hidden]{display:none}
-/* the BOOTSTRAP kpi label sits in a .k cell whose rule lowercases its text */
-.uc{text-transform:uppercase}
-.up{color:#b35c00}
-.down{color:#007834}
-.flat{color:var(--muted)}
-.badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px}
-.topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
-.topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
-.topk button.on{background:var(--blue);color:#fff}
-.cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
-/* the summary is prose, not a flex row: reusing .cmpsort made every inline node
-   a flex item and scattered the sentence across the panel */
-.cmpsum{font:10px/1.7 DM Mono,monospace;color:var(--muted);margin-bottom:10px;overflow-wrap:anywhere}
-.cmpsum b{color:var(--ink);font-weight:500}
-.cmpsort button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:3px 8px;cursor:pointer}
-.cmpsort button.on{background:var(--blue);color:#fff}
-.cmprow{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr) 44px;gap:10px;align-items:center;font:11px DM Mono,monospace;min-height:20px}
-.cmprow .nm{text-align:right;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cmprow .tr{height:12px;background:rgba(0,0,219,.07);border-radius:1px;overflow:hidden}
-.cmprow .fl{display:block;height:100%;background:#8f8fff}
-.cmprow.octra .nm{color:#b35c00;font-weight:600}
-.cmprow.pow .fl{background:#8a8a8a}
-.cmprow.pow .nm{color:var(--muted)}
-.cmprow.octra .fl{background:#b35c00}
-.cmprow .vv{text-align:right;font-variant-numeric:tabular-nums}
-.cmprow.octra .vv{color:#b35c00;font-weight:600}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-section);align-items:stretch}
-.lorenz-wrap svg{width:100%;height:auto;display:block}
-@media(max-width:1100px){.grid2{grid-template-columns:1fr}}
-.star{color:#b35c00;font-size:11px}
-tr.own .star{display:inline}
-@media(max-width:1050px){.shell{width:calc(100% - 48px)}.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+5){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}/* five tiles over two columns leaves the last one alone in its row: span it, so the dotted rule above it runs the full width instead of stopping at the column divider */.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}/* same two-column rhythm as the KPI grid below it: the 5 tiles sit in pairs and the last one spans the row, so every divider lands on the same x as the grid's */.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}.statbox .strip dl>div:last-child:nth-child(2n+1){grid-column:1/-1;border-left:0}}
-@media(max-width:680px){
-  .table-wrap{overflow-x:visible}
-  table,thead,tbody,tr,td{display:block;width:auto}
-  thead{display:none}
-  tbody tr{border-bottom:1px dotted var(--blue);padding:10px 0}
-  tbody tr:last-child{border-bottom:0}
-  tbody td{border:0;padding:3px 16px;display:flex;justify-content:space-between;gap:12px;white-space:normal;max-width:none}
-  tbody td::before{content:attr(data-label);font:10px "DM Mono",monospace;color:var(--blue);text-transform:lowercase;flex:none}
-  tbody td.n{text-align:right}
-  tbody td.addr{display:block;padding:2px 16px 6px;font-size:11px;overflow:visible;text-overflow:clip;white-space:normal;word-break:break-all}
-  tbody td.addr::before{content:attr(data-label);display:block;margin-bottom:2px}
-  tbody td[data-label="#"]{display:none}
-  tbody tr.own td{background:transparent}
-  tbody tr.own{border-left:3px solid #b35c00;background:#fff7e6;padding-left:0}
-  tbody tr.newrow{background:rgba(23,55,247,.03)}
-}
-@media(max-width:680px){.shell{width:calc(100% - 28px);padding-top:18px}.statbox .cell{min-height:120px;padding:18px 16px}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl small{white-space:normal}.panel-title{padding:17px}}</style>
-<link rel="stylesheet" href="static/header.css?v=25">
-<link rel="stylesheet" href="static/hero.css?v=4">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Voting weight distribution for the Octra active set: Nakamoto coefficients, HHI, Gini, Lorenz curve and a comparison with other chains.">
+  <meta name="theme-color" content="#ffffff">
+  <title>octra network — decentralization</title>
+  <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
+  <link rel="stylesheet" href="static/base.css?v=1">
+  <link rel="stylesheet" href="static/shared.css?v=5">
+  <link rel="stylesheet" href="static/header.css?v=26">
+  <link rel="stylesheet" href="static/hero.css?v=4">
+  <link rel="stylesheet" href="static/decentralization.css?v=1">
 </head>
-<body id="top">
+<body>
 <main class="shell">
   <header class="topbar">
-    <a class="brand" href="/" title="SCHNODE dashboard">
+    <a class="brand" href="/" title="node dashboard">
       <img class="brand-logo" src="static/logo.svg?v=1" alt="">
       <div><h1>octra</h1><p>decentralization</p></div></a>
       <div class="top-actions">
         <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
         <div class="statusbox" id="statusbox">
-          <span class="status-live"><span class="live-dot" id="dot"></span><span id="conn">CONNECTING</span></span>
+          <span class="status-live" role="status"><span class="live-dot" id="live-dot"></span><span id="connection">CONNECTING</span></span>
           <span id="srcbadge" hidden></span>
           <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
         </div>
         <div class="menu">
           <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
           <nav class="top-nav" id="top-nav" hidden aria-label="pages">
-            <a href="/">SCHNODE dashboard</a>
+            <a href="/">node dashboard</a>
             <a href="/performance">performance</a>
             <a href="/decentralization" class="here" aria-current="page">decentralization</a>
             <a href="/octrifier">octrifier</a>
@@ -132,9 +65,9 @@ tr.own .star{display:inline}
   <section class="statbox" aria-label="Concentration summary">
     <div class="strip">
       <dl>
-        <div><dt>nakamoto ⅓</dt><dd id="k33">—</dd><small>validators for &gt;33.3 % of weight</small></div>
-        <div><dt>nakamoto ½</dt><dd id="k50">—</dd><small>validators for &gt;50 %</small></div>
-        <div><dt>nakamoto ⅔</dt><dd id="k67">—</dd><small>validators for &gt;66.6 %</small></div>
+        <div><dt>nakamoto ⅓</dt><dd id="k33">—</dd><small>validators for &gt;33.3% of weight</small></div>
+        <div><dt>nakamoto ½</dt><dd id="k50">—</dd><small>validators for &gt;50%</small></div>
+        <div><dt>nakamoto ⅔</dt><dd id="k67">—</dd><small>validators for &gt;66.6%</small></div>
         <div><dt>hhi norm</dt><dd id="hhinorm">—</dd><small id="hhinormhint">0 = equal · 1 = one holder</small></div>
         <div><dt>gini</dt><dd id="gini">—</dd><small>inequality of stake (0–1)</small></div>
       </dl>
@@ -166,7 +99,7 @@ tr.own .star{display:inline}
       </div>
     </section>
     <section class="panel">
-      <div class="panel-title"><div><span>lorenz curve</span><small>share of voting weight held by the bottom x % of validators · the diagonal is perfect equality</small></div></div>
+      <div class="panel-title"><div><span>lorenz curve</span><small>share of voting weight held by the bottom x% of validators · the diagonal is perfect equality</small></div></div>
       <div class="panel-body">
         <div class="legend"><span><i class="line"></i>lorenz curve</span><span><i class="guide c-muted"></i>perfect equality</span></div>
         <svg id="lorenz" viewBox="0 0 640 400" role="img" aria-label="Lorenz curve of voting weight"></svg>
@@ -221,13 +154,13 @@ tr.own .star{display:inline}
       <div><dt data-def="active set">active set</dt><dd>the validators bonded and eligible at the head epoch; each one's weight is its bond.</dd></div>
       <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the set; expected and seal shares are normalised to it.</dd></div>
       <div><dt data-def="bond">bond</dt><dd>the OCT staked to enter the set, 300,000 OCT per validator; it sets the validator's weight.</dd></div>
-      <div><dt data-def="bootstrap">BOOTSTRAP</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
+      <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights: 0 = all equal, 1 = one holds everything.</dd></div>
       <div><dt>hhi / hhi norm</dt><dd>Σ share² × 10,000, floored at 10,000 ÷ n; <b>hhi norm</b> rescales from 0 = equal to 1 = one holder.</dd></div>
       <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag means concentrated stake.</dd></div>
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction; higher is more decentralised.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
-      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5 % tail); a sustained rise means the chain is slowing.</dd></div>
+      <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5% tail); a sustained rise means the chain is slowing.</dd></div>
       <div><dt data-def="seal" data-def-extra="The table counts them over 2,000 epochs.">seals (2k)</dt><dd>one epoch finalized by this validator: the weighted leader (proposer) closes each epoch, its <code>finalized_by</code>. The table counts them over 2,000 epochs.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt>trend</dt><dd>half-hourly snapshots kept for a week: top-5 voting share against nakamoto ⅓ (dashed).</dd></div>
@@ -242,7 +175,7 @@ tr.own .star{display:inline}
   </footer>
 </main>
 
-<script src="static/common.js?v=16"></script>
+<script src="static/common.js?v=17"></script>
 <script>
 startPriceTicker();
 
@@ -340,7 +273,7 @@ function render(D) {
   }
 
   // ---- top-k share strip (all k values come from top_shares), with the bar
-  // scaled to 100 % of the vote so the numbers read as a share, not a ranking
+  // scaled to 100% of the vote so the numbers read as a share, not a ranking
   const kp = D.top_shares || {};
   const topk = [['1', kp.one], ['3', kp.three], ['5', kp.five], ['7', kp.seven], ['10', kp.ten], ['15', kp.fifteen], ['20', kp.twenty]];
   $('topkstrip').innerHTML = topk.map(([k, v]) =>
@@ -538,7 +471,7 @@ function renderLorenz(D) {
   const path = (D.lorenz || []).map((p, i) => (i ? 'L' : 'M') + xs(p.x).toFixed(1) + ',' + ys(p.y).toFixed(1)).join(' ');
   s += '<path d="' + path + ' L' + xs(100) + ',' + ys(0) + ' L' + xs(0) + ',' + ys(0) + ' Z" fill="#0000db" opacity=".12"/>';
   s += '<path d="' + path + '" fill="none" stroke="#0000db" stroke-width="' + STROKE_MAIN + '"/>';
-  s += '<text x="' + (L + cw / 2) + '" y="' + (H - 2) + '" text-anchor="middle" class="lbl" style="font-size:9px">bottom x % → cumulative share</text>';
+  s += '<text x="' + (L + cw / 2) + '" y="' + (H - 2) + '" text-anchor="middle" class="lbl" style="font-size:9px">bottom x% → cumulative share</text>';
   s += '<text x="9" y="' + (T + ch / 2) + '" transform="rotate(-90 9 ' + (T + ch / 2) + ')" text-anchor="middle" class="lbl" style="font-size:9px">cumulative weight</text>';
   svgEl.innerHTML = s;
 }
@@ -620,10 +553,12 @@ async function refresh() {
     const d = await res.json();
     if (d.error) throw new Error(d.error);
     render(d);
-    // 'live' is the ONLINE state, so the dot must be green: the old class was
-    renderConnection('conn', 'dot', d.stale ? 'stale' : 'live');
+    // live / stale / offline: the helper labels the pill and colours the dot
+    // from the same word (stale = the API served a cached answer, amber dot and
+    // "CACHED", the same fact the footer prints)
+    renderConnection(d.stale ? 'stale' : 'live');
   } catch (e) {
-    if (e.name !== 'AbortError') renderConnection('conn', 'dot', 'offline');
+    if (e.name !== 'AbortError') renderConnection('offline');
   } finally { if (inflight === ctrl) inflight = null; }
 }
 refresh(); setInterval(refresh, REFRESH_MS);
