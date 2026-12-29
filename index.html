@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Live status of the node dashboard for the SCHNODE validator: epoch, voting weight, consensus round, rewards and host health.">
+  <meta name="description" content="Live status of the schnode dashboard for the SCHNODE validator: epoch, voting weight, consensus round, rewards and host health.">
   <meta name="theme-color" content="#ffffff">
-  <title>octra network — node dashboard</title>
+  <title>octra network — schnode dashboard</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/base.css?v=1">
   <link rel="stylesheet" href="static/style.css?v=137">
   <link rel="stylesheet" href="static/header.css?v=28">
-  <link rel="stylesheet" href="static/hero.css?v=4">
+  <link rel="stylesheet" href="static/hero.css?v=6">
 </head>
 <body>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="/" title="node dashboard">
+      <a class="brand" href="/" title="schnode dashboard">
         <img class="brand-logo" src="static/logo.svg?v=1" alt="">
         <h1>octra</h1></a>
       <div class="top-actions">
@@ -28,7 +28,7 @@
         <div class="menu">
           <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
           <nav class="top-nav" id="top-nav" hidden aria-label="pages">
-            <a href="/" class="here" aria-current="page">node dashboard</a>
+            <a href="/" class="here" aria-current="page">schnode dashboard</a>
             <a href="/performance">performance</a>
             <a href="/decentralization">decentralization</a>
             <a href="/octrifier">octrifier</a>
@@ -40,7 +40,7 @@
     <section class="hero" id="network">
       <div class="hero-copy">
         <div class="eyebrow" id="role-label">mainnet &middot; validator</div>
-        <h2>node dashboard</h2>
+        <h2>schnode dashboard</h2>
         <div class="epoch-row"><span class="epoch-label">epoch</span><strong id="epoch">—</strong></div>
         <div class="hero-meta">
           <div class="meta-item"><span>recent cadence</span><strong id="recent-cadence">—</strong><small>median · p95 <span id="recent-cadence95">—</span></small></div>
@@ -137,7 +137,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/common.js?v=17"></script>
+  <script src="static/common.js?v=18"></script>
   <script src="static/script.js?v=65"></script>
   <script src="static/anim.js?v=2"></script>
 </body>

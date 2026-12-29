@@ -87,10 +87,13 @@
 }
 
 /* --- one breakpoint where the hero stacks: the copy gets the full width and
-       the card sits under it, ring beside its caption --- */
+       the card sits under it, ring beside its caption. The title is nowrap and
+       sized off the column, so the coefficient has to clear the longest title:
+       "schnode dashboard" is 8.05em, which at 13cqi was 1.047 columns (16px
+       past the shell at 390px); 12cqi puts it at 0.97, ~11px of slack. --- */
 @media(max-width:999px){
   .hero{grid-template-columns:minmax(0,1fr);gap:clamp(14px,2.4vh,26px)}
-  .hero h2{font-size:clamp(30px,13cqi,96px)}
+  .hero h2{font-size:clamp(30px,12cqi,96px)}
   .epoch-row strong{font-size:clamp(24px,10cqi,64px)}
   .sync-card{width:100%;min-height:0;display:grid;grid-template-columns:auto minmax(0,1fr);
     align-items:center;justify-content:normal;gap:calc(var(--sync-gap)*1.1)}

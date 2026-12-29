@@ -141,7 +141,7 @@ function startSnapshotTicker(localTitle) {
   setInterval(poll, 30000);
 }
 
-// Footer build stamp — the same three facts the node dashboard prints, so all
+// Footer build stamp — the same three facts the schnode dashboard prints, so all
 // pages that have a build line end with one identical source line.
 function renderRelease(release, networkVersion) {
   if (release) {

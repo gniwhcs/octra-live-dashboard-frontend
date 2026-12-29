@@ -17,7 +17,7 @@ Four pages share one header and link to each other:
 
 ## What it shows
 
-- **`/`** — consensus round card (reachability ring, prevote/precommit tallies,
+- **`/`** — the schnode dashboard: consensus round card (reachability ring, prevote/precommit tallies,
   quorum), epoch counter with recent cadence, validator strip (lifetime rewards,
   bonded stake, epochs proposed, est. APY), host health (memory, disk, 1 m load,
   rolling 60 s CPU chart, node uptime with restart count), rank trend chart

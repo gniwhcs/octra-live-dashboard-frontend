@@ -6,6 +6,18 @@ where the "why" lives so the README can stay short.
 
 ## Layout and type
 
+### The name and the title
+
+The node page is the *schnode dashboard* — the validator is `octra schnode`, so
+`node dashboard` named the machine type rather than this node. The name is the
+home nav label, the home hero title, the `<title>` suffix, the meta description
+and the brand link's tooltip on all four pages. `schnode dashboard` is 16
+characters against 13, and the hero title is nowrap and sized off its column
+(11.6cqi in the two-column layout, 12cqi when stacked under 1000px), so it is
+the longest title the scale has to clear: 8.05em wide, 0.94 columns at 1280
+(43px of slack) and 0.97 at 390 (10px). At the previous 13cqi it was 1.047
+columns and ran 16px past the shell on a phone.
+
 ### The brand
 
 The topbar's brand is the ring plus the wordmark `octra` and nothing under it.
