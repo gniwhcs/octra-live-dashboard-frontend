@@ -51,6 +51,8 @@ static/
   header.css                  # topbar, spacing tokens, type scale, charts, glossary, footer
   hero.css                    # hero, sync card and rings — all three pages
   shared.css                  # rules shared by performance.html + decentralization.html
+  anim.js                     # animation layer: FLIP rows, tweened numbers, morphing charts
+  anim.css                    # the small on/off panel in the bottom right corner
 server.py                     # reference backend (all three /api/* endpoints)
 deploy/octra-dashboard.service # systemd unit that runs server.py
 docs/schemas.md               # JSON payloads returned by the three endpoints
@@ -62,6 +64,20 @@ navigation behind a hamburger, price ticker, status pill) are pixel-identical.
 `common.js` holds the helpers they share: `$`, `REFRESH_MS`, `fmt`, `esc`,
 `octShort`/`octCompact`, `usdPrice`/`renderPrice`, `refreshPrice`,
 `renderRelease`, `tick`, `renderSourceBadge`, `renderConnection`.
+
+`anim.js` sits on top of the three pages and animates what each refresh
+changes, without touching the page code: it wraps the render functions
+(`update`, `render`, `renderTable`, `renderOwners`, `renderComparison`,
+`renderCumulative`, `renderLorenz`, `renderTrend`, `drawRankTrend`,
+`renderPrice`), snapshots the DOM before the call and animates the difference
+after it — rows slide to their new position (FLIP), bars scale from their old
+width, numbers count through intermediate values keeping prefix, suffix,
+grouping and decimals, and SVG paths morph point by point (a whole-chart
+crossfade when the point count changes). It honours
+`prefers-reduced-motion: reduce`. Two query parameters: `?anim=0` turns it off,
+`?demo=1` jitters the fetched payload so there is something to animate on every
+refresh. Both are also toggles in the floating panel in the bottom right
+corner (production loads them as `static/anim.js?v=1`, `static/anim.css?v=1`).
 
 ## Conventions
 
