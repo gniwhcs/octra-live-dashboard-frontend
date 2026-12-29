@@ -98,6 +98,10 @@
             <span>dither spread <output id="ditherValue">96</output></span>
             <input id="ditherSpread" type="range" min="0" max="192" value="96">
           </label>
+          <label class="range-control" id="ditherScaleControl">
+            <span>dither scale <output id="ditherScaleValue">1×</output></span>
+            <input id="ditherScale" type="range" min="1" max="4" step="1" value="1">
+          </label>
           <label class="range-control">
             <span>flashbang ×<output id="flashbangValue">1.00</output></span>
             <input id="flashbang" type="range" min="1" max="12" step="0.25" value="1">
@@ -164,6 +168,7 @@
       <div><dt>ascii</dt><dd>output mode: one character per cell from the cell's average brightness; no dither or flashbang.</dd></div>
       <div><dt>bluescale</dt><dd>output mode: the picture mapped onto the Octra blue and white pair in two tones.</dd></div>
       <div><dt>cell size</dt><dd>ascii sampling grid in pixels; auto picks it from the image so the text fits the export canvas.</dd></div>
+      <div><dt>dither scale</dt><dd>dither only: 1× decides every pixel; 2× or more averages each block of n × n pixels into one tone, dithers that grid and fills each block flat, so the pattern turns chunky and the png much smaller.</dd></div>
       <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
       <div><dt>hdr flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
@@ -223,7 +228,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=14"></script>
+<script type="module" src="static/octrifier/app.js?v=15"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>

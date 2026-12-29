@@ -62,6 +62,9 @@ const elements = {
   thresholdValue: document.querySelector("#thresholdValue"),
   ditherSpreadControl: document.querySelector("#ditherSpreadControl"),
   ditherSpread: document.querySelector("#ditherSpread"),
+  ditherScaleControl: document.querySelector("#ditherScaleControl"),
+  ditherScale: document.querySelector("#ditherScale"),
+  ditherScaleValue: document.querySelector("#ditherScaleValue"),
   ditherValue: document.querySelector("#ditherValue"),
   ditherStyleControl: document.querySelector("#ditherStyleControl"),
   ditherStyle: document.querySelector("#ditherStyle"),
@@ -125,6 +128,7 @@ function getSettings() {
     threshold: Number(elements.threshold.value),
     ditherSpread: Number(elements.ditherSpread.value),
     ditherStyle: elements.ditherStyle.value,
+    ditherScale: Number(elements.ditherScale.value),
     flashbang: Number(elements.flashbang.value),
     charset: charsets[elements.charset.value],
     cellSize: Number(elements.cellSize.value),
@@ -211,8 +215,97 @@ function getStaticImageData() {
 }
 
 function processSourceImageData(source, settings) {
+  if (settings.processor === "dither" && settings.ditherScale > 1) {
+    return processBlockDither(source, settings);
+  }
+
   const processed = new ImageData(new Uint8ClampedArray(source.data), source.width, source.height);
   processImageData(processed, settings);
+  return processed;
+}
+
+// dither scale: average each scale x scale block of the source into one tone,
+// dither that smaller grid, then fill every block flat with the dithered
+// result. one decision per block is what keeps the pattern coarse and the png
+// small (the alpha of every pixel is kept as it was in the source).
+function processBlockDither(source, settings) {
+  const scale = settings.ditherScale;
+  const gridWidth = Math.max(1, Math.ceil(source.width / scale));
+  const gridHeight = Math.max(1, Math.ceil(source.height / scale));
+  const grid = new ImageData(gridWidth, gridHeight);
+
+  for (let y = 0; y < gridHeight; y += 1) {
+    for (let x = 0; x < gridWidth; x += 1) {
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      let count = 0;
+
+      for (let dy = 0; dy < scale; dy += 1) {
+        const sourceY = y * scale + dy;
+
+        if (sourceY >= source.height) {
+          break;
+        }
+
+        for (let dx = 0; dx < scale; dx += 1) {
+          const sourceX = x * scale + dx;
+
+          if (sourceX >= source.width) {
+            continue;
+          }
+
+          const index = (sourceY * source.width + sourceX) * 4;
+          red += source.data[index];
+          green += source.data[index + 1];
+          blue += source.data[index + 2];
+          count += 1;
+        }
+      }
+
+      const index = (y * gridWidth + x) * 4;
+      grid.data[index] = Math.round(red / count);
+      grid.data[index + 1] = Math.round(green / count);
+      grid.data[index + 2] = Math.round(blue / count);
+      grid.data[index + 3] = 255;
+    }
+  }
+
+  processImageData(grid, settings);
+
+  const processed = new ImageData(source.width, source.height);
+
+  for (let y = 0; y < gridHeight; y += 1) {
+    for (let x = 0; x < gridWidth; x += 1) {
+      const index = (y * gridWidth + x) * 4;
+      const red = grid.data[index];
+      const green = grid.data[index + 1];
+      const blue = grid.data[index + 2];
+
+      for (let dy = 0; dy < scale; dy += 1) {
+        const pixelY = y * scale + dy;
+
+        if (pixelY >= source.height) {
+          break;
+        }
+
+        for (let dx = 0; dx < scale; dx += 1) {
+          const pixelX = x * scale + dx;
+
+          if (pixelX >= source.width) {
+            continue;
+          }
+
+          const out = (pixelY * source.width + pixelX) * 4;
+          processed.data[out] = red;
+          processed.data[out + 1] = green;
+          processed.data[out + 2] = blue;
+          processed.data[out + 3] = source.data[out + 3];
+        }
+      }
+    }
+  }
+
   return processed;
 }
 
@@ -420,6 +513,7 @@ function buildImageSettings(settings) {
     threshold: settings.threshold,
     ditherSpread: settings.ditherSpread,
     ditherStyle: settings.ditherStyle,
+    ditherScale: settings.ditherScale,
     flashbang: settings.flashbang,
     key: JSON.stringify({
       blue: settings.blue,
@@ -428,6 +522,7 @@ function buildImageSettings(settings) {
       threshold: settings.threshold,
       ditherSpread: settings.ditherSpread,
       ditherStyle: settings.ditherStyle,
+      ditherScale: settings.ditherScale,
       flashbang: settings.flashbang,
     }),
   };
@@ -578,6 +673,8 @@ function updateControls() {
   elements.thresholdControl.hidden = elements.processor.value === "smooth";
   elements.ditherSpreadControl.hidden = elements.processor.value !== "dither";
   elements.ditherStyleControl.hidden = elements.processor.value !== "dither";
+  elements.ditherScaleControl.hidden = elements.processor.value !== "dither";
+  elements.ditherScaleValue.textContent = `${elements.ditherScale.value}×`;
   elements.thresholdValue.textContent = elements.threshold.value;
   elements.ditherValue.textContent = elements.ditherSpread.value;
   elements.flashbangValue.textContent = Number(elements.flashbang.value).toFixed(2);
@@ -730,8 +827,11 @@ function resizeOutputCanvas(source) {
 }
 
 function buildRenderMeta(settings) {
+  const ditherScaleLabel = settings.ditherScale > 1 ? ` (${settings.ditherScale} px cells)` : "";
   const processorLabel =
-    settings.processor === "dither" ? `${settings.processor} / ${settings.ditherStyle}` : settings.processor;
+    settings.processor === "dither"
+      ? `${settings.processor} / ${settings.ditherStyle}${ditherScaleLabel}`
+      : settings.processor;
   const outputLabel =
     state.mediaType === "gif" ? `animated GIF (${state.gifFrames.length} frames)` : "PNG";
 
@@ -789,7 +889,7 @@ function forumCheckIdleNote() {
     return "load an image to check it";
   }
 
-  return "read-only · the download stays a lossless png";
+  return "read-only · the download stays lossless png";
 }
 
 function forumCheckKey(settings) {
@@ -1418,6 +1518,7 @@ function captureControlDefaults() {
     threshold: elements.threshold.value,
     ditherSpread: elements.ditherSpread.value,
     ditherStyle: elements.ditherStyle.value,
+    ditherScale: elements.ditherScale.value,
     flashbang: elements.flashbang.value,
     charset: elements.charset.value,
     autoCellSize: elements.autoCellSize.checked,
@@ -1455,6 +1556,7 @@ function resetControls() {
   elements.threshold.value = controlDefaults.threshold;
   elements.ditherSpread.value = controlDefaults.ditherSpread;
   elements.ditherStyle.value = controlDefaults.ditherStyle;
+  elements.ditherScale.value = controlDefaults.ditherScale;
   elements.flashbang.value = controlDefaults.flashbang;
   elements.charset.value = controlDefaults.charset;
   elements.autoCellSize.checked = controlDefaults.autoCellSize;
@@ -1932,6 +2034,7 @@ function bindEvents() {
     elements.threshold,
     elements.ditherSpread,
     elements.ditherStyle,
+    elements.ditherScale,
     elements.flashbang,
     elements.charset,
     elements.autoCellSize,

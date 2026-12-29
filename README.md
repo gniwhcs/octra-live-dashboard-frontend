@@ -65,8 +65,15 @@ Four pages share one header and link to each other:
   this`, with the size, quality and payload in the line below). It is
   read-only: the download still saves the lossless PNG at up to 1024 px, and
   the assumptions (the 60 KB default cap; a post shows media contained in
-  560 × 350) are stated in the tooltip and the legend. Nothing leaves the
-  tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
+  560 × 350) are stated in the tooltip and the legend. A `dither scale` slider
+  (1×-4×, shown only for the dither processor) sets the size of a dither cell:
+  at 2× or more the source is averaged into blocks of that many pixels, the
+  smaller grid is dithered, and each block is filled flat with the verdict, so
+  the pattern turns chunky and the PNG shrinks a lot (a 1024×768 photo dither
+  goes 163 KB at 1×, 80 KB at 2×, 57 KB at 3× and 47 KB at 4× — at 4× it fits
+  octra.forum's 60 KB cap and is stored at 1024×768 webp q 0.82 instead of
+  jpeg q 0.3 at 640×480). The caption names the cell size (`dither / ordered
+  (2 px cells)`). Nothing leaves the tab; the only `/api/*` request is `/api/snapshot` every 30 s, which feeds the
   shared OCT/USD ticker and the status pill exactly as it does on the other
   pages — LIVE plus the `local node` badge while the snapshot answers, OFFLINE
   when it does not.
