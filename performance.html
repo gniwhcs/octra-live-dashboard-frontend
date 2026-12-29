@@ -18,8 +18,10 @@
    drops the dotted divider instead of letting the second fact wrap under it */
 @container (max-width:840px){
   .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
-  .meta-item{padding:0;border-left:0}
-  .meta-item span{min-width:88px}
+  /* header.css is linked after this block, so beat its .meta-item rule on
+     specificity, not on order */
+  .hero-meta .meta-item{padding:0;border-left:0}
+  .hero-meta .meta-item span{min-width:88px}
 }
 /* six tiles, three columns: two full rows, so the dotted rules form an
    unbroken grid. The figures the hero row above already prints (median score,
