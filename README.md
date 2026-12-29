@@ -112,8 +112,9 @@ Four pages share one header and link to each other:
   otherwise). Disabled buttons say why (`load an image first`, `still images
   only`), the sliders show their range beside the value (`threshold 128/255`,
   `blue fade 1.00/2.50`), every control carries a one-line tooltip pointing at
-  the legend (12 terms, including a `dither style` entry for the three
-  screens), and `reset` flashes the panel it resets. Below 1080 px the layout is one column and
+  the legend (16 terms — every control the panel has, from `artwork` and
+  `dither style` through `threshold` and `charset` to `crop & scale`),
+  and `reset` flashes the panel it resets. Below 1080 px the layout is one column and
   the preview comes first, so a drop is visible without scrolling past the
   controls. Nothing leaves the tab; the only `/api/*`
   request is `/api/snapshot` every 30 s, which feeds the shared OCT/USD ticker and the status pill exactly as it does on the other

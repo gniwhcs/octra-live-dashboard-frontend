@@ -173,20 +173,24 @@
   </section>
 
   <details class="glossary">
-    <summary>legend · controls and limits<small class="legend-count"></small></summary>
+    <summary>legend · what the controls do<small class="legend-count"></small></summary>
     <dl>
       <div><dt>artwork</dt><dd>output mode: the picture mapped onto the Octra blue and white pair in two tones.</dd></div>
       <div><dt>ascii</dt><dd>output mode: one character per cell from the cell's average brightness; no dither or blue fade.</dd></div>
+      <div><dt>auto size</dt><dd>sets the cell size from the image so the ascii text fits the export canvas.</dd></div>
       <div><dt>blue fade</dt><dd>lightens the blue toward white; past 2.5 contrast against white drops from 10.4:1 to 3.4:1.</dd></div>
-      <div><dt>cell size</dt><dd>ascii sampling grid in pixels; auto picks it from the image so the text fits the export canvas.</dd></div>
+      <div><dt>cell size</dt><dd>ascii sampling grid in pixels, 2 to 256; smaller cells mean finer text.</dd></div>
+      <div><dt>charset</dt><dd>which glyph ramp ascii draws with: dense, blocks, binary or octra — bright cells take the first glyph.</dd></div>
       <div><dt>crop &amp; scale</dt><dd>square crop in a dialog; the export size sets the square's side — 400 px, the twitter avatar size, by default.</dd></div>
       <div><dt>dither cell</dt><dd>dither only: 1 px decides every pixel; larger cells dither flat blocks, and 6 px clears octra.forum's 44,000 byte cap.</dd></div>
       <div><dt>dither spread</dt><dd>how far the dither may push a pixel across the threshold, 0 to 128; 0 is the same as hard two-tone.</dd></div>
       <div><dt>dither style</dt><dd>the screen the dither draws: ordered an 8 px bayer grid, halftone dots radial, diagonal hatch stripes; the dither cell multiplies it.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii brightness ramp.</dd></div>
+      <div><dt>font size</dt><dd>type size of the ascii text in pixels, 4 to 18; the export canvas is sized from it.</dd></div>
       <div><dt>octra.forum check</dt><dd>runs octra.forum's upload ladder on this artwork and previews the stored file, decoded; the download stays a lossless png.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
       <div><dt>size</dt><dd>longest side of the exported artwork, 1024 px (full) down to 240 px, rendered at that size so preview = file.</dd></div>
+      <div><dt>threshold</dt><dd>cut point between the two tones, 0 to 255: lighter goes white, darker goes blue.</dd></div>
     </dl>
   </details>
 

@@ -262,6 +262,13 @@ tooltip, and the definitions shared by more than one page (`SHARED_DEFS` in
 `common.js`) stay byte-identical so the length cannot drift apart again.
 `header.css` says the same next to the glossary rules.
 
+The octrifier legend is titled `what the controls do` to match the other three
+pages' `what the numbers mean`: it covers the controls, not the output figures,
+and it now carries one entry per control the panel has — `threshold`,
+`charset`, `font size` and `auto size` were the four missing, and `threshold`'s
+tooltip already said "— see legend" for an entry that was not there. Sixteen
+terms, alphabetical, each the same 12–22 words.
+
 `/performance` had 20 entries in a 3-column grid, so the last row held two and
 left an empty third cell. It now carries an `expected gap` entry — the term the
 `consistency` and `stale` tiles both refer to ("within 2× the expected gap",
