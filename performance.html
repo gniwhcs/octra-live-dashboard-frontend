@@ -9,7 +9,7 @@
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/base.css?v=1">
   <link rel="stylesheet" href="static/shared.css?v=5">
-  <link rel="stylesheet" href="static/header.css?v=26">
+  <link rel="stylesheet" href="static/header.css?v=27">
   <link rel="stylesheet" href="static/hero.css?v=4">
   <link rel="stylesheet" href="static/performance.css?v=1">
 </head>
@@ -114,16 +114,16 @@
       <div><dt data-def="active set">active set</dt><dd>the validators bonded and eligible at the head epoch; each one's weight is its bond.</dd></div>
       <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the set; expected and seal shares are normalised to it.</dd></div>
       <div><dt>availability (45%)</dt><dd>efficiency capped at 1.0: over-proposing buys nothing, only missing expected epochs costs.</dd></div>
-      <div><dt>base window</dt><dd>the last 2,000 epochs (~2.3 h) — the floor: a validator whose expected seals in it fall under 32 is measured over a longer look-back (4,000, 8,000, 12,000, 16,000 or 24,000 epochs, up to ~28 h) until it has those seals, so every score rests on a comparable sample. Set-wide numbers (cadence, tx per epoch, top-5 share) stay on the base window.</dd></div>
+      <div><dt>base window</dt><dd>the last 2,000 epochs (~2.3 h); validators under 32 expected seals are measured further back, set-wide numbers stay here.</dd></div>
       <div><dt data-def="bond">bond</dt><dd>the OCT staked to enter the set, 300,000 OCT per validator; it sets the validator's weight.</dd></div>
       <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
       <div><dt>composite score (0–100)</dt><dd>100 × (45% availability + 20% recency + 20% consistency + 15% throughput), excess over the median shrunk (25-seal prior).</dd></div>
-      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): under 75% (≈30 seals) the row is flagged low confidence and shrinks hardest; thin-evidence validators are measured further back so the flag means missed seals, not a short window.</dd></div>
+      <div><dt>confidence</dt><dd>sealed ÷ (sealed + 10): under 75% (≈30 seals) the row is flagged low confidence and shrinks hardest.</dd></div>
       <div><dt>consistency (20%)</dt><dd>share of inter-seal gaps within 2× the expected gap, over its 86.5% random baseline; dashed line = chance.</dd></div>
-      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100%; with few seals it swings.</dd></div>
+      <div><dt>efficiency</dt><dd>sealed ÷ expected × 100%; with few seals the figure swings widely.</dd></div>
       <div><dt>epochs since / max gap</dt><dd>epochs since its last seal and its longest gap in the window; row detail prints these as 'last seal' and 'max gap'.</dd></div>
       <div><dt>expected gap</dt><dd>mean gap between seals its stake implies, 1 ÷ share of stake; consistency and stale test 2× it.</dd></div>
-      <div><dt>exposed</dt><dd>epochs inside its own window this validator was in the set for; expected counts only those. The extended look-back is per validator, so 'sealed' in one row and another can span different numbers of epochs.</dd></div>
+      <div><dt>exposed</dt><dd>epochs inside its own window this validator was in the set for; expected counts those only, and the window differs per validator.</dd></div>
       <div><dt>healthy threshold 80</dt><dd>score ≥ 80, this dashboard's convention for healthy (degraded 60–79, at risk below 60), not a chain rule.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago; the window rolls, so a place or two is noise.</dd></div>

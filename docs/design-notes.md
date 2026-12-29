@@ -247,8 +247,20 @@ performance glossaries found two such mismatches:
   print both (`quorum 30 · f 14`).
 
 Keep a description the same length as its neighbours: the glossary is one
-3-column grid and each row's height is its tallest entry, so a sentence that
-wraps to a third line makes that row 93px against 76px for the rest.
+3-column grid and each row's height is its tallest entry, so one long sentence
+makes its row stand out. The rule the four pages now follow is *one sentence of
+12–22 words* — two or three lines in a column at desktop width, 66 to 129
+characters across all 77 entries — and the measurement is the rendered `dd`
+height ÷ its line-height, checked on every page. For a long time it was not:
+`base window` ran to eight lines and 62 words, `dither cell` to 63 words,
+`octra.forum check` to 51, `exposed` and `confidence` to five lines, and one
+row could be 250px tall beside a 76px neighbour. What did not fit moved to
+where it is read: the ladder numbers (1024 → 240 px, webp then jpeg, q 0.82 →
+0.30, 44,000 bytes) are in the README, the dither mechanics are in the
+`dither cell` tooltip, the base-window look-back is in the scoring strip's own
+tooltip, and the definitions shared by more than one page (`SHARED_DEFS` in
+`common.js`) stay byte-identical so the length cannot drift apart again.
+`header.css` says the same next to the glossary rules.
 
 `/performance` had 20 entries in a 3-column grid, so the last row held two and
 left an empty third cell. It now carries an `expected gap` entry — the term the

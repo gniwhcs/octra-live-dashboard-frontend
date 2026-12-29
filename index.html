@@ -9,7 +9,7 @@
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/base.css?v=1">
   <link rel="stylesheet" href="static/style.css?v=137">
-  <link rel="stylesheet" href="static/header.css?v=26">
+  <link rel="stylesheet" href="static/header.css?v=27">
   <link rel="stylesheet" href="static/hero.css?v=4">
 </head>
 <body>
@@ -117,9 +117,9 @@
         <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback.</dd></div>
         <div><dt>memory / disk</dt><dd>usage of the host, not of the stake; percentages are of total, the absolute figure is in the line.</dd></div>
         <div><dt>node uptime / host</dt><dd>octra-node service uptime with host uptime beside it; the line under counts restarts over 24 h and 7 d.</dd></div>
-        <div><dt>price ticker</dt><dd>OCT in USD from the Arkenstone oracle (pair <code>oct-usd</code>), posted on-chain every 15 s or so; over five minutes old it is dimmed and dashed.</dd></div>
+        <div><dt>price ticker</dt><dd>OCT in USD from the Arkenstone oracle (pair <code>oct-usd</code>), posted on-chain every 15 s; older than five minutes it is dimmed.</dd></div>
         <div><dt>proposing / prevoting / precommitting</dt><dd>the step the epoch is in; the tally counts the votes seen so far for it.</dd></div>
-        <div><dt>quorum</dt><dd>validators whose combined weight finalizes an epoch, ⅔ of stake.</dd></div>
+        <div><dt>quorum</dt><dd>validators whose combined weight can finalize an epoch: two thirds of stake.</dd></div>
         <div><dt>rank trend</dt><dd>this node's place in /performance, half-hourly for a week; dashed = its 4 h average, lower is better.</dd></div>
         <div><dt>reachable validators</dt><dd>set members heard from in the last two minutes; below quorum an epoch cannot finalize.</dd></div>
         <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5% tail); a sustained rise means the chain is slowing.</dd></div>

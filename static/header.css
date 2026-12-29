@@ -244,7 +244,9 @@ svg{display:block;width:100%;height:auto}
 
 /* glossary — shared by every page so a legend looks the same everywhere.
    It is a <details>: one summary line until the reader opens it, and the open
-   state is remembered across pages (common.js). */
+   state is remembered across pages (common.js). Every definition is one
+   sentence of 12–22 words, which is two or three lines in a column here — keep
+   new or edited entries inside that band so the grid stays even. */
 .glossary{border:1px solid var(--blue);border-radius:0;margin:0;padding:0}
 .glossary>summary{margin:0;padding:14px 20px;font:11px DM Mono,monospace;color:var(--blue);text-transform:lowercase;font-weight:500;letter-spacing:.04em;cursor:pointer;display:flex;align-items:center;gap:8px;list-style:none}
 .glossary>summary::-webkit-details-marker{display:none}

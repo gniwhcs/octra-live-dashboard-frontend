@@ -9,7 +9,7 @@
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/base.css?v=1">
   <link rel="stylesheet" href="static/shared.css?v=5">
-  <link rel="stylesheet" href="static/header.css?v=26">
+  <link rel="stylesheet" href="static/header.css?v=27">
   <link rel="stylesheet" href="static/hero.css?v=4">
   <link rel="stylesheet" href="static/decentralization.css?v=1">
 </head>
@@ -161,7 +161,7 @@
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction; higher is more decentralised.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
       <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5% tail); a sustained rise means the chain is slowing.</dd></div>
-      <div><dt data-def="seal" data-def-extra="The table counts them over 2,000 epochs.">seals (2k)</dt><dd>one epoch finalized by this validator: the weighted leader (proposer) closes each epoch, its <code>finalized_by</code>. The table counts them over 2,000 epochs.</dd></div>
+      <div><dt data-def="seal">seals (2k)</dt><dd>one epoch finalized by this validator: the weighted leader (proposer) closes each epoch, its <code>finalized_by</code>.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt>trend</dt><dd>half-hourly snapshots kept for a week: top-5 voting share against nakamoto ⅓ (dashed).</dd></div>
       <div><dt>weight (oct) / voting weight</dt><dd>a validator's bond in raw units (1 OCT = 1,000,000 raw), from <code>octra_validatorSetProof</code>; weight decides who closes each epoch.</dd></div>
