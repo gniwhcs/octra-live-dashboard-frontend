@@ -159,20 +159,20 @@ a.brand:hover h1{opacity:.75}
    three separate implementations (.cadence-row as a flex in style.css, as a grid
    in decentralization, .hero-meta on performance), so the same kind of fact sat
    at a different x-position and rendered differently per page. One strip, one
-   set of rules: facts separated by space, labels small, values blue.
-   The facts used to be divided by a dotted left rule with 18px padding. On
-   /performance the scoring-window note is too long to sit beside the cadence
-   fact, so the second item wraps — and its rule and indent travelled with it,
-   leaving a dangling dotted line and a misaligned text edge whenever the copy
-   column was wider than 660px. With no rule, a wrapped fact is flush left with
-   the one above it, at every width. */
-.hero-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:32px;row-gap:8px;margin-top:13px;font-family:DM Mono,monospace;color:var(--muted)}
-.meta-item{display:flex;align-items:baseline;gap:9px}
-/* when the copy column is too narrow to hold the facts side by side, stack them
-   and let the labels form a column that aligns the values; .hero-copy is a size
-   container so the breakpoint follows the column, not the viewport. */
-@container (max-width:660px){
+   set of rules: facts divided by a dotted rule, labels small, values blue.
+   The rule and its 18px indent belong to the side-by-side layout only: a fact
+   that wraps keeps both, which left a dangling dotted line and an indented text
+   edge in front of the wrapped item. So the strip stacks as soon as the copy
+   column can no longer hold the facts on one line — the threshold below holds
+   /decentralization's two short facts; /performance raises it in its own <style>
+   because the scoring-window note is half the column by itself. .hero-copy is a
+   size container, so the breakpoint follows the column, not the viewport. */
+.hero-meta{display:flex;flex-wrap:wrap;align-items:baseline;row-gap:8px;margin-top:13px;font-family:DM Mono,monospace;color:var(--muted)}
+.meta-item{display:flex;align-items:baseline;gap:9px;padding:0 18px;border-left:1px dotted #c4c4e8}
+.meta-item:first-child{padding-left:0;border-left:0}
+@container (max-width:520px){
   .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
+  .meta-item{padding:0;border-left:0}
   .meta-item span{min-width:88px}
 }
 .meta-item span{font-size:10px;text-transform:lowercase;white-space:nowrap}
@@ -180,6 +180,7 @@ a.brand:hover h1{opacity:.75}
 .meta-item small{font-size:10px;opacity:.8;white-space:nowrap}
 @media(max-width:680px){
   .hero-meta{flex-direction:column;align-items:stretch;gap:7px;margin-top:10px}
+  .meta-item{padding:0;border-left:0}
   /* on phones the labels become the column that aligns the values */
   .meta-item span{min-width:88px}
 }
