@@ -10,7 +10,7 @@ import {
   processImageData,
   renderAsciiFromImageData,
   rgbToCss,
-} from "./processor.mjs?v=20260605-1";
+} from "./processor.mjs?v=20261229-1";
 
 const palette = {
   blue: hexToRgb("#0000db"),
@@ -70,8 +70,8 @@ const elements = {
   ditherValue: document.querySelector("#ditherValue"),
   ditherStyleControl: document.querySelector("#ditherStyleControl"),
   ditherStyle: document.querySelector("#ditherStyle"),
-  flashbang: document.querySelector("#flashbang"),
-  flashbangValue: document.querySelector("#flashbangValue"),
+  blueFade: document.querySelector("#blueFade"),
+  blueFadeValue: document.querySelector("#blueFadeValue"),
   toneOptions: document.querySelector("#toneOptions"),
   asciiOptions: document.querySelector("#asciiOptions"),
   charset: document.querySelector("#charset"),
@@ -141,7 +141,7 @@ function getSettings() {
     ditherSpread: Number(elements.ditherSpread.value),
     ditherStyle: elements.ditherStyle.value,
     ditherScale: Number(elements.ditherScale.value),
-    flashbang: Number(elements.flashbang.value),
+    blueFade: Number(elements.blueFade.value),
     charset: charsets[elements.charset.value],
     cellSize: Number(elements.cellSize.value),
     characterAspect: getAsciiCharacterAspect(fontSize),
@@ -504,7 +504,7 @@ function buildAsciiSettings(settings) {
     threshold: settings.threshold,
     ditherSpread: settings.ditherSpread,
     ditherStyle: settings.ditherStyle,
-    flashbang: settings.flashbang,
+    blueFade: settings.blueFade,
     charset: settings.charset,
     cellSize: settings.cellSize,
     characterAspect: settings.characterAspect,
@@ -516,7 +516,7 @@ function buildAsciiSettings(settings) {
       threshold: settings.threshold,
       ditherSpread: settings.ditherSpread,
       ditherStyle: settings.ditherStyle,
-      flashbang: settings.flashbang,
+      blueFade: settings.blueFade,
       charset: settings.charset,
       cellSize: settings.cellSize,
       characterAspect: settings.characterAspect,
@@ -534,7 +534,7 @@ function buildImageSettings(settings) {
     ditherSpread: settings.ditherSpread,
     ditherStyle: settings.ditherStyle,
     ditherScale: settings.ditherScale,
-    flashbang: settings.flashbang,
+    blueFade: settings.blueFade,
     key: JSON.stringify({
       blue: settings.blue,
       white: settings.white,
@@ -543,7 +543,7 @@ function buildImageSettings(settings) {
       ditherSpread: settings.ditherSpread,
       ditherStyle: settings.ditherStyle,
       ditherScale: settings.ditherScale,
-      flashbang: settings.flashbang,
+      blueFade: settings.blueFade,
     }),
   };
 }
@@ -688,7 +688,7 @@ function updateControls() {
   const isAscii = document.querySelector("input[name='outputMode']:checked").value === "ascii";
   elements.asciiOptions.hidden = !isAscii;
   // ascii output reads brightness per cell only: the tone processor, dither and
-  // flashbang sliders have no effect there, so they collapse with their group
+  // blue fade sliders have no effect there, so they collapse with their group
   elements.toneOptions.hidden = isAscii;
   elements.thresholdControl.hidden = elements.processor.value === "smooth";
   elements.ditherSpreadControl.hidden = elements.processor.value !== "dither";
@@ -697,7 +697,7 @@ function updateControls() {
   elements.ditherScaleValue.textContent = `${elements.ditherScale.value} px`;
   elements.thresholdValue.textContent = `${elements.threshold.value}/${elements.threshold.max}`;
   elements.ditherValue.textContent = `${elements.ditherSpread.value}/${elements.ditherSpread.max}`;
-  elements.flashbangValue.textContent = `${Number(elements.flashbang.value).toFixed(2)}/${Number(elements.flashbang.max).toFixed(0)}`;
+  elements.blueFadeValue.textContent = `${Number(elements.blueFade.value).toFixed(2)}/${Number(elements.blueFade.max).toFixed(2)}`;
   elements.cellSize.disabled = elements.autoCellSize.checked;
   elements.cellSizeValue.textContent = elements.cellSize.value;
   elements.fontSizeValue.textContent = elements.fontSize.value;
@@ -1588,7 +1588,7 @@ function captureControlDefaults() {
     ditherSpread: elements.ditherSpread.value,
     ditherStyle: elements.ditherStyle.value,
     ditherScale: elements.ditherScale.value,
-    flashbang: elements.flashbang.value,
+    blueFade: elements.blueFade.value,
     charset: elements.charset.value,
     autoCellSize: elements.autoCellSize.checked,
     cellSize: elements.cellSize.value,
@@ -1640,7 +1640,7 @@ function resetControls() {
   elements.ditherSpread.value = controlDefaults.ditherSpread;
   elements.ditherStyle.value = controlDefaults.ditherStyle;
   elements.ditherScale.value = controlDefaults.ditherScale;
-  elements.flashbang.value = controlDefaults.flashbang;
+  elements.blueFade.value = controlDefaults.blueFade;
   elements.charset.value = controlDefaults.charset;
   elements.autoCellSize.checked = controlDefaults.autoCellSize;
   elements.cellSize.value = controlDefaults.cellSize;
@@ -2142,7 +2142,7 @@ function bindEvents() {
     elements.ditherSpread,
     elements.ditherStyle,
     elements.ditherScale,
-    elements.flashbang,
+    elements.blueFade,
     elements.charset,
     elements.autoCellSize,
     elements.cellSize,

@@ -66,14 +66,28 @@ Four pages share one header and link to each other:
   this`, with the size, quality and payload in the line below). It is
   read-only: the download still saves the lossless PNG at up to 1024 px, and
   the assumptions (the 60 KB default cap; a post shows media contained in
-  560 × 350) are stated in the tooltip and the legend. A `dither cell` slider
-  (1 px-4 px, shown only for the dither processor) sets the size of a dither cell:
-  at 2 px or more the source is averaged into blocks of that many pixels, the
-  smaller grid is dithered, and each block is filled flat with the verdict, so
-  the pattern turns chunky and the PNG shrinks a lot (a 1024×768 photo dither
-  goes 163 KB at 1 px, 80 KB at 2 px, 57 KB at 3 px and 47 KB at 4 px — at 4 px
-  it fits octra.forum's 60 KB cap and is stored at 1024×768 webp q 0.82 instead of
-  jpeg q 0.3 at 640×480). The caption names the cell size (`dither / ordered
+  560 × 350) are stated in the tooltip and the legend. The `image tone` group
+  offers three processors — `smooth` (a blue/white ramp), `hard two-tone` (a
+  single cut) and `dither` — and, for the dither, three screens: `ordered` (an
+  8 px bayer grid), `halftone dots` (an 8 px radial screen) and `diagonal hatch`
+  (lines). They are the three genuinely different patterns; coarser versions
+  are not separate styles any more, the `dither cell` slider does that (measured:
+  bayer at 2 px differs in 0.2 % of pixels from `ordered` + cell 2 px and only
+  makes the PNG bigger, 97.5 KB against 75.5 KB; bayer at 6 px is the same story
+  against cell 6 px, 0.7 % of pixels, 47.4 KB against 34.0 KB). A `dither cell`
+  slider (1 px-8 px, shown only for the dither processor) sets the size of a
+  dither cell: at 2 px or more the source is averaged into blocks of that many
+  pixels, the smaller grid is dithered, and each block is filled flat with the
+  verdict, so the pattern turns chunky and the PNG shrinks a lot (a 1024×768
+  photo dither goes 163 KB at 1 px, 80 KB at 2 px, 57 KB at 3 px, 47 KB at
+  4 px and 34 KB at 6 px — from 4 px it fits octra.forum's 60 KB cap and is
+  stored at 1024×768 webp q 0.82 instead of jpeg q 0.3 at 640×480). The dither
+  controls read pattern first, tone second: `dither cell`, `threshold`
+  (0-255), `dither spread` (0-128; 0 is the same picture as hard two-tone, and
+  past ~128 the PNG size plateaus while the grain only grows) and `blue fade`
+  (1-2.5×, the old flashbang narrowed to its useful range: it lightens the blue
+  tone toward white, 10.4:1 contrast against white at 1×, 5.5:1 at 1.5× and a
+  washed out 2.6:1 at 2.5×). The caption names the cell size (`dither / ordered
   (2 px cells)`). A `size` select in the export group sets the artwork's
   longest side — 1024 px (full, the cap) down through 800, 640, 480, 360 and 240
   px, the steps octra.forum's uploader itself shrinks to, so a size picked here
@@ -97,8 +111,9 @@ Four pages share one header and link to each other:
   png` joins `crop & scale` on the second row (`download txt` is hidden
   otherwise). Disabled buttons say why (`load an image first`, `still images
   only`), the sliders show their range beside the value (`threshold 128/255`,
-  `dither cell 1 px`), `reset` flashes the panel it resets and the tooltips are
-  one line pointing at the legend. Below 1080 px the layout is one column and
+  `blue fade 1.00/2.50`), every control carries a one-line tooltip pointing at
+  the legend (12 terms, including a `dither style` entry for the three
+  screens), and `reset` flashes the panel it resets. Below 1080 px the layout is one column and
   the preview comes first, so a drop is visible without scrolling past the
   controls. Nothing leaves the tab; the only `/api/*`
   request is `/api/snapshot` every 30 s, which feeds the shared OCT/USD ticker and the status pill exactly as it does on the other

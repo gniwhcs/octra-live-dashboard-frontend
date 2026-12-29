@@ -62,7 +62,7 @@ export function processImageData(source, settings) {
       throw new Error(`Unknown processor: ${settings.processor}`);
     }
 
-    nextColor = applyFlashbang(nextColor, settings.flashbang);
+    nextColor = applyBlueFade(nextColor, settings.blueFade);
     pixels[index] = nextColor.r;
     pixels[index + 1] = nextColor.g;
     pixels[index + 2] = nextColor.b;
@@ -127,20 +127,18 @@ function blendColor(start, end, amount) {
   };
 }
 
+// three screens, one matrix each: bayer grid, radial dots, diagonal lines.
+// the pattern pitch is the same for every style; the visible grain comes from
+// the dither cell, which samples the source on a grid of that many pixels
+// (so the pitch in output pixels is style period x cell size).
 function getDitherOffset(style, x, y, spread) {
   switch (style) {
     case "ordered":
       return centeredThreshold(bayerValue(x, y), spread);
-    case "bayer-coarse":
-      return centeredThreshold(bayerValue(Math.floor(x / 2), Math.floor(y / 2)), spread);
-    case "diagonal-hatch":
-      return centeredThreshold(diagonalHatchValue(x, y), spread);
-    case "dot-matrix":
+    case "halftone":
       return centeredThreshold(radialDotValue(x, y, 8, 0), spread);
-    case "newspaper-halftone":
-      return centeredThreshold(rotatedRadialDotValue(x, y, 12), spread);
-    case "chunky-pixel":
-      return centeredThreshold(bayerValue(Math.floor(x / 6), Math.floor(y / 6)), spread);
+    case "hatch":
+      return centeredThreshold(diagonalHatchValue(x, y), spread);
     default:
       throw new Error(`Unknown dither style: ${style}`);
   }
@@ -170,14 +168,9 @@ function radialDotValue(x, y, cellSize, phase) {
   return clamp01(distance);
 }
 
-function rotatedRadialDotValue(x, y, cellSize) {
-  const rotatedX = (x + y) * 0.70710678118;
-  const rotatedY = (y - x) * 0.70710678118;
-  return radialDotValue(rotatedX, rotatedY, cellSize, cellSize / 4);
-}
-
-function applyFlashbang(color, intensity) {
-  assertPositiveNumber(intensity, "flashbang");
+// blue fade: lightens the blue tone toward white, the white tone is untouched
+function applyBlueFade(color, intensity) {
+  assertPositiveNumber(intensity, "blue fade");
 
   if (intensity === 1) {
     return color;

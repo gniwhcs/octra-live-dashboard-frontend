@@ -80,31 +80,28 @@
               </select>
             </label>
             <label class="stacked-control" id="ditherStyleControl"><span>dither style</span>
-              <select id="ditherStyle">
-                <option value="ordered">ordered dither</option>
-                <option value="bayer-coarse">bayer coarse</option>
-                <option value="diagonal-hatch">diagonal hatch</option>
-                <option value="dot-matrix">dot matrix</option>
-                <option value="newspaper-halftone">newspaper halftone</option>
-                <option value="chunky-pixel">chunky pixel</option>
+              <select id="ditherStyle" title="the screen the dither draws: a bayer grid, halftone dots or diagonal lines — see legend">
+                <option value="ordered">ordered</option>
+                <option value="halftone">halftone dots</option>
+                <option value="hatch">diagonal hatch</option>
               </select>
             </label>
           </div>
-          <label class="range-control" id="thresholdControl">
+          <label class="range-control" id="ditherScaleControl" title="size of one dither cell in pixels: 1 px decides every pixel, larger cells average each block, turn the pattern chunky and shrink the png — see legend">
+            <span>dither cell <output id="ditherScaleValue">1 px</output></span>
+            <input id="ditherScale" type="range" min="1" max="8" step="1" value="1">
+          </label>
+          <label class="range-control" id="thresholdControl" title="cut point between the two tones: darker than this goes blue, lighter goes white — see legend">
             <span>threshold <output id="thresholdValue">128/255</output></span>
             <input id="threshold" type="range" min="0" max="255" value="128">
           </label>
-          <label class="range-control" id="ditherSpreadControl">
-            <span>dither spread <output id="ditherValue">96/192</output></span>
-            <input id="ditherSpread" type="range" min="0" max="192" value="96">
+          <label class="range-control" id="ditherSpreadControl" title="how far the dither may push a pixel across the threshold; 0 is a plain hard two-tone cut — see legend">
+            <span>dither spread <output id="ditherValue">96/128</output></span>
+            <input id="ditherSpread" type="range" min="0" max="128" value="96">
           </label>
-          <label class="range-control" id="ditherScaleControl" title="size of one dither cell in pixels: 1 px decides every pixel, larger cells average each block and shrink the png — see legend">
-            <span>dither cell <output id="ditherScaleValue">1 px</output></span>
-            <input id="ditherScale" type="range" min="1" max="4" step="1" value="1">
-          </label>
-          <label class="range-control" id="flashbangControl" title="brightness multiplier before the threshold; above 1× highlights burn to white">
-            <span>flashbang <output id="flashbangValue">1.00/12</output></span>
-            <input id="flashbang" type="range" min="1" max="12" step="0.25" value="1">
+          <label class="range-control" id="blueFadeControl" title="lightens the blue tone toward white: subtle at 1.25, washed out past 2.5 — see legend">
+            <span>blue fade <output id="blueFadeValue">1.00/2.50</output></span>
+            <input id="blueFade" type="range" min="1" max="2.5" step="0.25" value="1">
           </label>
         </div>
 
@@ -178,12 +175,13 @@
     <summary>legend · controls and limits<small class="legend-count"></small></summary>
     <dl>
       <div><dt>artwork</dt><dd>output mode: the picture mapped onto the Octra blue and white pair in two tones.</dd></div>
-      <div><dt>ascii</dt><dd>output mode: one character per cell from the cell's average brightness; no dither or flashbang.</dd></div>
+      <div><dt>ascii</dt><dd>output mode: one character per cell from the cell's average brightness; no dither or blue fade.</dd></div>
+      <div><dt>blue fade</dt><dd>lightens the blue tone toward white without touching the white: barely at 1.25, washed out past 2.5 (contrast against white drops from 10.4:1 at 1× to 3.4:1 at 2×).</dd></div>
       <div><dt>cell size</dt><dd>ascii sampling grid in pixels; auto picks it from the image so the text fits the export canvas.</dd></div>
       <div><dt>crop &amp; scale</dt><dd>square crop in a dialog; the export size there sets the exported square's side — 400 px, the size the twitter avatar is displayed at, by default.</dd></div>
-      <div><dt>dither cell</dt><dd>dither only: 1 px decides every pixel; 2 px or more averages each block of n × n pixels into one tone, dithers that grid and fills every block flat, so the pattern turns chunky and the png much smaller.</dd></div>
-      <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold.</dd></div>
-      <div><dt>flashbang</dt><dd>brightness multiplier before the threshold; above 1× highlights burn to white.</dd></div>
+      <div><dt>dither cell</dt><dd>dither only: 1 px decides every pixel; 2 px or more averages each block of n × n pixels into one tone, dithers that grid and fills every block flat, so the pattern turns chunky and the png much smaller — it is also what coarsens any style, 6 px or more brings a 1024 × 768 photo under octra.forum's 44,000 byte cap.</dd></div>
+      <div><dt>dither spread</dt><dd>how far the dither pattern may swing a pixel before it crosses the threshold, 0 to 128; 0 is the same picture as hard two-tone.</dd></div>
+      <div><dt>dither style</dt><dd>the screen the dither draws: ordered is an 8 px bayer grid, halftone dots a radial screen, diagonal hatch stripes; the pattern period is the style's own 8–14 px and the dither cell multiplies it.</dd></div>
       <div><dt>flip palette</dt><dd>swaps blue and white, inverting the artwork and the ascii ramp.</dd></div>
       <div><dt>octra.forum check</dt><dd>runs octra.forum's own upload ladder (longest side 1024 → 240 px, webp then jpeg, q 0.82 → 0.30, first result under 44,000 bytes — the 60 KB default cap after base64) on this artwork and previews the file it would store, decoded; the download stays a lossless png and is unchanged.</dd></div>
       <div><dt>processor</dt><dd>smooth blends the two tones, hard two-tone cuts at the threshold, dither patterns the cut.</dd></div>
@@ -251,7 +249,7 @@
 </script>
 <script src="static/octrifier/omggif.js?v=1"></script>
 <script src="static/octrifier/gif.js?v=1"></script>
-<script type="module" src="static/octrifier/app.js?v=20"></script>
+<script type="module" src="static/octrifier/app.js?v=21"></script>
 <script src="static/anim.js?v=2"></script>
 </body>
 </html>
