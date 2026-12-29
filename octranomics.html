@@ -204,7 +204,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-<script src="/static/common.js?v=18"></script>
+<script src="/static/common.js?v=19"></script>
 <script>
 const ECON_REFRESH_MS = 30000;       // the economics payload is cached 30 s
 startPriceTicker();
@@ -219,7 +219,7 @@ function pollHeader() {
     renderConnection(d.online === false ? 'degraded' : 'live');
     renderSourceBadge(d.source, "reading the node's supply and fee answers and this dashboard's price history");
     renderRelease(d.release, d.network_version);
-    if ($('foot-epoch')) $('foot-epoch').textContent = Number((d.status || {}).head_epoch || 0).toLocaleString();
+    if ($('foot-epoch')) $('foot-epoch').textContent = fmtInt(Number((d.status || {}).head_epoch || 0));
     if ($('foot-refresh')) $('foot-refresh').textContent = (ECON_REFRESH_MS / 1000) + ' s';
     if ($('foot-stale')) $('foot-stale').textContent = 'live';
   }).catch(() => renderConnection('offline'));
@@ -227,10 +227,9 @@ function pollHeader() {
 
 const CO = {blue: '#0000db', blue2: '#1737f7', orange: '#b35c00', muted: '#696969', guide: '#e5e5ff'};
 
-function ago(t) {
-  const s = Math.max(0, Date.now() / 1000 - t);
-  return s >= 86400 ? fmt(s / 86400, 1) + ' d ago' : s >= 3600 ? fmt(s / 3600, 1) + ' h ago' : Math.round(s / 60) + ' min ago';
-}
+// common.js's agoText takes an AGE in seconds; this page usually has a
+// timestamp instead, so wrap it once here.
+const agoStamp = t => agoText(Math.max(0, Date.now() / 1000 - t));
 
 function median(vals) {
   const v = vals.filter(x => Number.isFinite(x)).sort((a, b) => a - b);
@@ -303,15 +302,16 @@ function chart(svg, spec) {
     const hy = y(spec.hline);
     out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + hy + '" y2="' + hy + '" stroke="' + CO.orange + '" stroke-width="1.6" stroke-dasharray="4 3"/>';
   }
-  out += '<text x="' + L + '" y="' + (H - 6) + '" class="lbl">' + (spec.xLeft || ago(t0)) + '</text>';
+  out += '<text x="' + L + '" y="' + (H - 6) + '" class="lbl">' + (spec.xLeft || agoStamp(t0)) + '</text>';
   out += '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" class="lbl">' + (spec.xRight || 'now') + '</text>';
   svg.innerHTML = out;
 }
 
-const money = (v, d) => v == null ? '—' : '$' + Number(v).toLocaleString(undefined, {minimumFractionDigits: d == null ? 2 : d, maximumFractionDigits: d == null ? 2 : d});
-const moneyShort = (v) => v == null ? '—' : Math.abs(v) >= 1e6 ? '$' + fmt(v / 1e6, 2) + ' M' : money(v, 2);
-const oct = (v, d) => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: d == null ? 0 : d}) + ' OCT';
-const pct = (v) => v == null ? '—' : fmt(v, 2) + '%';
+// money(), pct(), moneyCompact(), fmtInt() and signed() come from common.js;
+// these two are the only shapes only this page needs.
+const money = (v, d) => v == null ? '—' : '$' + fmt(v, d == null ? 2 : d);
+const moneyShort = v => v == null ? '—' : moneyCompact(v);
+const oct = (v, d) => v == null ? '—' : fmt(v, d == null ? 0 : d) + ' OCT';
 let E = null;
 
 function render(D) {
@@ -322,14 +322,14 @@ function render(D) {
 
   $('mcap').textContent = moneyShort(mcap);
   $('price').textContent = usd ? '$' + fmt(usd, 5) : '—';
-  $('price-change-24').textContent = p.change_24h == null ? '' : (p.change_24h >= 0 ? '+' : '') + fmt(p.change_24h, 2) + '% 24 h';
-  $('circ').textContent = (circ / 1e6).toLocaleString(undefined, {maximumFractionDigits: 2}) + ' M';
+  $('price-change-24').textContent = p.change_24h == null ? '' : signed(p.change_24h, 2, '%') + ' 24 h';
+  $('circ').textContent = fmt(circ / 1e6, 2) + 'M';
 
   const seg = (cls, p, title, key, label) => '<i class="seg ' + cls + '"' + (key ? ' data-k="' + key + '"' : '') + ' style="width:' + Math.max(0, Math.min(100, p)).toFixed(2) + '%" title="' + title + '">' + (label ? '<b>' + label + '</b>' : '') + '</i>';
   // stat cells use the site's .statbox markup (shared.css + header.css do the type)
   const cell = (label, value, note, key, cls) => '<article class="cell' + (cls ? ' ' + cls : '') + '"' + (key ? ' data-k="' + key + '"' : '') + '><div class="k"><span>' + label + '</span></div><strong>' + value + '</strong><small>' + (note || '') + '</small></article>';
-  const n0 = (v) => Number(v).toLocaleString(undefined, {maximumFractionDigits: 0});
-  const nfmt = (v, d) => v == null ? '—' : Number(v).toLocaleString(undefined, {maximumFractionDigits: d == null ? 0 : d});
+  const n0 = v => fmtInt(v);
+  const nfmt = (v, d) => v == null ? '—' : fmt(v, d == null ? 0 : d);
   const br = D.bridge || {};
   const vault = br.vault_oct || 0;
 
@@ -359,7 +359,7 @@ function render(D) {
     seg('c-rem', s.remaining / cap * 100, 'still to mint ' + oct(s.remaining, 0), 'rem', pctIn(s.remaining)),
   ].join('');
   $('ruler').innerHTML = [0, .25, .5, .75, 1].map(f => '<span class="' + (f === 0 ? '' : f === 1 ? 'end' : 'mid') + '" style="left:'
-    + (f * 100).toFixed(1) + '%">' + (f === 0 ? '0' : fmt(cap * f / 1e6, 0) + ' M') + '</span>').join('');
+    + (f * 100).toFixed(1) + '%">' + (f === 0 ? '0' : f === 1 ? fmt(cap / 1e9, 2).replace(/\.00$/, '') + 'B' : fmt(cap * f / 1e6, 0) + 'M') + '</span>').join('');
 
   const me = D.measured;
   const fl = D.flow;
@@ -371,9 +371,9 @@ function render(D) {
         + ' returned in fees, net ' + (fl.net_day >= 0 ? '+' : '') + fmt(fl.net_day, 1) + ' OCT a day'
       : (me ? ' · over ' + Math.round(me.span_s / 60) + ' min, supply ' + (me.per_day >= 0 ? 'grew ' : 'shrank ') + fmt(Math.abs(me.per_day), 1) + ' OCT a day net of returned fees' : ''))
     + '.';
-  const burnDayLbl = burnItem && burnItem.ts ? new Date(burnItem.ts * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() : burnDay;
+  const burnDayLbl = burnItem && burnItem.ts ? humanDate(burnItem.ts * 1000) : burnDay;
   $('supply-burn-foot').textContent = burned
-    ? oct(burned, 0) + ' burned' + (burnEpoch ? ' at epoch ' + burnEpoch : '') + (burnDayLbl ? ' (' + burnDayLbl + ')' : '')
+    ? oct(burned, 0) + ' burned' + (burnEpoch ? ' at epoch ' + fmtInt(burnEpoch) : '') + (burnDayLbl ? ' (' + burnDayLbl + ')' : '')
       + ', before mainnet beta — outside the cap, not in the bar. Lifetime minting is ' + oct(ever, 0)
       + ', ' + oct(ever - cap, 0) + ' over the cap; the burn brought supply back under it.'
     : '';
@@ -386,7 +386,7 @@ function render(D) {
   $('supply-grid').innerHTML = [
     cell('transparent', n0(pub), 'OCT · ' + fmt(free / 1e6, 0) + ' free, ' + fmt(bonded / 1e6, 1) + ' bonded, ' + fmt(locked / 1e6, 0) + ' vault', 'free'),
     cell('locked in the vault', n0(vault), 'OCT · ' + fmt(vault / pub * 100, 1) + '% of transparent', 'vault'),
-    cell('burned', n0(burned), 'OCT' + (burnEpoch ? ' · epoch ' + burnEpoch + ', outside the cap' : ''), null, 'off'),
+    cell('burned', n0(burned), 'OCT' + (burnEpoch ? ' \u00b7 epoch ' + fmtInt(burnEpoch) + ', outside the cap' : ''), null, 'off'),
   ].join('');
 
   // the sync card: the whole yield story in one ring, and the pot it comes from
@@ -396,9 +396,9 @@ function render(D) {
   $('ring').style.setProperty('--pct', aprPct == null ? 0 : aprPct.toFixed(2));
   $('ring-val').textContent = pct(net.apr_pct);
   $('pot-day').textContent = potDay ? fmt(potDay, 0) + ' OCT' : '—';
-  $('q-bonded').textContent = st.bonded_oct ? fmt(st.bonded_oct / 1e6, 2) + ' M' : '—';
+  $('q-bonded').textContent = st.bonded_oct ? fmt(st.bonded_oct / 1e6, 2) + 'M' : '—';
   $('q-validators').textContent = st.validators || '—';
-  $('q-escrow').textContent = st.escrow_oct ? 'escrow ' + fmt(st.escrow_oct / 1e6, 2) + ' M' : 'the bond escrow';
+  $('q-escrow').textContent = st.escrow_oct ? 'escrow ' + fmt(st.escrow_oct / 1e6, 2) + 'M' : 'the bond escrow';
 
   // market cap: tiles from the recorded series and the all-time extremes
   const ps = (D.price_series || []).filter(x => Number.isFinite(x[1]) && x[1] > 0);
@@ -408,8 +408,8 @@ function render(D) {
     const hiV = Math.max.apply(null, mv), loV = Math.min.apply(null, mv);
     const hiT = ps[mv.indexOf(hiV)][0], loT = ps[mv.indexOf(loV)][0];
     const spanS = ps[ps.length - 1][0] - ps[0][0];
-    const agoLbl = t => { const sec = Date.now() / 1000 - t; return sec >= 86400 ? fmt(sec / 86400, 1) + ' d ago' : sec >= 3600 ? fmt(sec / 3600, 1) + ' h ago' : Math.round(sec / 60) + ' min ago'; };
-    const dateLbl = iso => iso ? new Date(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() : '';
+    const agoLbl = agoStamp;
+    const dateLbl = humanDate;
     const capAth = a && a.ath_usd ? a.ath_usd * circ : null;
     const cells = [
       cell('all-time high price', a && a.ath_usd ? '$' + fmt(a.ath_usd, 5) : '—',
@@ -421,7 +421,7 @@ function render(D) {
       cell('recorded low cap', moneyShort(loV), agoLbl(loT) + ' · sampled low'),
     ];
     $('mcap-grid').innerHTML = cells.join('');
-    $('mcap-foot').textContent = 'at today\'s ' + fmt(circ / 1e6, 1) + ' M supply · recorded range '
+    $('mcap-foot').textContent = 'at today\'s ' + fmt(circ / 1e6, 1) + 'M supply \u00b7 recorded range '
       + moneyShort(loV) + '–' + moneyShort(hiV) + ' over the ' + (spanS >= 86400 ? fmt(spanS / 86400, 1) + ' days' : fmt(spanS / 3600, 1) + ' hours')
       + ' sampled · price tiles and the all-time high cap are CoinGecko quotes ($' + fmt((a.usd || usd), 5) + ' now).';
     drawAthRange(D);
@@ -451,16 +451,16 @@ function render(D) {
     const perTxOu = (feesDayM && txDay) ? feesDayM / txDay * 1e6 : null;
     const flat = Math.abs((fees.base || 0) - (fees.minimum || 0)) < 1e-9;   // no surcharge today: one tile, not two
     const tilesF = [
-      cell('floor' + (flat ? ' · base fee' : ''), fmt(fees.minimum, 6), 'OCT · ' + (flat ? 'minimum accepted · no surcharge today' : 'minimum the node accepts')),
-      cell('recommended', fmt(fees.recommended, 6), 'OCT · quoted for the next window'),
-      cell('fast', fmt(fees.fast, 6), 'OCT · ' + fmt(fees.fast / fees.minimum, 1) + '× the floor'),
+      cell('floor' + (flat ? ' \u00b7 base fee' : ''), nfmt(fees.minimum, 6), 'OCT \u00b7 ' + (flat ? 'minimum accepted · no surcharge today' : 'minimum the node accepts')),
+      cell('recommended', nfmt(fees.recommended, 6), 'OCT \u00b7 quoted for the next window'),
+      cell('fast', nfmt(fees.fast, 6), 'OCT \u00b7 ' + fmt(fees.fast / fees.minimum, 1) + '\u00d7 the floor'),
       cell('fees / day', nfmt(feesDayM, 1), 'OCT · ' + (fl ? 'measured from the supply drift' : 'priced at the recommended fee')),
       cell('fee per transaction', perTxOu ? fmt(perTxOu, 0) : '—', perTxOu ? 'OU · ' + (fees.minimum ? fmt(perTxOu / (fees.minimum * 1e6), 2) + '× the floor' : '') : ''),
     ];
-    if (!flat) tilesF.splice(1, 0, cell('base fee', fmt(fees.base, 6), 'OCT · before surcharge · epoch ' + fees.parent_epoch));
+    if (!flat) tilesF.splice(1, 0, cell('base fee', nfmt(fees.base, 6), 'OCT \u00b7 before surcharge \u00b7 epoch ' + fmtInt(fees.parent_epoch)));
     $('fee-grid').innerHTML = tilesF.join('');
-    $('fee-foot').textContent = txRows.length + ' epochs (' + txRows[0][0].toLocaleString() + '–' + txRows[txRows.length - 1][0].toLocaleString() + ') · '
-      + txSum.toLocaleString() + ' transactions · median ' + txMed + ' an epoch, mean ' + fmt(txSum / txRows.length, 1)
+    $('fee-foot').textContent = fmtInt(txRows.length) + ' epochs (' + fmtInt(txRows[0][0]) + '\u2013' + fmtInt(txRows[txRows.length - 1][0]) + ') \u00b7 '
+      + fmtInt(txSum) + ' transactions \u00b7 median ' + fmtInt(txMed) + ' an epoch, mean ' + fmt(txSum / txRows.length, 1)
       + (D.epochs_day ? ' · ' + fmt(D.epochs_day, 0) + ' epochs a day at ' + fmt(D.cadence, 2) + ' s' : '')
       + (txDay ? ' · ' + fmt(txDay, 0) + ' transactions a day' : '') + '.';
     $('fee-note').hidden = !!fl;
@@ -494,7 +494,7 @@ function drawAthRange(D) {
   el.hidden = false;
   $('ath-fill').style.width = (logPos(now) * 100).toFixed(2) + '%';
   $('ath-mark').style.left = (logPos(now) * 100).toFixed(2) + '%';
-  const d = iso => iso ? new Date(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() : '';
+  const d = humanDate;
   const lin = (now - atl) / (ath - atl) * 100;
   $('ath-atl').textContent = 'all-time low $' + fmt(atl, 5) + ' · ' + d(a.atl_at);
   $('ath-now').textContent = 'now $' + fmt(now, 5) + ' · ' + fmt(Math.max(0, Math.min(100, lin)), 1) + '% of the way from low to high';
@@ -529,7 +529,7 @@ function drawMcap(D) {
   for (let i = 0; i <= 3; i++) {
     const gy = T + ch * i / 3, v = yHi - (yHi - yLo) * i / 3;
     out += '<line x1="' + L + '" x2="' + (L + cw) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" stroke="#e5e5ff" stroke-width="1" stroke-dasharray="2 4"/>';
-    out += '<text x="' + (L - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" class="lbl">' + (v >= 1e6 ? '$' + fmt(v / 1e6, 2) + ' M' : '$' + fmt(v, 2)) + '</text>';
+    out += '<text x="' + (L - 6) + '" y="' + (gy + 3).toFixed(1) + '" text-anchor="end" class="lbl">' + (v >= 1e6 ? '$' + fmt(v / 1e6, 2) + 'M' : '$' + fmt(v, 2)) + '</text>';
   }
 
   // area + line
@@ -553,7 +553,7 @@ function drawMcap(D) {
   out += '<text x="' + (nx - 4).toFixed(1) + '" y="' + (narrow ? T + 4 : Math.max(T + 10, ny - 30)).toFixed(1) + '" text-anchor="end" class="mc-now">' + moneyShort(data[data.length - 1][1]) + ' now</text>';
 
   // x labels
-  out += '<text x="' + L + '" y="' + (H - 6) + '" class="lbl">' + ago(t0) + '</text>';
+  out += '<text x="' + L + '" y="' + (H - 6) + '" class="lbl">' + agoStamp(t0) + '</text>';
   out += '<text x="' + (W - R) + '" y="' + (H - 6) + '" text-anchor="end" class="lbl">now</text>';
   svg.innerHTML = out;
 }
@@ -633,7 +633,7 @@ function drawHorizon(D, issuedDay) {
   // the burn, if it sits in view
   if (burned && burnY > t0 + 1e-6) {
     out += '<line x1="' + x(burnY).toFixed(1) + '" x2="' + x(burnY).toFixed(1) + '" y1="' + T + '" y2="' + (T + ch) + '" stroke="#111" stroke-width="1" stroke-dasharray="2 3"/>';
-    out += '<text x="' + (x(burnY) + 5).toFixed(1) + '" y="' + (T + ch - 6) + '" class="lbl">burn −' + fmt(burned / 1e6, 0) + ' M</text>';
+    out += '<text x="' + (x(burnY) + 5).toFixed(1) + '" y="' + (T + ch - 6) + '" class="lbl">burn \u2212' + fmt(burned / 1e6, 0) + 'M</text>';
   }
   svg.innerHTML = out;
 
@@ -641,8 +641,8 @@ function drawHorizon(D, issuedDay) {
   const half = Math.round(nowY + years * 2);
   const twice = Math.round(nowY + years / 2);
   $('horizon-note').textContent = 'Projected from the '
-    + (burnItem && burnItem.ts ? new Date(burnItem.ts * 1000).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase() + ' burn' : 'start')
-    + ' at ' + fmt(issuedDay, 0) + ' OCT a day: the reserve lasts about ' + fmt(years, 0)
+    + (burnItem && burnItem.ts ? humanDate(burnItem.ts * 1000) + ' burn' : 'start')
+    + ' at ' + fmt(issuedDay, 0) + ' OCT a day: the reserve lasts \u2248 ' + fmt(years, 0)
     + ' years, filling the cap around ' + yr + '. Pace is policy-bound — half pace puts it at ' + half + ', double at '
     + twice + ', and fees returning here push it further out.';
 }
@@ -664,8 +664,8 @@ function drawLadder(D, fl, st, net) {
   const ymax = Math.ceil(raw * 1.02 / mag) * mag;
   const propPct = propDay / pot * 100;
   $('lad-pot').textContent = fmt(pot, 0) + ' OCT';
-  $('lad-prop').textContent = fmt(propPct, 0) + '% · ' + fmt(propDay, 0) + ' OCT';
-  $('lad-pool').textContent = fmt(100 - propPct, 0) + '% · ' + fmt(poolDay, 0) + ' OCT';
+  $('lad-prop').textContent = pct(propPct, 1) + ' \u00b7 ' + fmtInt(propDay) + ' OCT';
+  $('lad-pool').textContent = pct(100 - propPct, 1) + ' \u00b7 ' + fmtInt(poolDay) + ' OCT';
   $('lad-sub').textContent = 'expected OCT a day for each of the ' + bonds.length + ' bonded validators, ranked by bond';
   axisEl.innerHTML = [ymax, ymax / 2, 0].map(v => '<span>' + (v ? fmt(v, v < 10 ? 1 : 0) : '0') + '</span>').join('');
   barsEl.innerHTML = '<i class="grid" style="bottom:50%"></i><i class="grid" style="bottom:100%"></i>'
@@ -677,7 +677,7 @@ function drawLadder(D, fl, st, net) {
   const minBond = bonds[bonds.length - 1];
   const atMin = bonds.filter(w => Math.abs(w - minBond) < 1e-6).length;
   $('lad-xaxis').innerHTML = '<span>largest bond</span><span>rank</span><span>smallest bond</span>';
-  $('lad-foot').textContent = 'top five bonds take ' + fmt(top5 / pot * 100, 0) + '% of the pot · '
+  $('lad-foot').textContent = 'top five bonds take ' + pct(top5 / pot * 100, 1) + ' of the pot \u00b7 '
     + atMin + ' validators at the ' + oct(minBond, 0) + ' minimum, ' + fmt(vals[vals.length - 1], 2) + ' OCT a day each · '
     + 'median ' + fmt(median(vals), 2) + ' OCT a day · '
     + (net.apr_pct ? 'every bar earns ' + fmt(net.apr_pct, 2) + '% apr: bond buys size, not rate' : 'rewards follow bond exactly');

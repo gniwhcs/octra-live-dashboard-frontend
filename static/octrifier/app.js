@@ -382,11 +382,11 @@ function renderStaticImage(settings) {
   const source = getStaticImageData();
   elements.previewStage.className = previewStageClass(settings);
   const artworkSize = limitArtworkSize(state.image.naturalWidth, state.image.naturalHeight);
-  const loadedSize = `${state.image.naturalWidth} x ${state.image.naturalHeight}`;
+  const loadedSize = `${state.image.naturalWidth} × ${state.image.naturalHeight}`;
   elements.imageMeta.textContent =
     artworkSize.width === state.image.naturalWidth && artworkSize.height === state.image.naturalHeight
       ? `${state.imageName} - ${loadedSize}`
-      : `${state.imageName} - ${artworkSize.width} x ${artworkSize.height} (from ${loadedSize})`;
+      : `${state.imageName} · ${artworkSize.width} × ${artworkSize.height} (from ${loadedSize})`;
 
   if (settings.mode === "ascii") {
     const processed = processAsciiSourceImageData(source, settings);
@@ -403,7 +403,7 @@ function renderStaticImage(settings) {
 function renderGif(settings) {
   elements.previewStage.className = previewStageClass(settings);
   normalizeGifFrameIndex();
-  elements.imageMeta.textContent = `${state.imageName} - ${state.gifFrames[0].imageData.width} x ${state.gifFrames[0].imageData.height} - ${state.gifFrames.length} frames`;
+  elements.imageMeta.textContent = `${state.imageName} · ${state.gifFrames[0].imageData.width} × ${state.gifFrames[0].imageData.height} · ${state.gifFrames.length} frames`;
 
   if (settings.mode === "ascii") {
     renderGifAscii(settings);
@@ -855,11 +855,11 @@ function buildRenderMeta(settings) {
   const outputLabel =
     state.mediaType === "gif" ? `animated GIF (${state.gifFrames.length} frames)` : "PNG";
 
-  return `${processorLabel} - ${state.finalCanvas.width} x ${state.finalCanvas.height} ${outputLabel}`;
+  return `${processorLabel} · ${state.finalCanvas.width} × ${state.finalCanvas.height} ${outputLabel}`;
 }
 
 function buildAsciiMeta(frame) {
-  return `${frame.columns} x ${frame.rows} ASCII cells - ${Math.round(frame.cellWidth)} x ${Math.round(frame.cellHeight)} px samples`;
+  return `${frame.columns} × ${frame.rows} ASCII cells · ${Math.round(frame.cellWidth)} × ${Math.round(frame.cellHeight)} px samples`;
 }
 
 function buildGifAsciiMeta(frame, settings) {
@@ -943,12 +943,12 @@ function forumPayloadBytes(size) {
 function forumCopySummary(copy) {
   const kb = (copy.blob.size / 1000).toFixed(1);
   const payload = (forumPayloadBytes(copy.blob.size) / 1000).toFixed(1);
-  return `${forumKind(copy.mime)} q ${copy.quality} · ${copy.width} x ${copy.height} · ${kb} KB · payload ${payload} of ${FORUM_MAX_KB} KB`;
+  return `${forumKind(copy.mime)} q ${copy.quality} · ${copy.width} × ${copy.height} · ${kb} KB file · ${payload} KB base64 payload (forum cap ${FORUM_MAX_KB} KB)`;
 }
 
 function forumCopyMeta(copy) {
   const still = state.mediaType === "gif" ? " · still frame" : "";
-  return `${forumKind(copy.mime)} q ${copy.quality} - ${copy.width} x ${copy.height} · octra.forum would store this${still}`;
+  return `${forumKind(copy.mime)} q ${copy.quality} · ${copy.width} × ${copy.height} · octra.forum would store this${still}`;
 }
 
 // the loop octra.forum's compressImageFile() runs on the file it is handed
@@ -1087,7 +1087,7 @@ function downloadLabel(isAscii) {
 
   // the size is in the label so the button says what it saves
   const size = getArtworkOutputSize();
-  const dims = size ? `${size.width} x ${size.height} ` : "";
+  const dims = size ? `${size.width} × ${size.height} ` : "";
   return `download ${dims}${isGif ? "gif" : "png"}`;
 }
 
@@ -1511,7 +1511,7 @@ function stopCropDrag(event) {
 
 function updateCropScaleLabel() {
   const size = getCropOutputSize();
-  elements.applyCrop.textContent = `apply ${size}x${size}`;
+  elements.applyCrop.textContent = `apply ${size} × ${size}`;
 }
 
 function updateCropSize() {

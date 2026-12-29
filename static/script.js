@@ -34,24 +34,16 @@ function countTo(id, target, format) {
 }
 let address = '';
 
-function num(value, digits = 0) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return '—';
-  return new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(number);
-}
-
-function fixed(value, digits = 2) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return '—';
-  return new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number);
-}
-
-// Whole numbers lose the noisy trailing decimals (15,005 rather than 15,005.00),
-// anything with a real fraction keeps two places.
+// These three used to be private copies of common.js's fmt(), which is how the
+// page drifted from its siblings. They are thin aliases now: num = grouped
+// whole numbers, fixed = exact decimals, fixedAuto = grouped, two decimals only
+// when the value really has a fraction (15,005 rather than 15,005.00).
+const num = (value, digits = 0) => fmt(value, digits);
+const fixed = (value, digits = 2) => fmt(value, digits);
 function fixedAuto(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
-  return Math.abs(number - Math.round(number)) < 0.005 ? num(Math.round(number)) : fixed(number);
+  return Math.abs(number - Math.round(number)) < 0.005 ? fmtInt(Math.round(number)) : fmt(number, 2);
 }
 
 // Rewards accrue in tiny amounts, so the total needs enough decimals to keep
@@ -62,8 +54,10 @@ function fixedAuto(value) {
 function rewardAmount(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
-  if (number === 0) return '0';
-  return number.toFixed(4);
+  // grouped like every other figure, and anything that rounds to zero at four
+  // decimals prints as a plain "0" instead of "0.0000"
+  const rounded = Math.round(number * 1e4) / 1e4;
+  return rounded === 0 ? '0' : fmt(rounded, 4);
 }
 
 function bytes(value) {
@@ -88,7 +82,7 @@ function duration(seconds) {
   const days = Math.floor(value / 86400);
   const hours = Math.floor(value % 86400 / 3600);
   const minutes = Math.floor(value % 3600 / 60);
-  return days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+  return days ? `${days} d ${hours} h` : hours ? `${hours} h ${minutes} m` : `${minutes} m`;
 }
 
 // "epochs proposed" is the number of epochs this node sealed. Its hint line
@@ -119,12 +113,12 @@ function renderProposedShare(performance, stakeSharePct) {
   // validator's voting weight predicts. The long form lives in the tooltip.
   // The middot rides on the preceding word so a wrap never strands it alone.
   detail.textContent = efficiency
-    ? `${share.toFixed(2)}% of last ${num(window)} epochs\u00a0· ${efficiency.toFixed(2)}× expected`
-    : `${share.toFixed(2)}% of last ${num(window)} epochs`;
+    ? `${pct(share, 2)} of last ${fmtInt(window)} epochs\u00a0\u00b7 ${fmt(efficiency, 2)}\u00d7 expected`
+    : `${pct(share, 2)} of last ${fmtInt(window)} epochs`;
   detail.title = `sealed ${num(proposed)} of the last ${num(window)} epochs`
-    + (expected ? ` · stake share is ${expected.toFixed(2)}%, so ${num(Math.round(window * expected / 100))} epochs expected (${efficiency.toFixed(2)}×)` : '')
+    + (expected ? ` \u00b7 stake share is ${pct(expected, 2)}, so ${fmtInt(Math.round(window * expected / 100))} epochs expected (${fmt(efficiency, 2)}\u00d7)` : '')
     + (useRecent && Number.isFinite(lifetime) && Number.isFinite(lifetimeWindow)
-      ? ` · lifetime: ${num(lifetime)} of ${num(lifetimeWindow)} epochs since bonded (${(lifetime / lifetimeWindow * 100).toFixed(2)}%)` : '');
+      ? ` \u00b7 lifetime: ${fmtInt(lifetime)} of ${fmtInt(lifetimeWindow)} epochs since bonded (${pct(lifetime / lifetimeWindow * 100, 2)})` : '');
 }
 
 // The consensus card answers one question: are we finalizing, and is this node
@@ -193,7 +187,7 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
     // read "118%" - a share that cannot exceed 100% reading above it. It is
     // now a share of the whole set's weight; quorum is the line the ring draws.
     const pctText = setWeight > 0 && weight > 0
-      ? ` · ${num(Math.round((weight / setWeight) * 100))}% of stake` : '';
+      ? ` · ${pct((weight / setWeight) * 100, 2)} of stake` : '';
     const roundText = round ? `round ${num(round)} · ` : '';
     $('head-lag').textContent = voters > 0
       ? `${roundText}${num(voters)} of ${num(setSize)} voted${pctText}`
@@ -207,7 +201,7 @@ function renderConsensusCard({ validator, consensus, round, stage, lag, activeMe
   const detail = $('quorum-detail');
   if (detail) {
     detail.textContent = quorumWeight > 0
-      ? `2/3 of bonded stake · ${octCompact(quorumWeight / 1e6)}`
+      ? `\u2154 of bonded stake \u00b7 ${octCompact(quorumWeight / 1e6)}`
       : quorumLine(setWeight / 1e6);
   }
   const quorumBox = document.querySelector('.sync-quorum');
@@ -241,15 +235,15 @@ function renderParticipation(network, stakeSharePct) {
   const expected = Number.isFinite(share) && share > 0 && Number.isFinite(total) ? (total * share) / 100 : null;
   if (hint) {
     hint.textContent = expected
-      ? `expected ≈ ${expected < 1 ? expected.toFixed(1) : num(Math.round(expected))} at ${share.toFixed(2)}% of stake`
+      ? `expected ≈ ${expected < 1 ? fmt(expected, 1) : fmtInt(Math.round(expected))} at ${pct(share, 2)} of stake`
       : '';
     hint.title = expected
-      ? `at ${share.toFixed(2)}% of the voting weight this node seals ${expected.toFixed(1)} of every ${num(total)} epochs on average;`
+      ? `at ${pct(share, 2)} of the voting weight this node seals ${fmt(expected, 1)} of every ${fmtInt(total)} epochs on average;`
         + ' the empty boxes are the epochs it was not selected for'
       : '';
   }
   container.title = `epochs sealed in the last ${num(total)} · ${countText}`
-    + (expected ? ` · about ${expected.toFixed(1)} expected at this stake` : '');
+    + (expected ? ` \u00b7 about ${fmt(expected, 1)} expected at this stake` : '');
   container.replaceChildren();
   if (!Number.isFinite(low) || !Number.isFinite(high) || high < low) {
     for (let index = 0; index < total; index++) {
@@ -392,7 +386,7 @@ function update(data) {
   const wallet = data.wallet || {};
   countTo('wallet-balance', wallet.balance !== undefined ? Number(wallet.balance) : NaN, v => fixedAuto(v));
   $('wallet-balance').title = wallet.balance !== undefined
-    ? `${fixedAuto(Number(wallet.balance))} OCT spendable · ${num(Number(wallet.nonce) || 0)} nonce (transaction counter)`
+    ? `${fixedAuto(Number(wallet.balance))} OCT spendable \u00b7 ${wallet.nonce == null ? '\u2014' : fmtInt(wallet.nonce)} nonce (transaction counter)`
     : 'wallet balance unavailable';
 
   const activeSet = (validator.validators || [])
@@ -419,7 +413,7 @@ function update(data) {
   const totalStakedText = Number.isFinite(totalStaked) ? octCompact(totalStaked) : '';
   $('validator-weight').textContent = Number.isFinite(stakeShare)
     // the middot rides on the preceding word so a wrap never strands it alone
-    ? `${stakeShare.toFixed(2)}% of stake${totalStakedText ? `\u00a0\u00b7 ${totalStakedText}` : ''}`
+    ? `${pct(stakeShare, 2)} of stake${totalStakedText ? `\u00a0\u00b7 ${totalStakedText}` : ''}`
     : weightRank ? `rank ${num(weightRank)}` : '—';
   $('validator-weight').title = weightRank
     ? `rank ${weightRank} of ${activeSet.length} by voting power · ${fixed(Number(weight) / 1e6)} OCT of ${fixed(setWeight / 1e6)} OCT`
@@ -433,17 +427,17 @@ function update(data) {
   const rewardUpdated = rewards.updated_at ? new Date(rewards.updated_at) : null;
   const rewardAge = rewardUpdated ? Date.now() - rewardUpdated.getTime() : Infinity;
   if (rewardUpdated) {
-    $('total-rewards').title = `${Number(rewards.total).toFixed(6)} OCT\n`
-      + `updated ${rewardUpdated.toLocaleString()}${rewardAge < 15000 ? ' (live)' : ' (cached)'}`;
+    $('total-rewards').title = `${fmt(Number(rewards.total), 6)} OCT\n`
+      + `updated ${stampUTC(rewardUpdated)}${rewardAge < 15000 ? ' (live)' : ' (cached)'}`;
   }
   countTo('epoch', status.current_epoch || root.epoch, v => num(Math.round(v)));
   // the same recent-cadence pair /performance prints (median + p95 over the
   // last 24 epochs), from the same server helper
   const cadence = Number(network.recent_cadence_seconds);
-  $('recent-cadence').textContent = Number.isFinite(cadence) && cadence > 0 ? `${cadence.toFixed(1)} s` : '—';
+  $('recent-cadence').textContent = Number.isFinite(cadence) && cadence > 0 ? `${fmt(cadence, 1)} s` : '—';
   const cadence95 = Number(network.recent_cadence_p95_seconds);
   if ($('recent-cadence95')) {
-    $('recent-cadence95').textContent = Number.isFinite(cadence95) && cadence95 > 0 ? `${cadence95.toFixed(1)} s` : '—';
+    $('recent-cadence95').textContent = Number.isFinite(cadence95) && cadence95 > 0 ? `${fmt(cadence95, 1)} s` : '—';
   }
   renderParticipation(network, stakeShare);
   renderRankTrend(data.rank_trend);
@@ -459,8 +453,9 @@ function update(data) {
   $('disk-detail').textContent = `${bytes(host.disk_used_bytes)} / ${bytes(host.disk_total_bytes)}`;
   setGauge('disk-gauge', host.disk_used_pct);
   setHealth('disk-gauge', Number(host.disk_used_pct || 0), 70, 85);
-  const cpu = Number(host.cpu_used_pct || 0);
-  countTo('cpu-pct', cpu, v => `${fixed(v)}%`);
+  // 0 dp like memory and disk; the canvas axis is drawn in whole percent too
+  const cpu = host.cpu_used_pct == null ? NaN : Number(host.cpu_used_pct);
+  countTo('cpu-pct', cpu, v => `${fmt(Math.round(v), 0)}%`);
   setHealth('cpu-pct', cpu);
   const serverHistory = Array.isArray(host.cpu_history)
     ? host.cpu_history.map(Number).filter(Number.isFinite)
@@ -470,11 +465,12 @@ function update(data) {
     cpuHistory.length = 0;
     cpuHistory.push(...serverHistory.slice(-CPU_SAMPLES));
   } else {
-    cpuHistory.push(cpu);
+    if (Number.isFinite(cpu)) cpuHistory.push(cpu);
     if (cpuHistory.length > CPU_SAMPLES) cpuHistory.shift();
   }
   animateCPU();
-  $('load').textContent = Number(host.load_1m || 0).toFixed(2);
+  // a missing reading is a dash, not 0.00: "0.00" reads as an idle machine
+  $('load').textContent = host.load_1m == null ? '\u2014' : fmt(Number(host.load_1m), 2);
   // a load average means nothing without the core count it is divided by
   const cores = Number(host.cpu_count || 0);
   const coresNote = $('load-cores');
@@ -506,8 +502,8 @@ function update(data) {
     const d7 = Number(rs.count_7d);
     if (Number.isFinite(d7)) {
       restartsNote.textContent = (d7 === 0 ? 'no restarts' : `${num(d7)} restart${d7 === 1 ? '' : 's'}`) + ' in 7 d';
-      const since = rs.tracked_since ? new Date(rs.tracked_since * 1000).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '';
-      restartsNote.title = `octra-node starts seen by this dashboard: ${num(Number(rs.count_24h) || 0)} in the last 24 h, `
+      const since = rs.tracked_since ? stampUTC(rs.tracked_since * 1000) : '';
+      restartsNote.title = `octra-node starts seen by this dashboard: ${rs.count_24h == null ? '\u2014' : fmtInt(rs.count_24h)} in the last 24 h, `
         + `${num(d7)} in the last 7 d` + (since ? ` · tracking since ${since}` : '');
       restartsNote.hidden = false;
     } else {
@@ -547,7 +543,7 @@ function update(data) {
   const apyDetail = $('validator-apy-detail');
   if (apyDetail) {
     apyDetail.textContent = apyOk
-      ? `${rewardAmount(rewardOct)} OCT in ${fmt(apyDays, 1)} d`
+      ? `${rewardAmount(rewardOct)} OCT in ${fmt(apyDays, 2)} d`
       : !(bondOct > 0) ? 'not bonded'
         : !(bondedEpochs > 0) || !Number.isFinite(spanSeconds) ? 'needs a bonded history'
           : 'no rewards paid in this bond yet';
@@ -557,9 +553,9 @@ function update(data) {
     apyCell.title = apyOk
       ? `${rewardAmount(rewardOct)} OCT on a ${num(bondOct)} OCT bond in ${fmt(apyDays, 2)} d`
         + ` (${num(bondedEpochs)} epochs, ${fixed(spanSeconds / bondedEpochs, 2)} s each)`
-        + ` = ${fixed(apyPct, 2)} %/yr, simple, not compounded`
+        + ` = ${fmt(apyPct, 2)}%/yr, simple, not compounded`
         + (Number.isFinite(apyNowPct)
-          ? `; at the current ${fixed(cadence, 1)} s cadence the same per-epoch rate is ${fixed(apyNowPct, 2)} %/yr`
+          ? `; at the current ${fmt(cadence, 1)} s cadence the same per-epoch rate is ${fmt(apyNowPct, 2)}%/yr`
           : '')
       : 'needs a bond, a bonded history and a reward total';
   }
@@ -572,9 +568,9 @@ function update(data) {
   // must too - it printed head_epoch (one behind) and the two disagreed inside
   // the same page.
   const footEpoch = $('foot-epoch');
-  if (footEpoch) footEpoch.textContent = Number(status.current_epoch || status.head_epoch || 0).toLocaleString();
+  if (footEpoch) footEpoch.textContent = fmtInt(Number(status.current_epoch || status.head_epoch || 0));
   const footRefresh = $('foot-refresh');
-  if (footRefresh) footRefresh.textContent = `${REFRESH_MS / 1000} s`;
+  if (footRefresh) footRefresh.textContent = `${REFRESH_MS / 1000} s \u00b7 price ${PRICE_TICKER_MS / 1000} s`;
   const footStale = $('foot-stale');
   if (footStale) footStale.textContent = data.stale ? 'cached' : 'live';
 

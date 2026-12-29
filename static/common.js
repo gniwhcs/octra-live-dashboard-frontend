@@ -11,6 +11,9 @@
 // value so the label can never drift from what the poller actually does. The
 // ticker polls on its own 30 s cadence (startPriceTicker / startSnapshotTicker).
 const REFRESH_MS = 6000;
+// the ticker (price, connection, source badge) runs on its own slower cadence,
+// and the footer names both so the printed number cannot drift from the poller
+const PRICE_TICKER_MS = 30000;
 
 const elements = new Map();
 const $ = id => {
@@ -45,12 +48,77 @@ function octShort(value) {
 }
 const octCompact = octShort;
 
+// ---- value formatting shared by every page ------------------------------
+// One rule per quantity, so the same figure cannot print two ways on two
+// pages. Pages call these instead of rolling their own toFixed/toLocaleString.
+
+// counts, epochs, ranks: grouped whole numbers. fmt() already groups and pads
+// to exactly the digits asked for, so 0 decimals is the house integer.
+const fmtInt = value => fmt(value, 0);
+
+// percentages: `dp` is the house precision for the kind (shares 1, ratios and
+// rates 2, memory/disk/cpu 0). null/undefined is a placeholder, not a zero.
+function pct(value, dp = 1) {
+  const n = Number(value);
+  if (value == null || !Number.isFinite(n)) return '\u2014';
+  return fmt(n, dp) + '%';
+}
+
+// signed deltas (price change, rank movement) use U+2212 for minus, so a
+// negative never reads as a hyphen inside a sentence.
+function signed(value, dp = 1, suffix = '') {
+  const n = Number(value);
+  if (value == null || !Number.isFinite(n)) return '\u2014';
+  const body = fmt(Math.abs(n), dp);
+  if (Number(body.replace(/,/g, '')) === 0) return body + suffix;
+  return (n > 0 ? '+' : '\u2212') + body + suffix;
+}
+
+// USD amounts that are too big for a tile: the same compact scale as octShort
+// (no space before the suffix, so "$11.31M" matches "6.41M OCT").
+function moneyCompact(value) {
+  const n = Number(value);
+  if (value == null || !Number.isFinite(n)) return '$\u2014';
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return '$' + fmt(n / 1e9, 2) + 'B';
+  if (abs >= 1e6) return '$' + fmt(n / 1e6, 2) + 'M';
+  if (abs >= 1e3) return '$' + fmt(n / 1e3, 1) + 'K';
+  return '$' + fmt(n, 2);
+}
+
+// timestamps in the footer / tooltips: always UTC, never the browser locale.
+function stampUTC(value) {
+  if (value == null) return '\u2014';
+  const when = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(when.getTime())) return '\u2014';
+  return when.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+}
+
+// human dates in prose ("30 apr 2026"), the same shape everywhere.
+function humanDate(value) {
+  if (value == null) return '';
+  const when = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(when.getTime())) return '';
+  return when.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'}).toLowerCase();
+}
+
+// relative ages: integer minutes, one decimal for hours and days. `suffix`
+// lets a caller write "1.1 d" without the "ago".
+function agoText(seconds, suffix = ' ago') {
+  const s = Number(seconds);
+  if (!Number.isFinite(s) || s < 0) return '';
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + ' min' + suffix;
+  if (s < 86400) return fmt(s / 3600, 1) + ' h' + suffix;
+  return fmt(s / 86400, 1) + ' d' + suffix;
+}
+
 // The blue hero card ends with the same footer row on all three pages: the
 // same label, the same "set / quorum" order, and the same 2/3-of-stake line.
 // Only the wording of that line lives here so it cannot drift again.
 function quorumLine(totalWeightOct) {
   const n = Number(totalWeightOct);
-  const base = '2/3 of bonded stake';
+  const base = '\u2154 of bonded stake';
   return Number.isFinite(n) && n > 0 ? base + ' \u00b7 ' + octShort(n * 2 / 3) : base;
 }
 
@@ -82,7 +150,7 @@ function priceTitle(price, age) {
   const parts = ['OCT/USD from the Arkenstone Labs oracle program'];
   const epoch = Number(price.quote_epoch);
   if (price.quote_epoch != null && Number.isFinite(epoch)) parts.push(`quoted at epoch ${fmt(epoch, 0)}`);
-  if (price.updated_at) parts.push(`read ${new Date(Number(price.updated_at) * 1000).toLocaleTimeString([], { hour12: false })}`);
+  if (price.updated_at) parts.push(`read ${stampUTC(Number(price.updated_at) * 1000)}`);
   if (age != null && age > PRICE_STALE_SECONDS) parts.push(`stale: no fresh quote for ${fmtPriceAge(age)}`);
   return parts.join(' \u00b7 ');
 }
@@ -96,8 +164,11 @@ function renderPrice(price) {
   const ticker = document.querySelector('.price-ticker');
   if (ticker) ticker.classList.toggle('stale', stale);
   $('oct-price').textContent = usdPrice(price.usd);
-  $('price-change').textContent = known ? `${change >= 0 ? '+' : ''}${fmt(change)}%` : '\u2014';
-  $('price-change').className = known ? (change >= 0 ? 'positive' : 'negative') : '';
+  // the sign and the colour both come from the ROUNDED figure, so the ticker
+  // never shows "+0.00%" in green or "-0.00%" in red
+  const shown = known ? Math.round(change * 100) / 100 : null;
+  $('price-change').textContent = known ? signed(shown, 2, '%') : '\u2014';
+  $('price-change').className = known ? (shown > 0 ? 'positive' : shown < 0 ? 'negative' : '') : '';
   $('price-change').title = known
     ? '24 h move: this quote against the dashboard\u2019s own sample from a day earlier'
     : '24 h move appears once the dashboard has a day of oracle samples';
@@ -117,7 +188,7 @@ async function refreshPrice() {
 
 function startPriceTicker() {
   refreshPrice();
-  setInterval(refreshPrice, 30000);
+  setInterval(refreshPrice, PRICE_TICKER_MS);
 }
 
 // /octrifier has no API of its own: the ticker and the header's connection and
@@ -138,7 +209,7 @@ function startSnapshotTicker(localTitle) {
     }
   }
   poll();
-  setInterval(poll, 30000);
+  setInterval(poll, PRICE_TICKER_MS);
 }
 
 // Footer build stamp — the same three facts the schnode dashboard prints, so all
@@ -407,14 +478,16 @@ function drawRankTrend(trend, ids) {
   const avgKey = $(id.avgLegend || 'ranktrendlegend-avg');
   if (avgKey) avgKey.hidden = !hasAvg;
   const d = (trend || {}).deltas || {};
+  // 0 renders as "no change": "0 places" read like a missing comparison
   const places = v => (v == null ? null
-    : (v > 0 ? '+' : '') + v + (Math.abs(v) === 1 ? ' place' : ' places'));
+    : v === 0 ? 'no change'
+    : signed(v, 0, Math.abs(v) === 1 ? ' place' : ' places'));
   // a place gained is an improvement, so a rank figure is flipped by the
   // server; the trailing average's change is quoted beside the raw one
   const both = (label, suffix) => {
     const v = d[label] || {};
     if (v.rank == null) return null;
-    const avg = v.avg_rank == null ? '' : ' (4 h average ' + (v.avg_rank > 0 ? '+' : '') + fmt(v.avg_rank, 1) + ')';
+    const avg = v.avg_rank == null ? '' : ' (4 h mean ' + signed(v.avg_rank, 1) + ')';
     return places(v.rank) + suffix.replace(' vs', avg + ' vs');
   };
   let caption = [both('day', ' vs day'), both('week', ' vs week')].filter(Boolean).join(' · ');
@@ -424,15 +497,15 @@ function drawRankTrend(trend, ids) {
   const oldest = (trend || {}).oldest;
   if (!caption && oldest && oldest.usable) {
     caption = places(oldest.rank)
-      + (oldest.avg_rank == null ? '' : ' (4 h average ' + (oldest.avg_rank > 0 ? '+' : '') + fmt(oldest.avg_rank, 1) + ')')
+      + (oldest.avg_rank == null ? '' : ' (4 h mean ' + signed(oldest.avg_rank, 1) + ')')
       + ' since ' + fmt(oldest.hours, 1) + ' h ago';
   }
-  // the dashed line is a trailing mean, so a fractional value is expected and
-  // the footer quoting one ("#13.6") is what tells the reader it is not a rank
+  // the dashed line is a trailing mean, so it is a fractional figure: label it
+  // "mean rank" rather than giving a non-integer a rank's "#"
   const lastAvg = hasAvg ? avgs[avgs.length - 1] : null;
   foot.textContent = (caption
-    || 'no comparison yet — the line above covers what this dashboard has sampled so far')
-    + (lastAvg == null ? '' : ' · average now #' + fmt(lastAvg, 1));
+    || 'no comparison yet \u2014 the line above covers what this dashboard has sampled so far')
+    + (lastAvg == null ? '' : ' \u00b7 mean rank now ' + fmt(lastAvg, 1));
 }
 
 // Glossary definitions for the terms that appear on more than one page live

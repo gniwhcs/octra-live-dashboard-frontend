@@ -56,7 +56,7 @@
         <strong>validators needed for a third</strong>
         <small id="nk-desc">smallest number whose combined weight exceeds ⅓ of the total</small>
         <div class="sync-quorum">
-          <div><span>quorum / validators</span><small id="quorum-detail">2/3 of bonded stake</small></div>
+          <div><span>quorum / validators</span><small id="quorum-detail">⅔ of bonded stake</small></div>
           <strong><span id="setq">—</span> / <span id="setn">—</span></strong>
         </div>
       </div>
@@ -66,9 +66,9 @@
   <section class="statbox" aria-label="Concentration summary">
     <div class="strip">
       <dl>
-        <div><dt>nakamoto ⅓</dt><dd id="k33">—</dd><small>validators for &gt;33.3% of weight</small></div>
+        <div><dt>nakamoto ⅓</dt><dd id="k33">—</dd><small>validators for &gt;⅓ of weight</small></div>
         <div><dt>nakamoto ½</dt><dd id="k50">—</dd><small>validators for &gt;50%</small></div>
-        <div><dt>nakamoto ⅔</dt><dd id="k67">—</dd><small>validators for &gt;66.6%</small></div>
+        <div><dt>nakamoto ⅔</dt><dd id="k67">—</dd><small>validators for &gt;⅔ of weight</small></div>
         <div><dt>hhi norm</dt><dd id="hhinorm">—</dd><small id="hhinormhint">0 = equal · 1 = one holder</small></div>
         <div><dt>gini</dt><dd id="gini">—</dd><small>inequality of stake (0–1)</small></div>
       </dl>
@@ -100,7 +100,7 @@
       </div>
     </section>
     <section class="panel">
-      <div class="panel-title"><div><span>lorenz curve</span><small>share of voting weight held by the bottom x% of validators · the diagonal is perfect equality</small></div></div>
+      <div class="panel-title"><div><span>lorenz curve</span><small>share of voting weight held by the bottom p% of validators · the diagonal is perfect equality</small></div></div>
       <div class="panel-body">
         <div class="legend"><span><i class="line"></i>lorenz curve</span><span><i class="guide c-muted"></i>perfect equality</span></div>
         <svg id="lorenz" viewBox="0 0 640 400" role="img" aria-label="Lorenz curve of voting weight"></svg>
@@ -135,10 +135,10 @@
         <thead><tr>
           <th class="n">#</th>
           <th>validator</th>
-          <th class="n">weight (oct)</th>
+          <th class="n">weight (OCT)</th>
           <th class="n">share</th>
           <th class="n">cumulative</th>
-          <th class="n">seals (2k)</th>
+          <th class="n">seals (epochs)</th>
           <th class="n">seal share</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
@@ -162,7 +162,7 @@
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction; higher is more decentralised.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
       <div><dt data-def="recent cadence">recent cadence</dt><dd>median gap of the last 24 finalized epochs and its p95 (slow 5% tail); a sustained rise means the chain is slowing.</dd></div>
-      <div><dt data-def="seal">seals (2k)</dt><dd>one epoch finalized by this validator: the weighted leader (proposer) closes each epoch, its <code>finalized_by</code>.</dd></div>
+      <div><dt data-def="seal">seals (epochs)</dt><dd>one epoch finalized by this validator: the weighted leader (proposer) closes each epoch, its <code>finalized_by</code>.</dd></div>
       <div><dt>thresholds</dt><dd>the ⅓, ½ and ⅔ rules on the cumulative chart: where the curve crosses each Nakamoto coefficient.</dd></div>
       <div><dt>trend</dt><dd>half-hourly snapshots kept for a week: top-5 voting share against nakamoto ⅓ (dashed).</dd></div>
       <div><dt>weight (oct) / voting weight</dt><dd>a validator's bond in raw units (1 OCT = 1,000,000 raw), from <code>octra_validatorSetProof</code>; weight decides who closes each epoch.</dd></div>
@@ -176,7 +176,7 @@
   </footer>
 </main>
 
-<script src="static/common.js?v=18"></script>
+<script src="static/common.js?v=19"></script>
 <script>
 startPriceTicker();
 
@@ -188,14 +188,14 @@ function render(D) {
   const n = D.validator_count;
   // the epoch in progress: the same number the node page prints, so the
   // three heroes agree. head_epoch (one behind) stays for the window math.
-  $('epoch').textContent = Number(D.current_epoch || D.head_epoch).toLocaleString();
+  $('epoch').textContent = fmtInt(Number(D.current_epoch || D.head_epoch));
   // the same recent-cadence pair the other two heroes print
   const recent = D.recent_cadence || {};
   if ($('cadence')) $('cadence').textContent = recent.median != null ? fmt(recent.median, 1) + ' s' : '—';
   if ($('cadence95')) $('cadence95').textContent = recent.p95 != null ? fmt(recent.p95, 1) + ' s' : '—';
   $('totalweight').textContent = octShort(D.total_weight_oct);
-  $('setn').textContent = n;
-  $('setq').textContent = D.quorum ?? '—';
+  $('setn').textContent = fmtInt(n);
+  $('setq').textContent = D.quorum == null ? '—' : fmtInt(D.quorum);
   $('ring-val').textContent = D.nakamoto.third;
   // ring fill = share of total voting weight held by those k33 validators
   const k33 = D.nakamoto.third;
@@ -205,16 +205,16 @@ function render(D) {
   // the top-k share belongs to the description, not the kicker: the kicker is
   // the card's subject on every page (nakamoto coefficient here)
   $('nk-desc').textContent = 'smallest number whose combined weight exceeds ⅓ of the total · top '
-    + k33 + ' hold ' + fmt(ringPct, 1) + '% of the vote';
+    + fmtInt(k33) + ' hold ' + pct(ringPct, 2) + ' of the vote';
   $('quorum-detail').textContent = quorumLine(D.total_weight_oct);
   $('k33').textContent = D.nakamoto.third;
   $('k50').textContent = D.nakamoto.half;
   $('k67').textContent = D.nakamoto.twothird;
   $('hhinorm').textContent = fmt(D.hhi_norm, 3);
-  $('hhinormhint').textContent = 'hhi ' + Number(D.hhi).toLocaleString() + ' · floor ' + fmt(D.hhi_min, 0);
+  $('hhinormhint').textContent = 'hhi ' + fmtInt(D.hhi) + ' \u00b7 floor ' + fmtInt(D.hhi_min);
   $('gini').textContent = fmt(D.gini, 3);
-  $('foot-epoch').textContent = Number(D.current_epoch || D.head_epoch).toLocaleString();
-  $('foot-refresh').textContent = `${REFRESH_MS / 1000} s`;
+  $('foot-epoch').textContent = fmtInt(Number(D.current_epoch || D.head_epoch));
+  $('foot-refresh').textContent = `${REFRESH_MS / 1000} s \u00b7 price ${PRICE_TICKER_MS / 1000} s`;
   renderRelease(D.release, D.network_version);
   $('foot-stale').textContent = D.stale ? 'cached' : 'live';
 
@@ -228,11 +228,11 @@ function render(D) {
   const top1Who = top1.label ? esc(top1.label)
     : (top1.category === 'bootstrap' ? 'largest · BOOTSTRAP' : 'largest validator');
   const kpis = [
-    ['validators', n, 'quorum ' + D.quorum + ' · f ' + D.f + ' · fault bound'],
-    ['top 1 share', fmt(D.top_shares.one, 1) + '%', top1Who],
-    ['top 5 share', fmt(D.top_shares.five, 1) + '%', 'cumulative voting weight'],
-    ['top 10 share', fmt(D.top_shares.ten, 1) + '%', 'of ' + n + ' validators'],
-    ['<span class="uc">BOOTSTRAP</span> share', fmt(boot.share_pct, 1) + '%', (boot.count || 0) + ' opening validators · ' + octShort(boot.stake_oct)],
+    ['validators', fmtInt(n), 'quorum ' + fmtInt(D.quorum) + ' \u00b7 f ' + (D.f == null ? '—' : fmtInt(D.f)) + ' \u00b7 fault bound'],
+    ['top 1 share', pct(D.top_shares.one, 2), top1Who],
+    ['top 5 share', pct(D.top_shares.five, 2), 'cumulative voting weight'],
+    ['top 10 share', pct(D.top_shares.ten, 2), 'of ' + fmtInt(n) + ' validators'],
+    ['<span class="uc">BOOTSTRAP</span> share', pct(boot.share_pct, 2), fmtInt(boot.count || 0) + ' opening validators \u00b7 ' + octShort(boot.stake_oct)],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
@@ -250,7 +250,7 @@ function render(D) {
   (function () {
     const maxCount = Math.max(...D.buckets.map(b => b.count), 1);
     const maxShare = Math.max(...D.buckets.map(b => b.share_pct), 1);
-    $('buckets').innerHTML = '<div class="legend"><span><i></i>validators in bucket (max ' + maxCount + ')</span>'
+    $('buckets').innerHTML = '<div class="legend"><span><i></i>validators in bucket (max ' + fmtInt(maxCount) + ')</span>'
         + '<span><i class="c-orange"></i>share of voting weight (max ' + fmt(maxShare, 1) + '%)</span></div>'
       + D.buckets.map(b => {
         const cw = Math.max(0, Math.min(100, b.count / maxCount * 100));
@@ -261,7 +261,7 @@ function render(D) {
             '<span class="ctrack"><span class="cbar" style="width:' + cw.toFixed(1) + '%;background:#0000db"></span></span>' +
             '<span class="ctrack"><span class="cbar" style="width:' + sw.toFixed(1) + '%;background:#b35c00"></span></span>' +
           '</span>' +
-          '<span class="cnum">' + b.count + ' val<br>' + fmt(b.share_pct, 1) + '%</span>' +
+          '<span class="cnum">' + fmtInt(b.count) + '<br>' + pct(b.share_pct, 2) + '</span>' +
           '</div>';
       }).join('');
   })();
@@ -278,7 +278,7 @@ function render(D) {
   const kp = D.top_shares || {};
   const topk = [['1', kp.one], ['3', kp.three], ['5', kp.five], ['7', kp.seven], ['10', kp.ten], ['15', kp.fifteen], ['20', kp.twenty]];
   $('topkstrip').innerHTML = topk.map(([k, v]) =>
-    '<div><span>top ' + k + '</span><strong>' + fmt(v, 1) + '%</strong>'
+    '<div><span>top ' + k + '</span><strong>' + pct(v, 2) + '</strong>'
     + '<i class="tkbar"><b style="width:' + Math.max(0, Math.min(100, Number(v) || 0)).toFixed(1) + '%"></b></i></div>').join('');
 
   renderTrend(D);
@@ -292,9 +292,9 @@ function render(D) {
   const winsub = $('winsub');
   if (winsub && sw.epochs) {
     winsub.innerHTML = 'active set ordered by voting weight · cumulative share, bond size, epochs sealed by a current'
-      + ' member in the last ' + Number(sw.epochs).toLocaleString() + ' epochs ('
-      + Number(sw.first).toLocaleString() + ' – ' + Number(sw.last).toLocaleString() + ', '
-      + Number(sw.attributed).toLocaleString() + ' attributed) · <b style="color:#b35c00">SCHNODE</b> is this node ·'
+      + ' member in the last ' + fmtInt(sw.epochs) + ' epochs ('
+      + fmtInt(sw.first) + '\u2013' + fmtInt(sw.last) + ', '
+      + fmtInt(sw.attributed) + ' attributed) \u00b7 <b style="color:#b35c00">SCHNODE</b> is this node ·'
       + ' <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config';
   }
 
@@ -333,11 +333,11 @@ function renderComparison() {
         : x.kind === 'pow' ? ' <span class="chip kind" title="' + esc(x.note || 'proof of work') + '">mining pools</span>' : '';
       const what = x.kind === 'pow' ? ' mining pools for >⅓ of blocks' : ' validators for >⅓ of stake';
       return '<div class="cmprow' + (x.octra ? ' octra' : '') + (x.kind === 'pow' ? ' pow' : '') + '" title="' +
-        esc(x.name) + (x.kind ? ' · ' + esc(x.kind) : '') + ' · ' + x.nakamoto + what + (x.note ? ' · ' + esc(x.note) : '') + '">' +
+        esc(x.name) + (x.kind ? ' · ' + esc(x.kind) : '') + ' \u00b7 ' + fmtInt(x.nakamoto) + what + (x.note ? ' \u00b7 ' + esc(x.note) : '') + '">' +
         '<span class="nm">' + esc(x.name) + tag + (x.octra ? ' ★' : '') + '</span>';
     })() +
       '<span class="tr"><span class="fl" style="width:' + (x.nakamoto / max * 100).toFixed(1) + '%"></span></span>' +
-      '<span class="vv">' + x.nakamoto + '</span>' +
+      '<span class="vv">' + fmtInt(x.nakamoto) + '</span>' +
     '</div>').join('');
   const octra = c.chains.find(x => x.octra) || {};
   // The counter said "more decentralised than 7 of 22" — that was the count of
@@ -348,11 +348,11 @@ function renderComparison() {
   const easier = c.chains.filter(x => !x.octra && x.nakamoto < mine).length;
   const tied = c.chains.filter(x => !x.octra && x.nakamoto === mine).length;
   $('cmpsummary').innerHTML = 'Octra: <b style="color:#b35c00">' + (mine ?? '—') + '</b> validators for &gt;⅓ of stake'
-    + ' · rank <b>' + c.octra_rank + '</b> of ' + c.total + ' (1 = most decentralised)'
-    + ' · <b>' + harder + '</b> chain' + (harder === 1 ? ' needs' : 's need') + ' more validators for ⅓'
-    + ', <b>' + easier + '</b> ' + (easier === 1 ? 'needs' : 'need') + ' fewer'
-    + (tied ? ', <b>' + tied + '</b> tied' : '')
-    + ' · the other ' + (c.total - 1) + ' sit at a median of <b>' + c.median_other + '</b>'
+    + ' \u00b7 rank <b>' + fmtInt(c.octra_rank) + '</b> of ' + fmtInt(c.total) + ' (1 = most decentralised)'
+    + ' \u00b7 <b>' + fmtInt(harder) + '</b> chain' + (harder === 1 ? ' needs' : 's need') + ' more validators for ⅓'
+    + ', <b>' + fmtInt(easier) + '</b> ' + (easier === 1 ? 'needs' : 'need') + ' fewer'
+    + (tied ? ', <b>' + fmtInt(tied) + '</b> tied' : '')
+    + ' \u00b7 the other ' + fmtInt(c.total - 1) + ' sit at a median of <b>' + fmtInt(c.median_other) + '</b>'
     + ' · Bitcoin\'s row counts mining pools, not validators';
   document.querySelectorAll('.cmpsort button').forEach(b => {
     b.classList.toggle('on', CMP_BUTTON_ORDER[b.dataset.cmp] === CMP_SORT.order);
@@ -378,14 +378,14 @@ function renderOwners() {
       ? '<span class="chip' + (mine ? ' own' : '') + '">' + esc(o.label) + '</span>' : '';
     const star = mine && !o.label ? ' <span class="star">★</span>' : '';
     return '<tr' + (mine ? ' class="own"' : '') + '>' +
-      '<td class="n" data-label="#">' + o._rank + '</td>' +
+      '<td class="n" data-label="#">' + fmtInt(o._rank) + '</td>' +
       '<td class="addr" data-label="validator" title="' + esc(o.address) + '">'
         + '<span class="a">' + esc(o.address.slice(0, 8) + '…' + o.address.slice(-4)) + '</span>'
         + nameChip + bootChip(o, mine ? ' own' : '') + star + '</td>' +
-      '<td class="n" data-label="weight (oct)">' + fmt(o.weight, 0) + '</td>' +
+      '<td class="n" data-label="weight (OCT)">' + fmt(o.weight, 0) + '</td>' +
       '<td class="n" data-label="share">' + fmt(o.share_pct, 2) + '%</td>' +
       '<td class="n" data-label="cumulative">' + fmt(o.cumulative_pct, 2) + '%</td>' +
-      '<td class="n" data-label="seals (2k)">' + o.seals + '</td>' +
+      '<td class="n" data-label="seals (epochs)">' + fmtInt(o.seals) + '</td>' +
       '<td class="n" data-label="seal share">' + fmt(o.seal_share_pct, 2) + '%</td>' +
       '</tr>';
   }).join('');
@@ -472,7 +472,7 @@ function renderLorenz(D) {
   const path = (D.lorenz || []).map((p, i) => (i ? 'L' : 'M') + xs(p.x).toFixed(1) + ',' + ys(p.y).toFixed(1)).join(' ');
   s += '<path d="' + path + ' L' + xs(100) + ',' + ys(0) + ' L' + xs(0) + ',' + ys(0) + ' Z" fill="#0000db" opacity=".12"/>';
   s += '<path d="' + path + '" fill="none" stroke="#0000db" stroke-width="' + STROKE_MAIN + '"/>';
-  s += '<text x="' + (L + cw / 2) + '" y="' + (H - 2) + '" text-anchor="middle" class="lbl" style="font-size:9px">bottom x% → cumulative share</text>';
+  s += '<text x="' + (L + cw / 2) + '" y="' + (H - 2) + '" text-anchor="middle" class="lbl" style="font-size:9px">bottom p% → cumulative share</text>';
   s += '<text x="9" y="' + (T + ch / 2) + '" transform="rotate(-90 9 ' + (T + ch / 2) + ')" text-anchor="middle" class="lbl" style="font-size:9px">cumulative weight</text>';
   svgEl.innerHTML = s;
 }
@@ -512,7 +512,7 @@ function renderTrend(D) {
   // of the plot. Its tick used to be emitted at the top of the axis, so the
   // label pointed at a height the line was not at. Put the flat line's label
   // beside the line, and keep the axis ticks for a series that really varies.
-  const nakLabel = v => String(Math.round(v));
+  const nakLabel = v => fmtInt(Math.round(v));
   const nakFlat = nkMin === nkMax;
   let svg = '';
   let lastTop = null, lastNak = null;
@@ -535,9 +535,7 @@ function renderTrend(D) {
   // the series is 30 min per point, so a fresh store spans minutes: say "12 min
   // ago" rather than rounding it to "0 h ago"; a full week reads in days
   const spanS = t1 - t0;
-  const spanLbl = spanS >= 2 * 86400 ? fmt(spanS / 86400, 1) + ' d ago'
-    : spanS >= 3600 ? Math.round(spanS / 3600) + ' h ago'
-    : spanS >= 60 ? Math.round(spanS / 60) + ' min ago' : 'just now';
+  const spanLbl = agoText(spanS);
   svg += '<text x="' + L + '" y="' + (H - 8) + '" class="lbl">' + spanLbl + '</text>';
   svg += '<text x="' + (W - R) + '" y="' + (H - 8) + '" text-anchor="end" class="lbl">now</text>';
   svgEl.innerHTML = svg;
