@@ -1,0 +1,23 @@
+/* /circle-viewer only. The shell, hero, panel head and footer come from
+   base.css, shared.css, header.css and hero.css; this file holds the open
+   form and the sandboxed frame that shows the circle page. */
+.circle-open{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.circle-open-field{flex:1 1 320px;min-width:0;display:grid;gap:6px;font:10px var(--font-mono);color:var(--muted);text-transform:lowercase}
+.circle-open input{width:100%;min-width:0;min-height:34px;padding:0 10px;border:1px solid var(--blue);border-radius:0;background:#fff;color:var(--ink);font:11px var(--font-mono)}
+.circle-open input::placeholder{color:var(--muted);opacity:.7}
+.circle-open input:hover{background:var(--soft)}
+.circle-open input:focus-visible{outline:1px dotted var(--blue);outline-offset:2px}
+.circle-open button{flex:none;min-height:34px;padding:0 14px;border:1px solid var(--blue);border-radius:0;background:var(--blue);color:#fff;font:10px var(--font-mono);text-transform:lowercase;letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+.circle-open button:hover,.circle-open button:focus-visible{background:#fff;color:var(--blue)}
+.circle-open button:focus-visible{outline:1px dotted var(--blue);outline-offset:2px}
+.circle-mirror .panel-body{padding:0}
+.circle-mirror .panel-title small{overflow-wrap:anywhere}
+.circle-mirror-frame{display:block;width:100%;height:min(80vh,900px);border:0;background:#fff}
+.circle-note{margin:0;padding:22px 24px;font:11px/1.6 var(--font-mono);color:var(--muted)}
+@media(max-width:680px){
+  .circle-mirror .panel-title{min-height:0;padding:14px 16px;align-items:flex-start}
+  .circle-mirror-frame{height:80vh}
+  .circle-note{padding:16px}
+  .circle-open-field{flex-basis:100%}
+  .circle-open button{width:100%}
+}

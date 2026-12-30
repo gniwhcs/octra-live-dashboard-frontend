@@ -295,30 +295,45 @@ estimate. `burns`, `bridge` and `ath` are cached 10 min / 2 min / 1 h
 respectively, and every one of them degrades to a stale or recorded value rather
 than an error.
 
-## Circle mirror — `GET /api/circle-mirror`
+## Circle viewer — `GET /api/circle`
 
-The octrifier page that lives on chain as a public circle, ready to frame. The
-backend reads it with JSON-RPC `circle_asset(circle_id, path)` (local node, with
-the public fallback when configured), verifies the hash and materialises the
-page the way the wallet client does — CSP meta, bridge prelude, every inline
-script rewritten to a `data:` URI — then caches the result for 30 s.
+Any public Octra circle, ready to frame. `circle_id` (or `circle`) defaults to
+the published octrifier circle, `path` to `/index.html`; both are validated
+(`oct` + 44 base58 characters, no `..`, ≤ 1024 bytes). The backend calls
+`circle_info` and `circle_asset` over JSON-RPC (local node, then the public
+fallback when configured), checks the blob hash, inlines the page's
+subresources, and materialises the page the way the wallet client does — CSP
+meta, bridge prelude, every inline script as a `data:` URI — then caches the
+result 30 s per `(circle_id, path)`.
 
 ```jsonc
 {
   "circle_id": "octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX",
   "path": "/index.html",
   "uri": "oct://octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX/index.html",
+  "privacy_class": "public", "resource_mode": "public_resources",
+  "runtime": "octb", "browser_mode": "native_sealed", "version": "1",
+  "owner": "oct…", "assets_root": "…",
   "content_type": "text/html; charset=utf-8",
-  "size_bytes": 153321,
-  "blob_hash": "2162f259…00288a2b",      // sha256 of the stored bytes
-  "srcdoc": "<!doctype html>…",          // the materialised page, ~196 KB
-  "checked_at": 1798646081               // unix seconds of the last chain read
+  "size_bytes": 153321, "blob_hash": "2162f259…00288a2b",
+  "srcdoc": "<!doctype html>…",     // null when the page cannot be shown
+  "note": "",                        // why not, when srcdoc is null
+  "subresources": 0,                 // assets inlined into the page
+  "checked_at": 1798646081            // unix seconds of the last chain read
 }
 ```
 
-The id and path default to the published circle and can be overridden with
-`OCTRA_DASH_CIRCLE` / `OCTRA_DASH_CIRCLE_PATH`. `srcdoc` goes straight into a
-sandboxed `<iframe sandbox="allow-scripts allow-forms">`; the page only
-replaces it when `blob_hash` changes, because a rebuild clears the image the
-tool is holding. A chain read that fails returns `502 {"error": "circle asset
-unavailable"}` and the page keeps the last frame it drew.
+`srcdoc` goes straight into `<iframe sandbox="allow-scripts allow-forms">`; the
+page replaces it only when `blob_hash` changes, because a rebuild clears any
+state the framed page holds.
+
+Errors: `400 {"error": "not a circle id"}` / `"invalid asset path"`,
+`404 {"error": "circle not found"}` / `"circle asset not found"`,
+`413 {"error": "asset too large: /path"}` above 4 MiB per asset, and
+`502 {"error": "circle unavailable"}` when the node cannot be reached.
+
+Not rendered, but answered with `200` and `srcdoc: null`: a sealed circle
+(`resource_mode` other than `public_resources` — its bytes need the wallet
+client's read passphrase) and a non-HTML asset. Subresources are inlined up to
+64 assets and 8 MiB; a subresource that is missing on chain is replaced with an
+empty `src`/`url("data:,")` instead of failing the page.
