@@ -7,9 +7,12 @@ GET /api/snapshot (polled every 2 s by the UI). Data comes from:
   - host /proc metrics and disk usage
   - the Arkenstone Labs OCT/USD oracle program on mainnet for the ticker
 """
+import base64
 import concurrent.futures
 import copy
 import gzip
+import hashlib
+import re
 import http.client
 import bisect
 import json
@@ -3211,6 +3214,77 @@ def cached_economics():
     return payload
 
 
+# ------------------------------------------------------------- circle mirror
+# /circle-octrifier shows the octrifier page that lives on chain as a public
+# circle: the dashboard fetches the asset over JSON-RPC, checks its blob hash
+# and materialises it the way the wallet client does (CSP, bridge prelude, every
+# inline script as a data: URI), so the frame runs the same page a circle viewer
+# would run. Cached 30 s; the page only rebuilds the frame when the hash moves.
+CIRCLE_MIRROR_ID = os.environ.get("OCTRA_DASH_CIRCLE", "octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX")
+CIRCLE_MIRROR_PATH = os.environ.get("OCTRA_DASH_CIRCLE_PATH", "/index.html")
+CIRCLE_MIRROR_TTL = 30.0
+CIRCLE_MIRROR_PRELUDE = WEB / "static" / "circle_public_prelude.js"
+CIRCLE_CSP = ("default-src 'none'; script-src data:; style-src 'unsafe-inline'; img-src data:; "
+              "font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; "
+              "child-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; "
+              "form-action 'none'; manifest-src 'none'")
+
+
+def materialise_circle_page(html_text):
+    """Reproduce circles.js materializePublicHtml: inline scripts become data:
+    URIs (the sandbox CSP grants scripts only from data:), then the bridge
+    prelude and the CSP meta are prepended to <head>."""
+    def to_uri(match):
+        body = match.group(1)
+        return ('<script src="data:application/javascript;base64,'
+                + base64.b64encode(body.encode()).decode() + '"></script>')
+    out, count = re.subn(r"<script>(.*?)</script>", to_uri, html_text, flags=re.S)
+    if count == 0 or "<script>" in out:
+        raise RuntimeError("unexpected inline script layout in the circle asset")
+    prelude = CIRCLE_MIRROR_PRELUDE.read_text()
+    context = json.dumps({"circle_id": CIRCLE_MIRROR_ID, "path": CIRCLE_MIRROR_PATH,
+                          "uri": "oct://" + CIRCLE_MIRROR_ID + CIRCLE_MIRROR_PATH}).replace('"', "&quot;")
+    inject = ('<meta http-equiv="Content-Security-Policy" content="' + CIRCLE_CSP + '">\n'
+              '<script id="octra-circle-public-prelude" data-octra-bridge-token="'
+              + os.urandom(16).hex() + '" data-octra-context="' + context
+              + '" src="data:application/javascript;base64,'
+              + base64.b64encode(prelude.encode()).decode() + '"></script>\n')
+    return out.replace("<head>", "<head>\n" + inject, 1)
+
+
+def build_circle_mirror():
+    params = [CIRCLE_MIRROR_ID, CIRCLE_MIRROR_PATH]
+    try:
+        asset = rpc("circle_asset", params, timeout=8.0)
+    except Exception:  # noqa: BLE001
+        if not PUBLIC_RPC_FALLBACK:
+            raise
+        asset = rpc("circle_asset", params, url=PUBLIC_RPC_FALLBACK, timeout=8.0)
+    raw = base64.b64decode(asset["body_b64"])
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest != asset.get("blob_hash"):
+        raise RuntimeError("circle asset hash mismatch")
+    return {
+        "circle_id": CIRCLE_MIRROR_ID,
+        "path": CIRCLE_MIRROR_PATH,
+        "uri": "oct://" + CIRCLE_MIRROR_ID + CIRCLE_MIRROR_PATH,
+        "content_type": asset.get("content_type", ""),
+        "size_bytes": len(raw),
+        "blob_hash": digest,
+        "srcdoc": materialise_circle_page(raw.decode("utf-8")),
+        "checked_at": int(time.time()),
+    }
+
+
+def cached_circle_mirror():
+    hit = _cache_get("circle:mirror")
+    if hit is not None:
+        return hit
+    payload = build_circle_mirror()
+    _cache_put("circle:mirror", payload, CIRCLE_MIRROR_TTL)
+    return payload
+
+
 # ------------------------------------------------------------------------ server
 MIME = {
     ".html": "text/html; charset=utf-8",
@@ -3285,6 +3359,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in ("/decentralization", "/decentralization/", "/decentralization.html"):
             target = WEB / "decentralization.html"
+            if not target.is_file():
+                self._send(404, b"not found", "text/plain")
+                return
+            self._send(200, target.read_bytes(), MIME[".html"])
+            return
+        if path == "/api/circle-mirror":
+            try:
+                body = json.dumps(cached_circle_mirror(), separators=(",", ":")).encode()
+            except Exception:  # noqa: BLE001
+                self._send(502, json.dumps({"error": "circle asset unavailable"}).encode(), "application/json")
+                return
+            self._send(200, body, "application/json")
+            return
+        if path in ("/circle-octrifier", "/circle-octrifier/", "/circle-octrifier.html"):
+            target = WEB / "circle-octrifier.html"
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return
