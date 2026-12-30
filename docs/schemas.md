@@ -317,6 +317,7 @@ result 30 s per `(circle_id, path)`.
   "content_type": "text/html; charset=utf-8",
   "size_bytes": 153321, "blob_hash": "2162f259…00288a2b",
   "srcdoc": "<!doctype html>…",     // null when the page cannot be shown
+  "bridge_token": "80351fb8…",       // the token the framed page expects on its bridge replies
   "note": "",                        // why not, when srcdoc is null
   "subresources": 0,                 // assets inlined into the page
   "checked_at": 1798646081            // unix seconds of the last chain read
@@ -331,6 +332,43 @@ Errors: `400 {"error": "not a circle id"}` / `"invalid asset path"`,
 `404 {"error": "circle not found"}` / `"circle asset not found"`,
 `413 {"error": "asset too large: /path"}` above 4 MiB per asset, and
 `502 {"error": "circle unavailable"}` when the node cannot be reached.
+
+### The framed page's bridge
+
+A circle page talks to its parent through `circle_public_prelude.js`: it posts
+`{type: "octra.circle.bridge.request", token, id, method, payload}` and waits
+for `{type: "octra.circle.bridge.reply", token, id, ok, result, error}`. The
+wallet client answers with a wallet behind it; `/circle-viewer` answers the
+calls that need no signature and refuses the rest with
+`"<method> needs the wallet client: this viewer is read-only"`.
+
+| bridge method | what the viewer does |
+| --- | --- |
+| `circle.context` | the circle's context (`circle_id`, `path`, `uri`, `privacy_class`, `browser_mode`, `resource_mode`, `bridge_token`, `bridge_methods`) |
+| `program.view` | `GET /api/circle/view` → RPC `octra_circleView(circle_id, method, params, "", false)` |
+| `program.info` | `GET /api/circle/info` → RPC `octra_circleProgramInfo(circle_id)` |
+| `circle.asset` | `GET /api/circle/asset?circle_id=&path=` → the asset with its `body_b64` |
+| anything else | refused (deploy, `program.call`, writes, wallet, FHE …) |
+
+A request naming another `circle_id` or an `address` is refused
+(`bridge target override denied`); `octra.circle.navigate` opens the target in
+the viewer instead.
+
+### Bridge endpoints
+
+`GET /api/circle/view?circle_id=&method=&params=<json array>` — the node runs
+one program view at a time and answers `-32005 "Program view busy"` to
+overlapping calls, so the backend serialises them behind one lock, retries a
+busy answer up to 8 times (0.2 s steps) and caches a result 10 s. `400
+{"error": "invalid program method"}` / `"program params must be a JSON array"`
+/ `"program params must be JSON"`. `503` if it stays busy.
+
+`GET /api/circle/info?circle_id=` — `octra_circleProgramInfo`, cached 30 s.
+
+`GET /api/circle/asset?circle_id=&path=` — the asset exactly as the wallet
+client's `/api/circle/asset` returns it (`circle_id`, `asset_path`,
+`content_type`, `encoding`, `size_bytes`, `blob_hash`, `body_b64`), cached 30 s,
+hash checked, `413` above 4 MiB.
 
 Not rendered, but answered with `200` and `srcdoc: null`: a sealed circle
 (`resource_mode` other than `public_resources` — its bytes need the wallet
