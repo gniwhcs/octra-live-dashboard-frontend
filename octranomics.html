@@ -448,14 +448,17 @@ function render(D) {
     const txMed = median(txRows.map(r => r[1]));
     const feesDayM = feesDayAll;
     const txDay = D.epochs_day ? txSum / txRows.length * D.epochs_day : null;
-    const perTxOu = (feesDayM && txDay) ? feesDayM / txDay * 1e6 : null;
+    // fees per day / transactions per day is already OCT; the tile reads in
+    // the same unit as the tariff tiles beside it (the tariff itself is in OU,
+    // 1 OCT = 1,000,000 OU, which the glossary still spells out)
+    const perTxOct = (feesDayM && txDay) ? feesDayM / txDay : null;
     const flat = Math.abs((fees.base || 0) - (fees.minimum || 0)) < 1e-9;   // no surcharge today: one tile, not two
     const tilesF = [
       cell('floor' + (flat ? ' \u00b7 base fee' : ''), nfmt(fees.minimum, 6), 'OCT \u00b7 ' + (flat ? 'minimum accepted · no surcharge today' : 'minimum the node accepts')),
       cell('recommended', nfmt(fees.recommended, 6), 'OCT \u00b7 quoted for the next window'),
       cell('fast', nfmt(fees.fast, 6), 'OCT \u00b7 ' + fmt(fees.fast / fees.minimum, 1) + '\u00d7 the floor'),
       cell('fees / day', nfmt(feesDayM, 1), 'OCT · ' + (fl ? 'measured from the supply drift' : 'priced at the recommended fee')),
-      cell('fee per transaction', perTxOu ? fmt(perTxOu, 0) : '—', perTxOu ? 'OU · ' + (fees.minimum ? fmt(perTxOu / (fees.minimum * 1e6), 2) + '× the floor' : '') : ''),
+      cell('fee per transaction', perTxOct ? nfmt(perTxOct, 6) : '—', perTxOct ? 'OCT \u00b7 ' + (fees.minimum ? fmt(perTxOct / fees.minimum, 2) + '\u00d7 the floor' : '') : ''),
     ];
     if (!flat) tilesF.splice(1, 0, cell('base fee', nfmt(fees.base, 6), 'OCT \u00b7 before surcharge \u00b7 epoch ' + fmtInt(fees.parent_epoch)));
     $('fee-grid').innerHTML = tilesF.join('');
