@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/static/shared.css?v=5">
   <link rel="stylesheet" href="/static/header.css?v=28">
   <link rel="stylesheet" href="/static/hero.css?v=6">
-  <link rel="stylesheet" href="/static/octranomics.css?v=2">
+  <link rel="stylesheet" href="/static/octranomics.css?v=3">
 </head>
 <body>
   <main class="shell">
@@ -102,10 +102,6 @@
       </div></div>
       <div class="panel-body">
         <svg id="ch-mcap" role="img" aria-label="OCT market cap over the recorded price history, with its recorded high and low"></svg>
-        <div class="range" id="ath-range" hidden>
-          <div class="range-track ctrack"><i class="seg" id="ath-fill"></i><b id="ath-mark"></b></div>
-          <div class="range-lbls"><span id="ath-now"></span></div>
-        </div>
         <div class="trendfoot" id="mcap-foot"></div>
       </div>
     </section>
@@ -396,7 +392,6 @@ function render(D) {
     ];
     $('mcap-grid').innerHTML = cells.join('');
     $('mcap-foot').textContent = 'the series is the oracle price × today\'s ' + fmt(circ / 1e6, 1) + 'M supply.';
-    drawAthRange(D);
   } else {
     $('p-market').hidden = true;
   }
@@ -457,19 +452,6 @@ function render(D) {
 }
 
 const DEMO = new URLSearchParams(location.search).get('demo') === '1';
-
-function drawAthRange(D) {
-  const a = D.ath, el = $('ath-range');
-  const now = D.price && D.price.usd;
-  if (!a || !a.ath_usd || !a.atl_usd || !now) { if (el) el.hidden = true; return; }
-  const atl = a.atl_usd, ath = a.ath_usd;
-  if (!(ath > atl)) { el.hidden = true; return; }
-  el.hidden = false;
-  const lin = (now - atl) / (ath - atl) * 100;
-  $('ath-fill').style.width = Math.max(0, Math.min(100, lin)).toFixed(2) + '%';
-  $('ath-mark').style.left = Math.max(0, Math.min(100, lin)).toFixed(2) + '%';
-  $('ath-now').textContent = 'now $' + fmt(now, 5) + ' · ' + fmt(Math.max(0, Math.min(100, lin)), 1) + '% of the way from low to high';
-}
 
 function drawMcap(D) {
   const circ = D.supply.circulating;
@@ -693,7 +675,6 @@ function redraw() {
   if (!E) return;
   const ps = (E.price_series || []).filter(x => Number.isFinite(x[1]));
   if (ps.length > 1 && E.supply.circulating) drawMcap(E);
-  if (E.ath) drawAthRange(E);
   const issuedE = E.flow ? E.flow.issued_day : (E.net && E.net.per_day_oct);
   if (issuedE > 0) drawHorizon(E, issuedE);
   if ((E.tx || []).length > 1) chart($('ch-tx'), {series: [{data: E.tx.map(r => [r[0], r[1]]), color: CO.blue, width: 2}, {data: rollingMedian(E.tx, 15), color: CO.muted, width: 1.6, dash: '4 3'}], min: 0, height: 150, ticks: 2, xLeft: 'epoch ' + E.tx[0][0], xRight: 'epoch ' + E.tx[E.tx.length - 1][0], yFmt: v => fmt(v, 0)});
