@@ -87,7 +87,6 @@
 .range-track i{position:absolute;left:0;top:0;bottom:0;background:var(--blue)}
 .range-track b{position:absolute;top:-5px;bottom:-5px;width:0;border-left:2px solid #b35c00}
 .range-lbls{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font:9px/1.4 DM Mono,monospace;color:var(--muted)}
-.range-lbls span:nth-child(2){color:#b35c00}
 @media(max-width:680px){.range-lbls{flex-direction:column;gap:4px}.range-lbls span{white-space:normal}}
 .mc-hi,.mc-lo{font:10px "DM Mono",monospace;fill:#0000db}
 .mc-now{font:10px "DM Mono",monospace;fill:#b35c00}
