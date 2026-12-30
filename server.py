@@ -3415,14 +3415,15 @@ def materialise_circle_page(html_text, circle_id, path):
     prelude = CIRCLE_PRELUDE.read_text()
     context = json.dumps({"circle_id": circle_id, "path": path,
                           "uri": "oct://" + circle_id + path}).replace('"', "&quot;")
+    bridge_token = os.urandom(16).hex()
     inject = ('<meta http-equiv="Content-Security-Policy" content="' + CIRCLE_CSP + '">\n'
               '<script id="octra-circle-public-prelude" data-octra-bridge-token="'
-              + os.urandom(16).hex() + '" data-octra-context="' + context
+              + bridge_token + '" data-octra-context="' + context
               + '" src="data:application/javascript;base64,'
               + base64.b64encode(prelude.encode()).decode() + '"></script>\n')
     if "<head>" not in out:
-        return inject + out
-    return out.replace("<head>", "<head>\n" + inject, 1)
+        return inject + out, bridge_token
+    return out.replace("<head>", "<head>\n" + inject, 1), bridge_token
 
 
 def build_circle_view(circle_id, path):
@@ -3466,9 +3467,94 @@ def build_circle_view(circle_id, path):
         view["note"] = "this asset is not an html page (" + (view["content_type"] or "unknown type") + ")"
         return view
     page = reader.page(raw.decode("utf-8", "replace"), path)
-    view["srcdoc"] = materialise_circle_page(page, circle_id, path)
+    view["srcdoc"], view["bridge_token"] = materialise_circle_page(page, circle_id, path)
     view["subresources"] = reader.inlined
     return view
+
+
+CIRCLE_METHOD_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
+# the node runs one program view at a time and answers "Program view busy"
+# (-32005) to anything that overlaps, so calls queue here and a busy answer
+# from somewhere else is retried a few times before it reaches the page
+CIRCLE_VIEW_LOCK = threading.Lock()
+
+
+def circle_program_view(circle_id, method, params):
+    """octra_circleView with an empty caller: the node's own read-only call.
+    This is what a public circle's bridge asks for as program.view."""
+    if not CIRCLE_ID_RE.match(circle_id):
+        raise CircleLookupError("not a circle id", 400)
+    if not CIRCLE_METHOD_RE.match(method or ""):
+        raise CircleLookupError("invalid program method", 400)
+    if not isinstance(params, list) or len(params) > 64:
+        raise CircleLookupError("program params must be a JSON array", 400)
+    key = "circle:call:%s:%s:%s" % (circle_id, method, json.dumps(params, sort_keys=True))
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    result = None
+    for attempt in range(8):
+        with CIRCLE_VIEW_LOCK:
+            try:
+                result = circle_rpc("octra_circleView", [circle_id, method, params, "", False],
+                                    timeout=30.0)
+                break
+            except CircleLookupError as exc:
+                message = str(exc)
+                if "busy" not in message.lower() or attempt == 7:
+                    raise CircleLookupError(message, 400 if "busy" not in message.lower() else 503) from exc
+        time.sleep(0.2 * (attempt + 1))
+    _cache_put(key, result, 10.0)
+    return result
+
+
+def circle_program_info(circle_id):
+    if not CIRCLE_ID_RE.match(circle_id):
+        raise CircleLookupError("not a circle id", 400)
+    key = "circle:info:" + circle_id
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    try:
+        result = circle_rpc("octra_circleProgramInfo", [circle_id], timeout=15.0)
+    except CircleLookupError as exc:
+        raise CircleLookupError(str(exc), 400) from exc
+    _cache_put(key, result, 30.0)
+    return result
+
+
+def circle_asset_payload(circle_id, path):
+    """The shape the wallet client's /api/circle/asset returns, so a circle page
+    asking its bridge for circle.asset gets what it expects."""
+    if not CIRCLE_ID_RE.match(circle_id):
+        raise CircleLookupError("not a circle id", 400)
+    norm = normalise_circle_path(path)
+    if norm is None:
+        raise CircleLookupError("invalid asset path", 400)
+    key = "circle:asset:%s:%s" % (circle_id, norm)
+    hit = _cache_get(key)
+    if hit is not None:
+        return hit
+    try:
+        asset = circle_rpc("circle_asset", [circle_id, norm], timeout=15.0)
+    except CircleLookupError as exc:
+        raise exc
+    raw = base64.b64decode(asset["body_b64"])
+    if len(raw) > CIRCLE_MAX_BYTES:
+        raise CircleLookupError("asset too large: " + norm, 413)
+    if hashlib.sha256(raw).hexdigest() != asset.get("blob_hash"):
+        raise CircleLookupError("asset hash mismatch: " + norm, 502)
+    payload = {
+        "circle_id": circle_id,
+        "asset_path": norm,
+        "content_type": asset.get("content_type", ""),
+        "encoding": asset.get("encoding", "identity"),
+        "size_bytes": str(len(raw)),
+        "blob_hash": asset.get("blob_hash", ""),
+        "body_b64": asset["body_b64"],
+    }
+    _cache_put(key, payload, 30.0)
+    return payload
 
 
 def cached_circle_view(circle_id, path):
@@ -3576,6 +3662,31 @@ class Handler(BaseHTTPRequestHandler):
             asset_path = (query.get("path") or [CIRCLE_DEFAULT_PATH])[0]
             try:
                 payload = cached_circle_view(circle_id, normalise_circle_path(asset_path) or asset_path)
+            except CircleLookupError as exc:
+                self._send(exc.status, json.dumps({"error": str(exc)}).encode(), "application/json")
+                return
+            except Exception:  # noqa: BLE001
+                self._send(502, json.dumps({"error": "circle unavailable"}).encode(), "application/json")
+                return
+            self._send(200, json.dumps(payload, separators=(",", ":")).encode(), "application/json")
+            return
+        if path in ("/api/circle/view", "/api/circle/info", "/api/circle/asset"):
+            # the read-only half of the wallet client's circle bridge: a framed
+            # circle page asks for these through its parent instead of a wallet
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            circle_id = (query.get("circle_id") or [""])[0].strip()
+            try:
+                if path == "/api/circle/view":
+                    method = (query.get("method") or [""])[0]
+                    try:
+                        params = json.loads((query.get("params") or ["[]"])[0])
+                    except Exception:  # noqa: BLE001
+                        raise CircleLookupError("program params must be JSON", 400)
+                    payload = circle_program_view(circle_id, method, params)
+                elif path == "/api/circle/info":
+                    payload = circle_program_info(circle_id)
+                else:
+                    payload = circle_asset_payload(circle_id, (query.get("path") or [""])[0])
             except CircleLookupError as exc:
                 self._send(exc.status, json.dumps({"error": str(exc)}).encode(), "application/json")
                 return

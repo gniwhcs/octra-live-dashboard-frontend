@@ -86,6 +86,74 @@ const VIEW_REFRESH_MS = 30000;       // the backend caches the chain read 30 s
 const DEFAULT_CIRCLE = 'octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX';
 let target = {id: '', path: '/index.html'};
 let shownKey = '';
+let bridgeToken = '';
+let bridgeContext = null;      // {circle_id, path, uri, privacy_class, resource_mode, browser_mode}
+
+// The read-only half of the wallet client's circle bridge. A circle page posts
+// {type: 'octra.circle.bridge.request', token, id, method, payload} to its
+// parent and waits for a reply; the wallet client answers with a wallet behind
+// it, this viewer answers the calls that need no signature (program.view reads
+// on-chain state, program.info, circle.asset) and refuses the rest.
+const BRIDGE_METHODS = ['circle.context', 'circle.asset', 'program.info', 'program.view'];
+
+async function bridgeCall(method, payload) {
+  const circle = bridgeContext;
+  if (!circle) throw new Error('bridge inactive');
+  if (method === 'circle.context') return { ...circle, bridge_token: bridgeToken, bridge_methods: BRIDGE_METHODS };
+  if (payload && payload.address) throw new Error('bridge target override denied');
+  if (payload && payload.circle_id && payload.circle_id !== circle.circle_id) {
+    throw new Error('bridge target override denied');
+  }
+  if (method === 'program.view' || method === 'program.info' || method === 'circle.asset') {
+    let url;
+    if (method === 'program.view') {
+      url = '/api/circle/view?circle_id=' + encodeURIComponent(circle.circle_id)
+        + '&method=' + encodeURIComponent(payload.method || '')
+        + '&params=' + encodeURIComponent(JSON.stringify(payload.params || []));
+    } else if (method === 'program.info') {
+      url = '/api/circle/info?circle_id=' + encodeURIComponent(circle.circle_id);
+    } else {
+      const ref = payload.path || payload.asset_path || circle.path;
+      url = '/api/circle/asset?circle_id=' + encodeURIComponent(circle.circle_id)
+        + '&path=' + encodeURIComponent(ref);
+    }
+    const res = await fetch(url, {cache: 'no-store'});
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+    return body;
+  }
+  throw new Error(method + ' needs the wallet client: this viewer is read-only');
+}
+
+function bridgeReply(frame, id, ok, result, error) {
+  frame.contentWindow.postMessage({
+    type: 'octra.circle.bridge.reply', token: bridgeToken, id, ok, result, error,
+  }, '*');
+}
+
+window.addEventListener('message', async event => {
+  const frame = $('mirror-frame');
+  if (!frame || !frame.contentWindow || event.source !== frame.contentWindow) return;
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'octra.circle.navigate') {
+    if (typeof data.uri === 'string' && data.uri.length <= 2048) {
+      const next = parseTarget(data.uri);
+      if (next.id) showTarget(next.id, next.path);
+    }
+    return;
+  }
+  if (data.type !== 'octra.circle.bridge.request') return;
+  if (!bridgeToken || data.token !== bridgeToken) return;
+  if (typeof data.id !== 'string' || !/^[A-Za-z0-9_.:-]{1,64}$/.test(data.id)) return;
+  if (typeof data.method !== 'string' || !data.method) return;
+  try {
+    const result = await bridgeCall(data.method, data.payload || {});
+    bridgeReply(frame, data.id, true, result, '');
+  } catch (err) {
+    bridgeReply(frame, data.id, false, null, String((err && err.message) || err));
+  }
+});
 
 startSnapshotTicker("reading the chain's circle assets for the viewer, and this node's snapshot for the header");
 
@@ -160,6 +228,12 @@ async function loadView() {
     seen.textContent = 'checked ' + stampUTC(d.checked_at * 1000);
     if (d.srcdoc) {
       const key = d.circle_id + '|' + d.path + '|' + d.blob_hash;
+      bridgeToken = d.bridge_token || '';
+      bridgeContext = {
+        circle_id: d.circle_id, path: d.path, uri: d.uri,
+        privacy_class: d.privacy_class, browser_mode: d.browser_mode,
+        resource_mode: d.resource_mode,
+      };
       if (key !== shownKey) {
         // rebuild only when the page itself changed: a rebuild clears the
         // state the tool inside the frame is holding
@@ -172,6 +246,8 @@ async function loadView() {
       state.title = 'blob ' + d.blob_hash;
       size.textContent = fmtInt(d.size_bytes) + ' bytes';
     } else {
+      bridgeToken = '';
+      bridgeContext = null;
       state.textContent = d.note ? 'not shown' : 'empty';
       size.textContent = d.size_bytes ? fmtInt(d.size_bytes) + ' bytes' : '—';
       shownKey = '';
