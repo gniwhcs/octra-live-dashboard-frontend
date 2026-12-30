@@ -18,6 +18,7 @@ import bisect
 import json
 import math
 import os
+import posixpath
 import signal
 import statistics
 import time
@@ -3214,75 +3215,280 @@ def cached_economics():
     return payload
 
 
-# ------------------------------------------------------------- circle mirror
-# /circle-octrifier shows the octrifier page that lives on chain as a public
-# circle: the dashboard fetches the asset over JSON-RPC, checks its blob hash
-# and materialises it the way the wallet client does (CSP, bridge prelude, every
-# inline script as a data: URI), so the frame runs the same page a circle viewer
-# would run. Cached 30 s; the page only rebuilds the frame when the hash moves.
-CIRCLE_MIRROR_ID = os.environ.get("OCTRA_DASH_CIRCLE", "octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX")
-CIRCLE_MIRROR_PATH = os.environ.get("OCTRA_DASH_CIRCLE_PATH", "/index.html")
-CIRCLE_MIRROR_TTL = 30.0
-CIRCLE_MIRROR_PRELUDE = WEB / "static" / "circle_public_prelude.js"
+# ------------------------------------------------------------- circle viewer
+# /circle-viewer opens any public Octra circle in the dashboard. The page is
+# read from the chain over JSON-RPC, its subresources are inlined, and it is
+# materialised the way the wallet client materialises a public circle (CSP, the
+# bridge prelude, every inline script as a data: URI) so it can run inside a
+# sandboxed iframe. A sealed circle needs the wallet client's read passphrase,
+# which never reaches the dashboard, so those are listed but not rendered.
+CIRCLE_ID_RE = re.compile(r"^oct[1-9A-HJ-NP-Za-km-z]{44}$")
+CIRCLE_DEFAULT_ID = os.environ.get("OCTRA_DASH_CIRCLE", "octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX")
+CIRCLE_DEFAULT_PATH = "/index.html"
+CIRCLE_VIEW_TTL = 30.0
+CIRCLE_PRELUDE = WEB / "static" / "circle_public_prelude.js"
+CIRCLE_MAX_BYTES = 4 * 1024 * 1024      # one asset
+CIRCLE_MAX_SUBRESOURCES = 64
 CIRCLE_CSP = ("default-src 'none'; script-src data:; style-src 'unsafe-inline'; img-src data:; "
               "font-src data:; media-src data:; connect-src 'none'; frame-src 'none'; "
               "child-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; "
               "form-action 'none'; manifest-src 'none'")
 
 
-def materialise_circle_page(html_text):
-    """Reproduce circles.js materializePublicHtml: inline scripts become data:
-    URIs (the sandbox CSP grants scripts only from data:), then the bridge
-    prelude and the CSP meta are prepended to <head>."""
+class CircleLookupError(Exception):
+    def __init__(self, message, status=404):
+        super().__init__(message)
+        self.status = status
+
+
+def circle_rpc(method, params, timeout=8.0):
+    """One JSON-RPC call, local node first; the error text is the node's own
+    (its `data` half says "circle not found" / "circle asset not found")."""
+    payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    targets = [RPC_URL] + ([PUBLIC_RPC_FALLBACK] if PUBLIC_RPC_FALLBACK else [])
+    trouble = "no rpc configured"
+    for url in targets:
+        try:
+            status, raw = _http_post(url, payload, timeout)
+        except Exception as exc:  # noqa: BLE001
+            trouble = str(exc)
+            continue
+        if status != 200:
+            trouble = "rpc http %d" % status
+            continue
+        try:
+            body = json.loads(raw.decode("utf-8", "replace"))
+        except Exception:  # noqa: BLE001
+            trouble = "rpc body unreadable"
+            continue
+        err = body.get("error")
+        if err:
+            trouble = (err.get("data") or err.get("message") or "rpc error") if isinstance(err, dict) else str(err)
+            if "not found" in trouble:
+                raise CircleLookupError(trouble)
+            continue
+        return body.get("result")
+    raise CircleLookupError(trouble, 502)
+
+
+def normalise_circle_path(raw):
+    path = (raw or "").strip()
+    if not path:
+        return CIRCLE_DEFAULT_PATH
+    if not path.startswith("/"):
+        path = "/" + path
+    parts = [p for p in path.split("/") if p and p != "."]
+    if any(p == ".." for p in parts) or len(path) > 1024 or any(ord(c) < 32 for c in path):
+        return None
+    return "/" + "/".join(parts) if parts else CIRCLE_DEFAULT_PATH
+
+
+def _resolve_asset_path(base_path, spec):
+    """A relative reference inside a circle page, resolved to a circle path."""
+    spec = spec.split("#", 1)[0].split("?", 1)[0].strip()
+    if not spec or spec.startswith(("data:", "blob:", "http:", "https:", "//", "javascript:", "mailto:")):
+        return None
+    if spec.startswith("/"):
+        joined = spec
+    else:
+        joined = posixpath.normpath(posixpath.join(posixpath.dirname(base_path), spec))
+    return normalise_circle_path(joined)
+
+
+class CirclePage:
+    """Reads a circle's assets once each and inlines the page's subresources."""
+
+    def __init__(self, circle_id):
+        self.circle_id = circle_id
+        self.fetched = {}
+        self.inlined = 0
+        self.bytes = 0
+
+    def asset(self, path):
+        if path in self.fetched:
+            return self.fetched[path]
+        asset = circle_rpc("circle_asset", [self.circle_id, path])
+        raw = base64.b64decode(asset["body_b64"])
+        if len(raw) > CIRCLE_MAX_BYTES:
+            raise CircleLookupError("asset too large: " + path, 413)
+        if hashlib.sha256(raw).hexdigest() != asset.get("blob_hash"):
+            raise CircleLookupError("asset hash mismatch: " + path, 502)
+        self.fetched[path] = (asset.get("content_type", ""), raw)
+        return self.fetched[path]
+
+    def take(self, path):
+        """Fetch a subresource, honouring the count and byte budgets."""
+        if path in self.fetched:
+            return self.fetched[path]
+        if self.inlined >= CIRCLE_MAX_SUBRESOURCES or self.bytes > 8 * 1024 * 1024:
+            return None
+        try:
+            content_type, raw = self.asset(path)
+        except Exception:  # noqa: BLE001 - a missing subresource must not sink the page
+            return None
+        self.inlined += 1
+        self.bytes += len(raw)
+        return content_type, raw
+
+    def css(self, text, base_path):
+        def swap(match):
+            spec = match.group(2).strip()
+            path = _resolve_asset_path(base_path, spec)
+            if path is None:
+                return match.group(0)
+            got = self.take(path)
+            if got is None:
+                return 'url("data:,")'
+            content_type, raw = got
+            return 'url("data:%s;base64,%s")' % (content_type or "application/octet-stream",
+                                                 base64.b64encode(raw).decode())
+        return CIRCLE_CSS_URL_RE.sub(swap, text)
+
+    def page(self, html_text, base_path):
+        html_text = CIRCLE_STYLE_RE.sub(
+            lambda m: m.group(1) + self.css(m.group(2), base_path) + m.group(3), html_text)
+
+        def link(match):
+            tag = match.group(0)
+            rel = (re.search(r'\brel\s*=\s*["\']([^"\']*)["\']', tag, re.I) or [None, ""])[1].lower()
+            href = re.search(r'\bhref\s*=\s*["\']([^"\']+)["\']', tag, re.I)
+            if "stylesheet" not in rel or not href:
+                return tag
+            path = _resolve_asset_path(base_path, href.group(1))
+            if path is None:
+                return tag
+            got = self.take(path)
+            if got is None:
+                return ""
+            text = got[1].decode("utf-8", "replace")
+            return "<style>" + self.css(text, path) + "</style>"
+
+        html_text = CIRCLE_LINK_RE.sub(link, html_text)
+
+        def script_src(match):
+            spec = match.group(3)
+            path = _resolve_asset_path(base_path, spec)
+            if path is None:
+                return match.group(0)
+            got = self.take(path)
+            if got is None:
+                return ""
+            body = got[1].decode("utf-8", "replace")
+            if "</script" in body.lower():
+                return ('<script src="data:application/javascript;base64,'
+                        + base64.b64encode(body.encode()).decode() + '"></script>')
+            return "<script>" + body + "</script>"
+
+        html_text = CIRCLE_SCRIPT_SRC_RE.sub(script_src, html_text)
+
+        def src_attr(match):
+            spec = match.group(3)
+            path = _resolve_asset_path(base_path, spec)
+            if path is None:
+                return match.group(0)
+            got = self.take(path)
+            if got is None:
+                return match.group(1) + ' src=""'
+            content_type, raw = got
+            return (match.group(1) + ' src="data:%s;base64,%s"'
+                    % (content_type or "application/octet-stream", base64.b64encode(raw).decode()))
+
+        return CIRCLE_SRC_ATTR_RE.sub(src_attr, html_text)
+
+
+def materialise_circle_page(html_text, circle_id, path):
+    """circles.js materializePublicHtml: inline scripts become data: URIs (the
+    sandbox CSP grants scripts only from data:), then the bridge prelude and
+    the CSP meta are prepended to <head>."""
     def to_uri(match):
-        body = match.group(1)
-        return ('<script src="data:application/javascript;base64,'
+        attrs = match.group(1) or ""
+        if "src=" in attrs:
+            return match.group(0)
+        body = match.group(2)
+        if not body.strip():
+            return match.group(0)
+        return ('<script' + attrs + ' src="data:application/javascript;base64,'
                 + base64.b64encode(body.encode()).decode() + '"></script>')
-    out, count = re.subn(r"<script>(.*?)</script>", to_uri, html_text, flags=re.S)
-    if count == 0 or "<script>" in out:
-        raise RuntimeError("unexpected inline script layout in the circle asset")
-    prelude = CIRCLE_MIRROR_PRELUDE.read_text()
-    context = json.dumps({"circle_id": CIRCLE_MIRROR_ID, "path": CIRCLE_MIRROR_PATH,
-                          "uri": "oct://" + CIRCLE_MIRROR_ID + CIRCLE_MIRROR_PATH}).replace('"', "&quot;")
+    out, count = CIRCLE_SCRIPT_RE.subn(to_uri, html_text)
+    if count == 0:
+        raise CircleLookupError("the page carries no inline script to run", 422)
+    prelude = CIRCLE_PRELUDE.read_text()
+    context = json.dumps({"circle_id": circle_id, "path": path,
+                          "uri": "oct://" + circle_id + path}).replace('"', "&quot;")
     inject = ('<meta http-equiv="Content-Security-Policy" content="' + CIRCLE_CSP + '">\n'
               '<script id="octra-circle-public-prelude" data-octra-bridge-token="'
               + os.urandom(16).hex() + '" data-octra-context="' + context
               + '" src="data:application/javascript;base64,'
               + base64.b64encode(prelude.encode()).decode() + '"></script>\n')
+    if "<head>" not in out:
+        return inject + out
     return out.replace("<head>", "<head>\n" + inject, 1)
 
 
-def build_circle_mirror():
-    params = [CIRCLE_MIRROR_ID, CIRCLE_MIRROR_PATH]
-    try:
-        asset = rpc("circle_asset", params, timeout=8.0)
-    except Exception:  # noqa: BLE001
-        if not PUBLIC_RPC_FALLBACK:
-            raise
-        asset = rpc("circle_asset", params, url=PUBLIC_RPC_FALLBACK, timeout=8.0)
-    raw = base64.b64decode(asset["body_b64"])
-    digest = hashlib.sha256(raw).hexdigest()
-    if digest != asset.get("blob_hash"):
-        raise RuntimeError("circle asset hash mismatch")
-    return {
-        "circle_id": CIRCLE_MIRROR_ID,
-        "path": CIRCLE_MIRROR_PATH,
-        "uri": "oct://" + CIRCLE_MIRROR_ID + CIRCLE_MIRROR_PATH,
-        "content_type": asset.get("content_type", ""),
-        "size_bytes": len(raw),
-        "blob_hash": digest,
-        "srcdoc": materialise_circle_page(raw.decode("utf-8")),
+def build_circle_view(circle_id, path):
+    if not CIRCLE_ID_RE.match(circle_id):
+        raise CircleLookupError("not a circle id", 400)
+    norm = normalise_circle_path(path)
+    if norm is None:
+        raise CircleLookupError("invalid asset path", 400)
+    path = norm
+    info = circle_rpc("circle_info", [circle_id])
+    if not isinstance(info, dict) or not info:
+        raise CircleLookupError("circle not found")
+    view = {
+        "circle_id": circle_id,
+        "path": path,
+        "uri": "oct://" + circle_id + path,
+        "privacy_class": info.get("privacy_class", ""),
+        "resource_mode": info.get("resource_mode", ""),
+        "runtime": info.get("runtime", ""),
+        "browser_mode": info.get("browser_mode", ""),
+        "version": info.get("version", ""),
+        "owner": info.get("owner", ""),
+        "assets_root": info.get("assets_root", ""),
+        "content_type": "",
+        "size_bytes": 0,
+        "blob_hash": "",
+        "srcdoc": None,
+        "note": "",
         "checked_at": int(time.time()),
     }
+    if info.get("resource_mode") != "public_resources":
+        view["note"] = ("sealed circle: the wallet client decrypts this page with its read "
+                        "passphrase, which the dashboard does not hold")
+        return view
+    reader = CirclePage(circle_id)
+    content_type, raw = reader.asset(path)
+    view["content_type"] = content_type
+    view["size_bytes"] = len(raw)
+    view["blob_hash"] = hashlib.sha256(raw).hexdigest()
+    if not view["content_type"].startswith("text/html"):
+        view["note"] = "this asset is not an html page (" + (view["content_type"] or "unknown type") + ")"
+        return view
+    page = reader.page(raw.decode("utf-8", "replace"), path)
+    view["srcdoc"] = materialise_circle_page(page, circle_id, path)
+    view["subresources"] = reader.inlined
+    return view
 
 
-def cached_circle_mirror():
-    hit = _cache_get("circle:mirror")
+def cached_circle_view(circle_id, path):
+    key = "circle:view:%s:%s" % (circle_id, path)
+    hit = _cache_get(key)
     if hit is not None:
         return hit
-    payload = build_circle_mirror()
-    _cache_put("circle:mirror", payload, CIRCLE_MIRROR_TTL)
+    payload = build_circle_view(circle_id, path)
+    _cache_put(key, payload, CIRCLE_VIEW_TTL)
     return payload
+
+
+CIRCLE_STYLE_RE = re.compile(r"(<style\b[^>]*>)(.*?)(</style\s*>)", re.I | re.S)
+CIRCLE_LINK_RE = re.compile(r"<link\b[^>]*>", re.I)
+CIRCLE_SCRIPT_SRC_RE = re.compile(
+    r'<script\b([^>]*?)\ssrc\s*=\s*(["\'])([^"\']+)\2([^>]*)>\s*</script\s*>', re.I | re.S)
+CIRCLE_SCRIPT_RE = re.compile(r'<script(\s[^>]*)?>(.*?)</script\s*>', re.I | re.S)
+CIRCLE_SRC_ATTR_RE = re.compile(
+    r'(<(?!script\b)(?!link\b)[a-zA-Z][\w:-]*\b[^>]*?)\ssrc\s*=\s*(["\'])([^"\']+)\2', re.I)
+CIRCLE_CSS_URL_RE = re.compile(r'url\(\s*(["\']?)([^"\')]+)\1\s*\)', re.I)
 
 
 # ------------------------------------------------------------------------ server
@@ -3364,20 +3570,33 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, target.read_bytes(), MIME[".html"])
             return
-        if path == "/api/circle-mirror":
+        if path in ("/api/circle", "/api/circle-mirror"):
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            circle_id = (query.get("circle_id") or query.get("circle") or [CIRCLE_DEFAULT_ID])[0].strip()
+            asset_path = (query.get("path") or [CIRCLE_DEFAULT_PATH])[0]
             try:
-                body = json.dumps(cached_circle_mirror(), separators=(",", ":")).encode()
-            except Exception:  # noqa: BLE001
-                self._send(502, json.dumps({"error": "circle asset unavailable"}).encode(), "application/json")
+                payload = cached_circle_view(circle_id, normalise_circle_path(asset_path) or asset_path)
+            except CircleLookupError as exc:
+                self._send(exc.status, json.dumps({"error": str(exc)}).encode(), "application/json")
                 return
-            self._send(200, body, "application/json")
+            except Exception:  # noqa: BLE001
+                self._send(502, json.dumps({"error": "circle unavailable"}).encode(), "application/json")
+                return
+            self._send(200, json.dumps(payload, separators=(",", ":")).encode(), "application/json")
             return
-        if path in ("/circle-octrifier", "/circle-octrifier/", "/circle-octrifier.html"):
-            target = WEB / "circle-octrifier.html"
+        if path in ("/circle-viewer", "/circle-viewer/", "/circle-viewer.html"):
+            target = WEB / "circle-viewer.html"
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return
             self._send(200, target.read_bytes(), MIME[".html"])
+            return
+        if path in ("/circle-octrifier", "/circle-octrifier/", "/circle-octrifier.html"):
+            # the mirror that shipped first; the viewer opens the same circle
+            self.send_response(302)
+            self.send_header("Location", "/circle-viewer")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
             return
         if path in ("/octrifier", "/octrifier/", "/octrifier.html"):
             target = WEB / "octrifier.html"
