@@ -294,3 +294,31 @@ exist it is `null` and the page falls back to `net.per_day_oct` and a fee-based
 estimate. `burns`, `bridge` and `ath` are cached 10 min / 2 min / 1 h
 respectively, and every one of them degrades to a stale or recorded value rather
 than an error.
+
+## Circle mirror — `GET /api/circle-mirror`
+
+The octrifier page that lives on chain as a public circle, ready to frame. The
+backend reads it with JSON-RPC `circle_asset(circle_id, path)` (local node, with
+the public fallback when configured), verifies the hash and materialises the
+page the way the wallet client does — CSP meta, bridge prelude, every inline
+script rewritten to a `data:` URI — then caches the result for 30 s.
+
+```jsonc
+{
+  "circle_id": "octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX",
+  "path": "/index.html",
+  "uri": "oct://octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX/index.html",
+  "content_type": "text/html; charset=utf-8",
+  "size_bytes": 153321,
+  "blob_hash": "2162f259…00288a2b",      // sha256 of the stored bytes
+  "srcdoc": "<!doctype html>…",          // the materialised page, ~196 KB
+  "checked_at": 1798646081               // unix seconds of the last chain read
+}
+```
+
+The id and path default to the published circle and can be overridden with
+`OCTRA_DASH_CIRCLE` / `OCTRA_DASH_CIRCLE_PATH`. `srcdoc` goes straight into a
+sandboxed `<iframe sandbox="allow-scripts allow-forms">`; the page only
+replaces it when `blob_hash` changes, because a rebuild clears the image the
+tool is holding. A chain read that fails returns `502 {"error": "circle asset
+unavailable"}` and the page keeps the last frame it drew.

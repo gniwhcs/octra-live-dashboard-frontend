@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="The octrifier image tool as a public Octra circle: the page stored on chain and framed the way the wallet client frames it.">
+  <meta name="theme-color" content="#ffffff">
+  <title>octra network — circle octrifier</title>
+  <link rel="icon" href="/static/logo.svg?v=1" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/base.css?v=1">
+  <link rel="stylesheet" href="/static/shared.css?v=5">
+  <link rel="stylesheet" href="/static/header.css?v=28">
+  <link rel="stylesheet" href="/static/hero.css?v=6">
+  <link rel="stylesheet" href="/static/circle-octrifier.css?v=1">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" title="schnode dashboard">
+        <img class="brand-logo" src="/static/logo.svg?v=1" alt="">
+        <h1>octra</h1></a>
+      <div class="top-actions">
+        <div class="price-ticker" title="OCT in USD from the on-chain oracle program (pair oct-usd)"><span>OCT</span><strong id="oct-price">$—</strong><small id="price-change">—</small></div>
+        <div class="statusbox" id="statusbox">
+          <span class="status-live" role="status"><span class="live-dot" id="live-dot"></span><span id="connection">CONNECTING</span></span>
+          <span id="srcbadge" hidden></span>
+          <span class="clock" id="clock" title="current UTC time"><span id="clock-hm">--:--</span><span id="clock-sec">:-- UTC</span></span>
+        </div>
+        <div class="menu">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="menu" aria-haspopup="true" aria-expanded="false" aria-controls="top-nav"><span></span><span></span><span></span></button>
+          <nav class="top-nav" id="top-nav" hidden aria-label="pages">
+            <a href="/">schnode dashboard</a>
+            <a href="/performance">performance</a>
+            <a href="/decentralization">decentralization</a>
+            <a href="/octranomics">octranomics</a>
+            <a href="/octrifier">octrifier</a>
+            <a href="/circle-octrifier" class="here" aria-current="page">circle octrifier</a>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow">public circle &middot; read from chain</div>
+        <h2>circle octrifier</h2>
+        <div class="hero-meta">
+          <div class="meta-item"><span>circle</span><strong>public</strong><small>runtime octb</small></div>
+          <div class="meta-item"><span>asset</span><strong id="m-size">—</strong><small>/index.html</small></div>
+          <div class="meta-item"><span>state</span><strong id="m-state">connecting</strong><small id="m-seen">on-chain circle_asset</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel circle-mirror" id="p-mirror">
+      <div class="panel-title"><div><span>mirror</span><small id="m-uri">oct://&#8230;/index.html</small></div></div>
+      <div class="panel-body">
+        <iframe class="circle-mirror-frame" id="mirror-frame" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" title="the octrifier page stored on chain"></iframe>
+      </div>
+    </section>
+
+    <footer>
+      <span class="release">source: <a id="release-repo" href="https://github.com/octra-labs/lite_node" target="_blank" rel="noopener">octra-labs/lite_node</a> · <span id="release-branch">main</span> @ <b id="release-commit">—</b> · <time id="release-commit-at" datetime="">—</time> · <span id="net-version" hidden></span></span>
+      <span>epoch <b id="foot-epoch">—</b> · <b id="foot-stale"></b> · refresh <b id="foot-refresh">—</b></span>
+      <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
+    </footer>
+  </main>
+
+<script src="/static/common.js?v=19"></script>
+<script>
+const MIRROR_REFRESH_MS = 30000;     // backend caches the asset read 30 s
+startSnapshotTicker("reading the chain's circle asset for the mirror, and this node's snapshot for the header");
+let shownHash = '';
+
+function headRefresh(d) {
+  renderPrice(d.price);
+  renderConnection(d.online === false ? 'degraded' : 'live');
+  renderSourceBadge(d.source, "reading the chain's circle asset and this node's snapshot");
+  renderRelease(d.release, d.network_version);
+  if ($('foot-epoch')) $('foot-epoch').textContent = fmtInt(Number((d.status || {}).head_epoch || 0));
+  if ($('foot-refresh')) $('foot-refresh').textContent = (MIRROR_REFRESH_MS / 1000) + ' s';
+  if ($('foot-stale')) $('foot-stale').textContent = 'live';
+}
+
+async function loadMirror() {
+  const state = $('m-state'), seen = $('m-seen'), size = $('m-size'), uri = $('m-uri');
+  try {
+    const res = await fetch('/api/circle-mirror', {cache: 'no-store'});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    if (d.blob_hash !== shownHash) {
+      // only rebuild the frame when the asset itself changed: replacing the
+      // srcdoc throws away the image the tool is holding
+      $('mirror-frame').srcdoc = d.srcdoc;
+      shownHash = d.blob_hash;
+    }
+    state.textContent = 'live';
+    state.title = 'blob ' + d.blob_hash;
+    size.textContent = fmtInt(d.size_bytes) + ' bytes';
+    uri.textContent = d.uri + ' · blob ' + d.blob_hash.slice(0, 12);
+    seen.textContent = 'checked ' + stampUTC(d.checked_at * 1000);
+  } catch (err) {
+    state.textContent = 'offline';
+    seen.textContent = 'the chain did not answer; retrying';
+  }
+}
+
+loadMirror(); setInterval(loadMirror, MIRROR_REFRESH_MS);
+fetch('/api/snapshot', {cache: 'no-store'}).then(r => r.json()).then(headRefresh).catch(() => renderConnection('offline'));
+setInterval(() => fetch('/api/snapshot', {cache: 'no-store'}).then(r => r.json()).then(headRefresh).catch(() => renderConnection('offline')), MIRROR_REFRESH_MS);
+renderConnection('live');
+</script>
+<script src="/static/anim.js?v=2"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ Five pages share one header and link to each other:
 | `/decentralization` | stake concentration, Lorenz curve, Nakamoto coefficient, cross-chain comparison | `/api/decentralization` |
 | `/octranomics` | OCT supply against the 1B cap, the burn outside it, market cap, what the bonded stake earns, the fee ladder | `/api/economics` |
 | `/octrifier` | browser-only image tool: artwork / ascii output, exports at up to 1024 px | none (runs in the tab) |
+| `/circle-octrifier` | the same tool as a public Octra circle, read from chain and framed the way the wallet client frames it | `/api/circle-mirror` |
 
 ![Octra](static/logo.svg)
 
@@ -39,6 +40,12 @@ Five pages share one header and link to each other:
   extremes, the reward pot and network apr in the hero card, a reward ladder
   showing each bonded validator's expected daily OCT, the quoted fee floor and
   the transactions per epoch, glossary.
+- **`/circle-octrifier`** — the circle edition of the tool: the single-file page
+  is published on chain as a public circle (`runtime octb`, `resource_mode
+  public_resources`), and this page mirrors it — `circle_asset` over JSON-RPC,
+  hash checked, then materialised exactly as the wallet client does (CSP, bridge
+  prelude, inline scripts lifted to `data:` URIs) and framed in a sandboxed
+  iframe. It rebuilds the frame only when the asset's blob hash changes.
 - **`/octrifier`** — a fork of octrifier.varrock.sh in this dashboard's design
   language: upload / drop / paste an image, render it as Octra blue-and-white
   artwork (smooth, hard two-tone or dithered) or ASCII, crop a square at a
@@ -155,13 +162,16 @@ static/
   header.css                  # topbar, spacing tokens, type scale, charts, glossary, footer
   hero.css                    # hero, sync card and rings
   octrifier.css               # octrifier page: hero, controls, preview stage, crop dialog
+  circle-octrifier.css        # circle page only: the sandboxed frame
+  circle_public_prelude.js    # copy of the wallet client's public-circle bridge prelude (BSD-3-Clause, Octra Labs)
   anim.js                     # animation layer: FLIP rows, tweened numbers, morphing charts
   octrifier/
     app.js                    # octrifier UI and export pipeline (ES module)
     processor.mjs             # image → artwork / ascii pixel work
     omggif.js gif.js gif.worker.js  # GIF encode/decode used by app.js
 octrifier.html                # the /octrifier page (loads common.js + static/octrifier/)
-server.py                     # reference backend (all four /api/* endpoints)
+circle-octrifier.html         # the /circle-octrifier page: frames the on-chain circle page
+server.py                     # reference backend (every /api/* endpoint)
 deploy/octra-dashboard.service # systemd unit that runs server.py
 docs/schemas.md               # JSON payloads returned by the three endpoints
 docs/design-notes.md          # layout rationale, scoring detail, payload notes
