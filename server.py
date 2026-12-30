@@ -3573,6 +3573,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/circle", "/api/circle-mirror"):
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
             circle_id = (query.get("circle_id") or query.get("circle") or [CIRCLE_DEFAULT_ID])[0].strip()
+            print("DEBUG circle query", repr(self.path), repr(circle_id), bool(CIRCLE_ID_RE.match(circle_id)), flush=True)
             asset_path = (query.get("path") or [CIRCLE_DEFAULT_PATH])[0]
             try:
                 payload = cached_circle_view(circle_id, normalise_circle_path(asset_path) or asset_path)
