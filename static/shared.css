@@ -136,6 +136,13 @@ tr.own td.addr{color:#b35c00;font-weight:500}
 /* opening validator set: the addresses the official node config ships; teal so
    it is not read as the green consistency segment */
 .chip.boot{border-color:#0f6f6f;color:#0f6f6f;font-weight:500;text-transform:uppercase}
+/* named operators: the same chip shape as BOOTSTRAP, violet so it is neither
+   the opening set's teal nor this node's amber */
+.chip.octussy{border-color:#6a2fb5;color:#6a2fb5;font-weight:500;text-transform:uppercase}
+/* the legend words in the ranking subtitles use the same two colours */
+.lw{font-weight:700}
+.lw.boot{color:#0f6f6f}
+.lw.octussy{color:#6a2fb5}
 tr.newrow td{color:var(--muted)}
 tr.newrow td.addr{color:var(--muted)}
 @media(max-width:680px){

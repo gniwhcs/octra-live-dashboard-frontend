@@ -8,7 +8,7 @@
   <title>octra network — decentralization</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/base.css?v=1">
-  <link rel="stylesheet" href="static/shared.css?v=5">
+  <link rel="stylesheet" href="static/shared.css?v=6">
   <link rel="stylesheet" href="static/header.css?v=28">
   <link rel="stylesheet" href="static/hero.css?v=6">
   <link rel="stylesheet" href="static/decentralization.css?v=1">
@@ -130,7 +130,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>validator weight ranking</span><small id="winsub">active set ordered by voting weight · cumulative share, bond size, epochs sealed in the window · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config</small></div></div>
+    <div class="panel-title"><div><span>validator weight ranking</span><small id="winsub">active set ordered by voting weight · cumulative share, bond size, epochs sealed in the window · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator</small></div></div>
     <div class="table-wrap">
       <table>
         <thead><tr>
@@ -286,6 +286,7 @@ function render(D) {
 
   // ---- comparison with other chains
   LAST = D;
+  D.tags = Object.fromEntries((D.categories || []).map(c => [c.key, c]));
   renderComparison();
   // the seal counts cover one window; say which, and how much of it the current
   // set actually sealed (the rest went to validators that have since left)
@@ -295,8 +296,10 @@ function render(D) {
     winsub.innerHTML = 'active set ordered by voting weight · cumulative share, bond size, epochs sealed by a current'
       + ' member in the last ' + fmtInt(sw.epochs) + ' epochs ('
       + fmtInt(sw.first) + '\u2013' + fmtInt(sw.last) + ', '
-      + fmtInt(sw.attributed) + ' attributed) \u00b7 <b style="color:#b35c00">SCHNODE</b> is this node ·'
-      + ' <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config';
+      + fmtInt(sw.attributed) + ' attributed) \u00b7 <b style="color:#b35c00">SCHNODE</b> = this validator'
+      + (D.categories || []).map(c => ' \u00b7 <span class="lw ' + esc(c.class || c.key) + '">' + esc(c.label)
+        + '</span> = ' + (c.key === 'bootstrap' ? 'opening validator set from the official node config'
+          : esc(c.note || ''))).join('');
   }
 
   // ---- owners table
@@ -305,11 +308,15 @@ function render(D) {
 
 let OWNERS_ALL = false;   // the weight ranking shows the top 20 until opened
 let LAST = null;
-// Opening validator set: the addresses the official node repo ships in
-// config/network.env. Marked as its own category, not as team ownership.
-const bootChip = (r, cls = '') => r.category === 'bootstrap'
-  ? '<span class="chip boot' + cls + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">BOOTSTRAP</span>'
-  : '';
+// Validator categories (the opening set, named operators): the server sends a
+// label, a definition and a chip class per category present in the set, so the
+// row carries one chip and the page has no per-category branch.
+const catChip = (r, cls = '') => {
+  const c = r.category && LAST && LAST.tags && LAST.tags[r.category];
+  return c
+    ? '<span class="chip ' + esc(c.class || c.key) + cls + '" title="' + esc(c.note || c.label) + '">' + esc(c.label) + '</span>'
+    : '';
+};
 // HIGHER nakamoto coefficient = MORE decentralised: the coefficient is the
 // number of validators that together hold >1/3 of the weight. 26 means it
 // takes 26 of them to reach a third (spread out); 1 means one entity already
@@ -382,7 +389,7 @@ function renderOwners() {
       '<td class="n" data-label="#">' + fmtInt(o._rank) + '</td>' +
       '<td class="addr" data-label="validator" title="' + esc(o.address) + '">'
         + '<span class="a">' + esc(o.address.slice(0, 8) + '…' + o.address.slice(-4)) + '</span>'
-        + nameChip + bootChip(o, mine ? ' own' : '') + star + '</td>' +
+        + nameChip + catChip(o, mine ? ' own' : '') + star + '</td>' +
       '<td class="n" data-label="weight (OCT)">' + fmt(o.weight, 0) + '</td>' +
       '<td class="n" data-label="share">' + fmt(o.share_pct, 2) + '%</td>' +
       '<td class="n" data-label="cumulative">' + fmt(o.cumulative_pct, 2) + '%</td>' +

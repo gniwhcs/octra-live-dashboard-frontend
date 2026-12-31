@@ -8,10 +8,10 @@
   <title>octra network — validator performance</title>
   <link rel="icon" href="static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="static/base.css?v=1">
-  <link rel="stylesheet" href="static/shared.css?v=5">
+  <link rel="stylesheet" href="static/shared.css?v=6">
   <link rel="stylesheet" href="static/header.css?v=28">
   <link rel="stylesheet" href="static/hero.css?v=6">
-  <link rel="stylesheet" href="static/performance.css?v=1">
+  <link rel="stylesheet" href="static/performance.css?v=2">
 </head>
 <body>
 <main class="shell">
@@ -77,7 +77,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>all validators in the active set, ranked by composite score · the stacked bar is the raw composite score (0–100) split into its four components (availability 45% · recency 20% · consistency 20% · throughput 15%), and the dark marker over it is the composite score after the optimistic excess is shrunk toward the field median (25-seal prior) · ties broken by confidence (sealed ÷ (sealed + 10)) · <b style="color:#b35c00">SCHNODE</b> is this node · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set from the official node config · <b style="color:#696969">low confidence</b> = confidence under 75% · each component is defined in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
+    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>active set ranked by composite score · bar = raw score (0–100) in its four components · dark marker = score after shrink (25-seal prior) · ties by confidence · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator · <b style="color:#696969">low confidence</b> = under 75% · terms in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
     <div class="panel-body">
       <div class="legend"><span><i></i>availability 45%</span><span><i class="c-blue2"></i>recency 20%</span><span><i class="c-good"></i>consistency 20%</span><span><i class="c-warn"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="guide"></i>healthy threshold 80</span><span><i class="guide c-good"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
@@ -164,12 +164,15 @@ function scoreColor(s) {
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending
 
-// Opening validator set: the addresses the official node repo ships in
-// config/network.env. Marked as their own category, not as team ownership —
-// the label is a claim about the config, which is the only thing we can verify.
-const bootChip = (r, cls) => r.category === 'bootstrap'
-  ? '<span class="chip boot' + (cls || '') + '" title="opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches">BOOTSTRAP</span>'
-  : '';
+// Validator categories (the opening set, named operators). The server sends
+// one entry per category present in the set — label, definition and chip class —
+// so the row carries one chip and the page has no per-category branch.
+const catChip = (r, cls) => {
+  const c = r.category && LAST_DATA && LAST_DATA.tags && LAST_DATA.tags[r.category];
+  return c
+    ? '<span class="chip ' + esc(c.class || c.key) + (cls || '') + '" title="' + esc(c.note || c.label) + '">' + esc(c.label) + '</span>'
+    : '';
+};
 // low confidence = the row is a thin sample (confidence < 75%, i.e. < ~30 seals),
 // so the score has been shrunk toward the field median rather than measured
 const lowChip = r => r.low_confidence
@@ -259,6 +262,9 @@ function render(D) {
   const n = R.length;
 
   // opening validator set summary (legend chip)
+  // category definitions for the row chips (catChip reads LAST_DATA.tags)
+  D.tags = Object.fromEntries((D.categories || []).map(c => [c.key, c]));
+  LAST_DATA = D;
   const boot = D.opening || {};
   const bl = $('bootlegend');
   if (bl) {
@@ -276,7 +282,7 @@ function render(D) {
     const tag = r.is_new ? '<span class="chip new">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
     // the low-confidence chip belongs to the table (it has a confidence column);
     // repeating 28 identical chips in the chart is noise, so it stays out here
-    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + bootChip(r) + '</span>')(r._rank);
+    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + catChip(r) + '</span>')(r._rank);
   };
   R.forEach((r, i) => { r._rank = i + 1; });
   const gridlines = '<span class="gridline" style="left:25%"></span><span class="gridline" style="left:50%"></span><span class="gridline" style="left:75%"></span><span class="thr"></span>';
@@ -421,7 +427,7 @@ function renderTable() {
     const bw = Math.max(2, Math.min(200, r.efficiency_pct)) / 4;
     const own = r.address === D.own_address;
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
-    const boot = bootChip(r, own ? ' own' : '');
+    const cat = catChip(r, own ? ' own' : '');
     const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + fmtInt(r.bonded_epoch) + ' \u00b7 exposed to ' + fmtInt(r.epochs_in_window) + ' of ' + fmtInt(r.measured_epochs) + ' epochs">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
     // the address, the chips beside it, kept in separate spans so that a narrow
     // table can wrap the chips below the address without breaking the address
@@ -441,7 +447,7 @@ function renderTable() {
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '')
       + ' data-addr="' + esc(r.address) + '" title="' + detail + '">' +
       '<td class="n" data-label="#">' + rankCell(r) + '</td>' +
-      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + boot + newTag + '</td>' +
+      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + cat + newTag + '</td>' +
       '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 1) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
       '<td class="n" data-label="weight (OCT)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + fmtInt(r.sealed) + ' / ' + fmt(r.expected, 1) + '</td>' +

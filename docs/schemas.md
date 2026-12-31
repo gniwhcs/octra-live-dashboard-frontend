@@ -120,6 +120,16 @@ ticker once `updated_at` is more than five minutes behind.
     "label": "bootstrap", "count": 7, "stake_oct": 3450000.0, "share_pct": 62.7,
     "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS"
   },
+  // every chip a validator row can carry, in display order; a row carries at
+  // most one: the opening set first, then the named operators (NAMED_VALIDATORS
+  // in server.py). class is the CSS hook, note the tooltip / legend wording.
+  "categories": [
+    { "key": "bootstrap", "label": "BOOTSTRAP", "class": "boot",
+      "note": "opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches",
+      "count": 7, "stake_oct": 3450000.0, "share_pct": 62.7 },
+    { "key": "octussy", "label": "OCTUSSY", "class": "octussy",
+      "note": "Pack's validator", "count": 1, "stake_oct": 200000.0, "share_pct": 3.19 }
+  ],
   "window": {                           // the base scoring window (floor per validator)
     "epochs": 2000, "first": 2843110, "last": 2845109,
     "hours": 2.52, "seconds": 9068.4, "attributed_epochs": 1958,
@@ -144,7 +154,7 @@ ticker once `updated_at` is more than five minutes behind.
   },
   "validators": [                       // one row per active-set member
     {
-      "address": "oct…", "label": "", "category": "",     // "bootstrap" for the opening set
+      "address": "oct…", "label": "", "category": "",     // chip key: "bootstrap" | a named one | ""
       "weight": 270000.0, "share_pct": 4.905,
       "bonded_epoch": 2793149, "epochs_in_window": 2000, "is_new": false,
       // measured_epochs is this row's own window (2,000 when not extended)
@@ -215,6 +225,7 @@ validator share). Details and rationale: [design-notes.md](design-notes.md).
   "total_weight_oct": 5505118.9,
   "opening": { "label": "bootstrap", "count": 7, "stake_oct": 3450000.0,
                "share_pct": 62.7, "source": "…" },
+  "categories": [ …same list as /api/performance… ],
   "nakamoto":       { "third": 4, "half": 6, "twothird": 7 },   // by voting weight
   "nakamoto_seals": { "third": 4, "half": 5, "twothird": 7 },   // by epochs finalized
   "hhi": 766, "hhi_min": 250.0,         // Σ share² ×10⁴, floor 10⁴/n

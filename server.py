@@ -76,6 +76,44 @@ OPENING_LABEL = "bootstrap"
 _opening = {"value": None, "at": 0.0, "lock": threading.Lock()}
 OPENING_TTL = 300.0
 
+# Named validators get a chip of their own the way the opening set does: a
+# label, a one-line definition, and a colour that is not the opening set's, the
+# own node's, NEW's or low-confidence's. address -> (key, chip text, definition).
+NAMED_VALIDATORS = {
+    "octCgxCXAU2yMagJjqSZMNUkxPqVoeSxwkz9et9MzhzoQfT": ("octussy", "OCTUSSY", "Pack's validator"),
+}
+# Every category a validator row can carry: key -> label, chip class, definition.
+# The class is the CSS hook; the opening set keeps the "boot" class it had.
+CATEGORY_DEFS = {
+    OPENING_LABEL: {"label": "BOOTSTRAP", "class": "boot",
+                    "note": "opening validator set · listed in octra-labs/lite_node config/network.env (OCTRA_VALIDATORS), pubkey matches"},
+}
+for _key, _label, _note in NAMED_VALIDATORS.values():
+    CATEGORY_DEFS.setdefault(_key, {"label": _label, "class": _key, "note": _note})
+
+
+def category_of(addr, in_opening):
+    """The one chip a validator row carries: the opening set first, then named."""
+    if in_opening:
+        return OPENING_LABEL
+    named = NAMED_VALIDATORS.get(addr)
+    return named[0] if named else ""
+
+
+def category_summary(rows, weight_of, total):
+    """Count, stake and share per category present, in CATEGORY_DEFS order."""
+    out = []
+    for key, spec in CATEGORY_DEFS.items():
+        hits = [r for r in rows if r.get("category") == key]
+        if not hits:
+            continue
+        stake = sum(weight_of(r) for r in hits)
+        out.append({"key": key, "label": spec["label"], "class": spec["class"],
+                    "note": spec["note"], "count": len(hits),
+                    "stake_oct": round(stake / 1e6, 2),
+                    "share_pct": round(stake / total * 100, 2) if total else None})
+    return out
+
 
 def _opening_from_env(path):
     """Parse OCTRA_VALIDATORS from the node's network.env -> {address: pubkey}."""
@@ -1818,7 +1856,7 @@ def build_performance():
         out.append({
             "address": addr,
             "label": label,
-            "category": OPENING_LABEL if in_opening else "",
+            "category": category_of(addr, in_opening),
             "weight": round(w / 1e6, 2),
             "share_pct": round(share * 100, 3),
             "bonded_epoch": bonded.get(addr),
@@ -1935,6 +1973,8 @@ def build_performance():
                                    if r["category"] == OPENING_LABEL) / total * 100, 1),
             "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS",
         },
+        # every chip the rows can carry, with its count and stake (panel key)
+        "categories": category_summary(out, lambda r: weights[r["address"]], total),
         "window": {
             "epochs": epochs,
             "first": window[0]["epoch_id"],
@@ -2592,7 +2632,7 @@ def build_decentralization():
         owners.append({
             "rank": i,
             "address": owner_addr,
-            "category": OPENING_LABEL if in_opening else "",
+            "category": category_of(owner_addr, in_opening),
             "weight": round(r["weight"] / 1e6, 2),
             "share_pct": round(r["weight"] / total * 100, 2),
             "cumulative_pct": round(sum(x["weight"] for x in rows[:i]) / total * 100, 2),
@@ -2604,6 +2644,7 @@ def build_decentralization():
 
     # same pubkey-verified test the owners loop used, so count and stake agree
     marked_opening = {o["address"] for o in owners if o["category"] == OPENING_LABEL}
+    raw_weights = {r["address"]: r["weight"] for r in rows}
 
     # operator grouping (optional): validators mapped to the same operator name
     # in OCTRA_DASH_OPERATORS are counted as one entity; unmapped validators are
@@ -2690,6 +2731,7 @@ def build_decentralization():
             "share_pct": round(sum(r["weight"] for r in rows if r["address"] in marked_opening) / total * 100, 1),
             "source": "octra-labs/lite_node config/network.env · OCTRA_VALIDATORS",
         },
+        "categories": category_summary(owners, lambda o: raw_weights.get(o["address"], 0), total),
         "scheduled": {"activate_epoch": (proof.get("scheduled") or {}).get("activate_epoch"),
                        "count": len((proof.get("scheduled") or {}).get("validators") or [])},
         # epoch cadence over the same 2,000-epoch window, so an epoch ETA (the

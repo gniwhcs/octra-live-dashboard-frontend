@@ -25,6 +25,7 @@
 .statbox .cell:nth-child(3n+1){border-left:0}
 .statbox .cell:nth-child(-n+3){border-top:0}
 .crow .cname .chip.boot{border-color:#0f6f6f;color:#0f6f6f}
+.crow .cname .chip.octussy{border-color:#6a2fb5;color:#6a2fb5}
 .crow .ctrack .gridline{position:absolute;top:0;bottom:0;border-left:1px dotted rgba(0,0,219,.18);z-index:2;pointer-events:none}
 .crow .ctrack .seg{display:block;height:100%;float:left;position:relative;z-index:1}
 .bootlegend{display:inline-block;color:#0f6f6f;border:1px solid #0f6f6f;padding:1px 7px;font:10px "DM Mono",monospace;white-space:nowrap;letter-spacing:.02em}
@@ -45,6 +46,7 @@ th.sortable.on .arrow{opacity:1}
    chart's privacy chip (also class "chip new") keeps its lowercase word */
 .chip.new,.chip.new.own{text-transform:uppercase}
 .chip.boot.own{background:#0f6f6f;color:#fff}
+.chip.octussy.own{background:#6a2fb5;color:#fff}
 td .rk{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.15}
 td .rk em{font-style:normal;font-size:9px;color:var(--muted)}
 td .rk em.up{color:var(--good)}
