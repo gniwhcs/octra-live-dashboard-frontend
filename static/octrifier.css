@@ -179,9 +179,13 @@ pre{position:absolute;inset:22px;display:none;margin:0;padding:16px;overflow:aut
    hero.css's own two columns, so the title keeps the same measure as on the
    other pages; under 1000px hero.css stacks the row and the callout sits under
    the copy at full width. --- */
+/* the callout is as tall as the copy beside it: the row stretches both cells
+   and neither one sets a height of its own (the status card's min-height would
+   leave the blue box taller than the title block it sits next to) */
+.hero{align-items:stretch}
 .hero-callout{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
   gap:calc(var(--sync-gap)*.45);background:var(--blue);color:#fff;text-decoration:none;
-  padding:var(--sync-pad);min-height:clamp(216px,30vh,340px)}
+  padding:var(--sync-pad);min-height:0}
 .hero-callout span{font:12px DM Mono,monospace;opacity:.7}
 .hero-callout strong{font-size:24px;font-weight:500;text-transform:lowercase;line-height:1.2}
 .hero-callout small{font:12px/1.45 DM Mono,monospace;opacity:.8;overflow-wrap:anywhere}
