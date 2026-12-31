@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/static/shared.css?v=5">
   <link rel="stylesheet" href="/static/header.css?v=28">
   <link rel="stylesheet" href="/static/hero.css?v=6">
-  <link rel="stylesheet" href="/static/circle-viewer.css?v=2">
+  <link rel="stylesheet" href="/static/circle-viewer.css?v=3">
 </head>
 <body>
   <main class="shell">
@@ -50,19 +50,18 @@
           <div class="meta-item"><span>state</span><strong id="v-state">connecting</strong><small id="v-seen">on-chain circle_asset</small></div>
         </div>
       </div>
-    </section>
-
-    <section class="panel" id="p-open">
-      <div class="panel-title"><div><span>open</span><small>a circle id, or an <code>oct://&lt;id&gt;/&lt;path&gt;</code> address</small></div></div>
-      <div class="panel-body">
-        <form class="circle-open" id="circle-form" autocomplete="off">
-          <label class="circle-open-field" for="circle-input">
-            <span>circle uri or id</span>
-            <input id="circle-input" type="text" spellcheck="false" autocapitalize="off" placeholder="oct://octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX/index.html">
-          </label>
-          <button type="submit" id="circle-open-btn">open</button>
-        </form>
-      </div>
+      <section class="panel hero-open" id="p-open">
+        <div class="panel-title"><div><span>open</span><small>a circle id, or an <code>oct://&lt;id&gt;/&lt;path&gt;</code> address</small></div></div>
+        <div class="panel-body">
+          <form class="circle-open" id="circle-form" autocomplete="off">
+            <label class="circle-open-field" for="circle-input">
+              <span>circle uri or id</span>
+              <input id="circle-input" type="text" spellcheck="false" autocapitalize="off" placeholder="oct://octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX/index.html">
+            </label>
+            <button type="submit" id="circle-open-btn">open</button>
+          </form>
+        </div>
+      </section>
     </section>
 
     <section class="panel circle-mirror" id="p-mirror">
