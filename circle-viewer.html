@@ -82,7 +82,6 @@
 <script src="/static/common.js?v=19"></script>
 <script>
 const VIEW_REFRESH_MS = 30000;       // the backend caches the chain read 30 s
-const DEFAULT_CIRCLE = 'octFeRkK396Xs7uYeimz7ueJCUXUwsLKXCZJm3JcSMMVpgX';
 let target = {id: '', path: '/index.html'};
 let shownKey = '';
 let bridgeToken = '';
@@ -273,12 +272,22 @@ $('circle-form').addEventListener('submit', event => {
   showTarget(parsed.id, parsed.path);
 });
 
+// a landing with no circle in the url stays idle: nothing is fetched or framed
+// until an id is typed or a link carries one
+function goIdle() {
+  target = {id: '', path: '/index.html'};
+  $('circle-input').value = '';
+  $('v-uri').textContent = 'nothing open';
+  showNote('paste a circle id above, or follow a link like ?circle=<id>&path=/index.html');
+  loadView();
+}
+
 (function boot() {
   const params = new URLSearchParams(location.search);
-  const raw = params.get('uri') || params.get('circle') || DEFAULT_CIRCLE;
+  const raw = params.get('uri') || params.get('circle') || '';
+  if (!raw.trim()) { goIdle(); return; }
   const parsed = parseTarget(raw);
-  const path = params.get('path') || parsed.path;
-  showTarget(parsed.id || DEFAULT_CIRCLE, path || '/index.html');
+  showTarget(parsed.id, params.get('path') || parsed.path);
 })();
 
 setInterval(loadView, VIEW_REFRESH_MS);
