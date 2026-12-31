@@ -42,7 +42,8 @@ read-only Python backend that serves it.
   language: image in, Octra blue-and-white artwork (smooth, hard two-tone,
   dithered) or ASCII out, square crop, export PNG / GIF / TXT at up to 1024 px.
   Includes an `octra.forum check` preview that shows the bytes the forum would
-  store under its 60 KB cap. Everything runs in the tab.
+  store under its 60 KB cap. Everything runs in the tab; a blue callout in the
+  hero links to the same tool published on chain (opened in the circle viewer).
 
 No validator keys, wallet files, databases or node data are included. The
 backend reads public chain state and keeps only aggregate caches.
