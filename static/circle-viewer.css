@@ -34,19 +34,12 @@ footer a{color:var(--cv-ink)}
 /* the open form is the hero's right-hand cell, the 410px column the data pages
    give their blue status card: a white box on the blue header. It stacks inside
    that narrow cell; once the hero stacks (<=999px) it sits in the row again. */
-.hero-open{align-self:stretch;width:100%;display:flex;flex-direction:column;
-  min-height:clamp(216px,30vh,340px)}
+.hero-open{align-self:stretch;width:100%;display:flex;flex-direction:column}
 .hero-open .panel-title{min-height:0;padding:14px 16px}
-.hero-open .panel-body{flex:1;display:flex;flex-direction:column;justify-content:center;
-  padding:14px 16px 16px}
+.hero-open .panel-body{flex:1;padding:14px 16px 16px}
 /* the meta row sits at the foot of the stretched copy, as it does under the
    epoch row on the data pages */
 .hero-copy>.hero-meta{margin-top:auto}
-/* the box scales with the viewport height on the data pages' clamps and drops
-   its min-height when the hero stacks, so every header band tightens together */
-@media(min-width:681px) and (min-height:700px){.hero-open{min-height:clamp(190px,26.6vh,300px)}}
-@media(min-width:681px) and (min-height:820px){.hero-open{min-height:clamp(200px,28vh,312px)}}
-@media(max-width:999px){.hero-open{min-height:0}}
 @media(min-width:1000px){
   .hero-open .circle-open{gap:8px}
   .hero-open .circle-open-field{flex-basis:100%}
