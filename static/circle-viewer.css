@@ -1,6 +1,36 @@
 /* /circle-viewer only. The shell, hero, panel head and footer come from
    base.css, shared.css, header.css and hero.css; this file holds the open
-   form and the sandboxed frame that shows the circle page. */
+   form, the sandboxed frame that shows the circle page, and this page's
+   inverted palette: blue page, white type, white content boxes. */
+:root{--cv-ink:#fff;--cv-dim:rgba(255,255,255,.74);--cv-line:rgba(255,255,255,.85);--cv-rule:rgba(255,255,255,.35)}
+/* the page is blue; the two content panels keep their white surface and blue
+   type, so everything outside them (bar, hero, footer) has to be light */
+html,body{background:#0000db;color:var(--cv-ink)}
+.brand h1{color:var(--cv-ink)}
+.brand-logo{filter:brightness(0) invert(1)}
+.menu-toggle{border-color:var(--cv-line);color:var(--cv-ink)}
+.menu-toggle:hover{background:rgba(255,255,255,.14)}
+.menu-toggle[aria-expanded="true"]{background:#fff;color:#0000db}
+.price-ticker{border-color:var(--cv-line);color:var(--cv-ink)}
+.price-ticker small.positive{color:#8ff0b4}
+.price-ticker small.negative{color:#ffa3a3}
+.statusbox{border-color:var(--cv-line);color:var(--cv-ink)}
+.statusbox>span+span{border-left-color:var(--cv-line)}
+.statusbox .clock{color:var(--cv-ink)}
+.statusbox #srcbadge{color:var(--cv-dim)}
+/* the state dot is a colour, not type: lift it off the blue so it still reads */
+.live-dot.online{background:#7dffb0}
+.live-dot.warn{background:#ffc46b}
+.live-dot.offline{background:#ff9b9b}
+.eyebrow{color:var(--cv-ink)}
+.hero h2{color:var(--cv-ink)}
+.hero-meta{color:var(--cv-dim)}
+.meta-item{border-left-color:var(--cv-rule)}
+.meta-item strong{color:var(--cv-ink)}
+footer{color:var(--cv-dim)}
+footer b{color:var(--cv-ink)}
+footer a{color:var(--cv-ink)}
+
 .circle-open{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
 .circle-open-field{flex:1 1 320px;min-width:0;display:grid;gap:6px;font:10px var(--font-mono);color:var(--muted);text-transform:lowercase}
 .circle-open input{width:100%;min-width:0;min-height:34px;padding:0 10px;border:1px solid var(--blue);border-radius:0;background:#fff;color:var(--ink);font:11px var(--font-mono)}
