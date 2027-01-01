@@ -8,7 +8,7 @@
   <title>octra network — octranomics</title>
   <link rel="icon" href="/static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="/static/base.css?v=1">
-  <link rel="stylesheet" href="/static/shared.css?v=5">
+  <link rel="stylesheet" href="/static/shared.css?v=6">
   <link rel="stylesheet" href="/static/header.css?v=28">
   <link rel="stylesheet" href="/static/hero.css?v=6">
   <link rel="stylesheet" href="/static/octranomics.css?v=4">
@@ -167,9 +167,9 @@
         <div><dt>burned</dt><dd>native OCT destroyed by the consensus <code>op01_burn</code> at epoch 729169: 351,548,510.984 OCT, off total supply and outside today&#39;s cap.</dd></div>
         <div><dt>circulating supply</dt><dd>the part of total supply the node reports as circulating, shown as on octra; today it equals total supply.</dd></div>
         <div><dt>encrypted supply</dt><dd>OCT held in private balances; a subset of circulating supply, not a separate pool.</dd></div>
-        <div><dt>fee floor</dt><dd>the minimum fee the node quotes per transaction now; a lower offer is refused.</dd></div>
+        <div><dt>fee floor</dt><dd>the minimum fee the node quotes per transaction now; a lower offer is refused. It is the ask for a new transaction, not what earlier epochs paid: the measured average fee per transaction is shown beside it.</dd></div>
         <div><dt>fee split</dt><dd>a fifth of every fee returns to the unissued reserve; of the rest, 8% goes to the epoch proposer and 72% is shared across validators by bond.</dd></div>
-        <div><dt>fees per day</dt><dd>median transactions per epoch &times; epochs a day &times; the fee paid; the supply series measures what actually returned.</dd></div>
+        <div><dt>fees per day</dt><dd>what the last 256 epochs actually paid, divided by their elapsed time: each epoch's <code>fees_total</code> recovered from the proposer's 8% share of it in <code>reward_recipients</code> (fees per transaction and transactions a day come from the same window). Before that measurement existed the page compared a supply-drift estimate with the tariff.</dd></div>
         <div><dt>issuance</dt><dd>new OCT drawn from the unissued reserve by the reward cycle, in quota steps each reward window.</dd></div>
         <div><dt>locked OCT</dt><dd>native OCT inside the bridge vault: counted in transparent supply, not spendable until released.</dd></div>
         <div><dt>max supply</dt><dd>the 1,000,000,000 OCT ceiling the chain enforces; remaining supply is the distance left to it.</dd></div>
@@ -190,7 +190,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-<script src="/static/common.js?v=20"></script>
+<script src="/static/common.js?v=23"></script>
 <script>
 const ECON_REFRESH_MS = 30000;       // the economics payload is cached 30 s
 startPriceTicker();
@@ -200,13 +200,16 @@ function pollHeader() {
     renderPrice(d.price);
     if (d.price && d.price.usd) {
     }
-    renderConnection(d.online === false ? 'degraded' : 'live');
+    renderConnection(connState(d));
     renderSourceBadge(d.source, "reading the node's supply and fee answers and this dashboard's price history");
     renderRelease(d.release, d.network_version);
     if ($('foot-epoch')) $('foot-epoch').textContent = fmtInt(Number((d.status || {}).head_epoch || 0));
     if ($('foot-refresh')) $('foot-refresh').textContent = (ECON_REFRESH_MS / 1000) + ' s';
-    if ($('foot-stale')) $('foot-stale').textContent = 'live';
-  }).catch(() => renderConnection('offline'));
+    if ($('foot-stale')) $('foot-stale').textContent = connFoot(d);
+  }).catch(() => {
+    renderConnection(connState(null, true));
+    if ($('foot-stale')) $('foot-stale').textContent = connFoot(null, true);
+  });
 }
 
 const CO = {blue: '#0000db', blue2: '#1737f7', orange: '#b35c00', muted: '#696969', guide: '#e5e5ff'};
@@ -408,34 +411,45 @@ function render(D) {
   $('yield-note').textContent = 'Issuance is a quota drawn from the reserve, so the reserve caps all future rewards.';
   drawLadder(D, fl, st, net);
 
-  // fees: the quoted ladder against what the epochs carry and what actually gets paid
+  // fees: the quoted ladder against what the epochs actually paid. Fees, the
+  // fee per transaction and tx per day all come from the same 256-epoch window,
+  // measured from the proposer's 8% share of fees_total in each epoch
+  // (fees.paid_window); the earlier version divided a supply-drift estimate by
+  // the tx count and printed a fee below the floor the node quotes
   if ((D.tx || []).length) {
     const txRows = D.tx;
     const txSum = txRows.reduce((acc, r) => acc + (r[1] || 0), 0);
     const txMed = median(txRows.map(r => r[1]));
-    const feesDayM = feesDayAll;
-    const txDay = D.epochs_day ? txSum / txRows.length * D.epochs_day : null;
-    // fees per day / transactions per day is already OCT; the tile reads in
-    // the same unit as the tariff tiles beside it (the tariff itself is in OU,
-    // 1 OCT = 1,000,000 OU, which the glossary still spells out)
-    const perTxOct = (feesDayM && txDay) ? feesDayM / txDay : null;
+    const pw = fees.paid_window || null;
+    const feesDayM = fees.paid_per_day != null ? fees.paid_per_day : feesDayAll;
+    // measured from the epoch index, so it is what transactions really paid
+    const perTxOct = fees.paid_per_tx != null ? fees.paid_per_tx : null;
+    const txDay = pw && pw.tx_per_day != null ? pw.tx_per_day
+      : (D.epochs_day ? txSum / txRows.length * D.epochs_day : null);
+    const spentWindow = pw ? fmtInt(pw.epochs) + ' epochs' : 'the supply drift';
     const flat = Math.abs((fees.base || 0) - (fees.minimum || 0)) < 1e-9;   // no surcharge today: one tile, not two
     const tilesF = [
-      cell('floor' + (flat ? ' \u00b7 base fee' : ''), nfmt(fees.minimum, 6), 'OCT \u00b7 ' + (flat ? 'minimum accepted · no surcharge today' : 'minimum the node accepts')),
+      cell('floor' + (flat ? ' \u00b7 base fee' : ''), nfmt(fees.minimum, 6), 'OCT \u00b7 ' + (flat ? 'minimum accepted \u00b7 no surcharge today' : 'minimum the node accepts')),
       cell('recommended', nfmt(fees.recommended, 6), 'OCT \u00b7 quoted for the next window'),
       cell('fast', nfmt(fees.fast, 6), 'OCT \u00b7 ' + fmt(fees.fast / fees.minimum, 1) + '\u00d7 the floor'),
-      cell('fees / day', nfmt(feesDayM, 1), 'OCT · ' + (fl ? 'measured from the supply drift' : 'priced at the recommended fee')),
-      cell('fee per transaction', perTxOct ? nfmt(perTxOct, 6) : '—', perTxOct ? 'OCT \u00b7 ' + (fees.minimum ? fmt(perTxOct / fees.minimum, 2) + '\u00d7 the floor' : '') : ''),
+      cell('fees / day', nfmt(feesDayM, 1), 'OCT \u00b7 ' + (pw ? 'measured, last ' + spentWindow : (fl ? 'estimated from the supply drift' : 'priced at the recommended fee'))),
+      cell('fee per transaction', perTxOct != null ? nfmt(perTxOct, 6) : '\u2014',
+        perTxOct != null ? 'OCT \u00b7 measured, last ' + spentWindow : ''),
     ];
     if (!flat) tilesF.splice(1, 0, cell('base fee', nfmt(fees.base, 6), 'OCT \u00b7 before surcharge \u00b7 epoch ' + fmtInt(fees.parent_epoch)));
     $('fee-grid').innerHTML = tilesF.join('');
     $('fee-foot').textContent = fmtInt(txRows.length) + ' epochs \u00b7 '
       + fmtInt(txSum) + ' transactions \u00b7 median ' + fmtInt(txMed) + ' an epoch, mean ' + fmt(txSum / txRows.length, 1)
-      + (D.epochs_day ? ' · ' + fmt(D.epochs_day, 0) + ' epochs a day at ' + fmt(D.cadence, 2) + ' s' : '')
-      + (txDay ? ' · ' + fmt(txDay, 0) + ' transactions a day' : '') + '.';
-    $('fee-note').hidden = !!fl;
-    $('fee-note').textContent = fl ? ''
-      : 'until the supply series has a few samples, fees per day is priced at the recommended fee and is an upper bound.';
+      + (D.epochs_day ? ' \u00b7 ' + fmt(D.epochs_day, 0) + ' epochs a day' : '')
+      + (txDay ? ' \u00b7 ' + fmt(txDay, 0) + ' transactions a day' : '') + '.';
+    // the tariff the node quotes now is what it asks for a new transaction; the
+    // measured average is what the epochs in the window actually paid
+    const belowFloor = perTxOct != null && fees.minimum && perTxOct < fees.minimum;
+    $('fee-note').hidden = !belowFloor && !!fl;
+    $('fee-note').textContent = belowFloor
+      ? 'transactions in the last ' + spentWindow + ' paid ' + nfmt(perTxOct, 6) + ' OCT on average, below the '
+        + nfmt(fees.minimum, 6) + ' OCT floor the node quotes now: the floor is the ask for a new transaction, not what the epochs paid.'
+      : (fl ? '' : 'until the supply series has a few samples, fees per day is priced at the recommended fee and is an upper bound.');
   } else {
     $('p-fees').hidden = true;
   }

@@ -143,10 +143,17 @@ a.brand:hover h1{opacity:.75}
    so the row fits down to ~725px and the breakpoint sits at 760px. Below that
    the ticker goes, which frees 156px and leaves the bar comfortable all the
    way down to 681px, where the phone block takes over. */
-@media(max-width:760px){.price-ticker{display:none}}
+@media(max-width:760px){
+  /* was display:none, which took the price and its oracle-state tooltip off
+     every phone: keep the figure, drop the label and the 24 h change */
+  .price-ticker{padding:8px 9px;gap:0}
+  .price-ticker span,.price-ticker small{display:none}
+}
 
 /* phones */
 @media(max-width:680px){
+  /* the clock gives its room to the price on phones */
+  .statusbox .clock{display:none}
   .top-actions{gap:8px}
   .topbar{--top-box:40px}
   .statusbox{font-size:10px}

@@ -77,7 +77,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>active set ranked by composite score · bar = raw score (0–100) in its four components · dark marker = score after shrink (25-seal prior) · ties by confidence · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator · <b style="color:#696969">low confidence</b> = under 75% · <span id="inactivekey" hidden><b style="color:#bc0019">INACTIVE</b> = in the set, no seal for 10 expected intervals (2,000 epochs or more)</span> · terms in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
+    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>active set ranked by composite score · bar = raw score (0–100) in its four components · dark marker = score after shrink (25-seal prior) · ties by confidence · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator · <b style="color:#696969">low confidence</b> = under 75% · <span id="inactivekey" hidden><b style="color:#bc0019">INACTIVE</b> = in the set, no seal for 10 expected intervals (2,000 epochs or more)</span> · terms in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div>
     <div class="panel-body">
       <div class="legend"><span><i></i>availability 45%</span><span><i class="c-blue2"></i>recency 20%</span><span><i class="c-good"></i>consistency 20%</span><span><i class="c-warn"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="guide"></i>healthy threshold 80</span><span><i class="guide c-good"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
@@ -92,15 +92,15 @@
     <div class="table-wrap">
       <table>
         <thead><tr>
-          <th class="n sortable on" data-sort="rank">#<span class="arrow">▾</span></th>
-          <th class="sortable" data-sort="address">validator<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="score">composite score<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="weight">weight (OCT)<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="sealed">sealed / expected<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="efficiency_pct">efficiency<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="confidence">confidence<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="throughput">throughput<span class="arrow">▾</span></th>
-          <th class="n sortable" data-sort="rewards">rewards (window, OCT)<span class="arrow">▾</span></th>
+          <th class="n sortable on" data-sort="rank" tabindex="0" aria-sort="ascending">#<span class="arrow">▾</span></th>
+          <th class="sortable" data-sort="address" tabindex="0">validator<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="score" tabindex="0">composite score<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="weight" tabindex="0">weight (OCT)<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="sealed" tabindex="0">sealed / expected<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="efficiency_pct" tabindex="0">efficiency<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="confidence" tabindex="0">confidence<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="throughput" tabindex="0">throughput<span class="arrow">▾</span></th>
+          <th class="n sortable" data-sort="rewards" tabindex="0">rewards (window, OCT)<span class="arrow">▾</span></th>
           <th class="n">details</th>
         </tr></thead>
         <tbody id="tbody"></tbody>
@@ -116,7 +116,7 @@
       <div><dt data-def="active set">active set</dt><dd>the validators bonded and eligible at the head epoch; each one's weight is its bond.</dd></div>
       <div><dt data-def="attributed epochs">attributed epochs</dt><dd>window epochs sealed by a validator still in the set; expected and seal shares are normalised to it.</dd></div>
       <div><dt>availability (45%)</dt><dd>efficiency capped at 1.0: over-proposing buys nothing, only missing expected epochs costs.</dd></div>
-      <div><dt>base window</dt><dd>the last 2,000 epochs (about 2.3 h); validators under 32 expected seals are measured further back, set-wide numbers stay here.</dd></div>
+      <div><dt>base window</dt><dd>the last 2,000 epochs (the hero prints its measured duration); validators under 32 expected seals are measured further back, set-wide numbers stay here.</dd></div>
       <div><dt data-def="bond">bond</dt><dd>the OCT staked to enter the set, 300,000 OCT per validator; it sets the validator's weight.</dd></div>
       <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
       <div><dt>composite score (0–100)</dt><dd>100 × (45% availability + 20% recency + 20% consistency + 15% throughput), excess over the median shrunk (25-seal prior).</dd></div>
@@ -152,7 +152,7 @@
   </footer>
 </main>
 
-<script src="static/common.js?v=20"></script>
+<script src="static/common.js?v=23"></script>
 <script>
 
 startPriceTicker();
@@ -160,7 +160,7 @@ startPriceTicker();
 // compare the ROUNDED score, so a figure printed as "80.0" is coloured healthy
 function scoreColor(s) {
   const v = Math.round(Number(s) * 10) / 10;
-  return v >= 80 ? '#007834' : v >= 60 ? '#c56700' : '#bc0019';
+  return v >= 80 ? '#007834' : v >= 60 ? '#b35c00' : '#bc0019';   // 5.6 / 4.7 / 6.7 : 1 on white
 }
 
 const SORT = { key: 'rank', dir: 1 };   // dir 1 = descending (best/highest first), -1 = ascending
@@ -272,7 +272,7 @@ function render(D) {
   const bl = $('bootlegend');
   if (bl) {
     if (boot.count) {
-      bl.textContent = 'BOOTSTRAP \u00b7 ' + fmtInt(boot.count) + ' validators \u00b7 ' + pct(boot.share_pct, 2) + ' of stake';
+      bl.textContent = 'BOOTSTRAP \u00b7 ' + fmtInt(boot.count) + ' validators \u00b7 ' + pct(boot.share_pct, 1) + ' of stake';
       bl.title = 'opening validator set listed in ' + (boot.source || 'the official node config');
       bl.hidden = false;
     } else {
@@ -315,9 +315,11 @@ function render(D) {
   const bleg = document.getElementById('baselegend');
   if (bleg) bleg.textContent = 'consistency baseline ' + fmt(baseline * 100, 1) + '% of gaps within 2× → reads 1.0';
   // inactive rows stay in the collapsed chart: they sort to the bottom (no
-  // score), where the top-N slice would otherwise hide them
+  // score), where the top-N slice would otherwise hide them. This validator's
+  // own row is pinned too - it is the row the reader came for, and a mid-table
+  // rank would otherwise only appear after "show all"
   const chartRows = CHART_ALL ? R
-    : R.slice(0, MORE_LIMIT).concat(R.slice(MORE_LIMIT).filter(r => r.inactive));
+    : R.slice(0, MORE_LIMIT).concat(R.slice(MORE_LIMIT).filter(r => r.inactive || r.address === D.own_address));
   $('chart').innerHTML = chartRows.map(r => {
     const own = r.address === D.own_address;
     const segs = parts.map(([key, wt, col]) => {
@@ -458,9 +460,10 @@ function renderTable() {
       rn.hidden = true;
     }
   }
-  // inactive rows stay in the collapsed table too (see the chart above)
+  // inactive rows and this validator's own row stay in the collapsed table
+  // too (see the chart above)
   const shown = TABLE_ALL ? R
-    : R.slice(0, MORE_LIMIT).concat(R.slice(MORE_LIMIT).filter(r => r.inactive));
+    : R.slice(0, MORE_LIMIT).concat(R.slice(MORE_LIMIT).filter(r => r.inactive || r.address === D.own_address));
   const inw = (D.window && D.window.inactive_epochs) || (D.window && D.window.evidence_max_epochs) || 24000;
   const inK = (D.window && D.window.inactive_expected_seals) || 10;
   const inWin = r => (r && r.inactive_window) || inw;
@@ -514,6 +517,9 @@ function renderTable() {
     th.classList.toggle('on', on);
     const arrow = th.querySelector('.arrow');
     if (arrow) arrow.textContent = on ? (SORT.dir === 1 ? '▴' : '▾') : '▾';
+    // aria-sort: ascending/descending on the sorted column, none elsewhere, so
+    // a screen reader hears the order instead of just a column name
+    th.setAttribute('aria-sort', on ? (SORT.dir === 1 ? 'ascending' : 'descending') : 'none');
   });
 }
 
@@ -532,6 +538,13 @@ document.getElementById('tbody').addEventListener('click', ev => {
 });
 
 document.querySelectorAll('thead th.sortable').forEach(th => {
+  // keyboard: Enter or Space sorts, like a button (the th carries tabindex=0)
+  th.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      th.click();
+    }
+  });
   th.addEventListener('click', () => {
     const key = th.dataset.sort;
     if (SORT.key === key) {
@@ -560,11 +573,12 @@ async function refresh() {
     // live / stale / offline: the helper labels the pill and colours the dot
     // from the same word (stale = the API served a cached answer, amber dot and
     // "CACHED", the same fact the footer prints)
-    renderConnection(d.stale ? 'stale' : 'live');
-    $('foot-stale').textContent = d.stale ? 'cached' : 'live';
+    renderConnection(connState(d));
+    $('foot-stale').textContent = connFoot(d);
   } catch (e) {
     if (e.name === 'AbortError') return;
-    renderConnection('offline');
+    renderConnection(connState(null, true));
+    $('foot-stale').textContent = connFoot(null, true);
   } finally {
     if (inflight === ctrl) inflight = null;
   }

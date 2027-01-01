@@ -25,13 +25,12 @@
 #trendplot[hidden]{display:none}
 /* the BOOTSTRAP kpi label sits in a .k cell whose rule lowercases its text */
 .uc{text-transform:uppercase}
-.up{color:#b35c00}
-.down{color:#007834}
-.flat{color:var(--muted)}
+/* .up / .down / .flat lived here unused, and .down was green - the reverse of
+   the performance page's own pair (up = green, down = red). Removed rather
+   than left for someone to grep. */
 .badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px}
-.topk{display:flex;gap:6px;align-items:center;font:10px DM Mono,monospace;color:var(--muted);margin:0 0 8px}
-.topk button{font:10px DM Mono,monospace;color:var(--blue);background:none;border:1px solid var(--blue);padding:2px 7px;cursor:pointer}
-.topk button.on{background:var(--blue);color:#fff}
+/* .topk / .topk button styled a range switcher that was replaced by
+   .topkstrip (all seven thresholds at once); the rules had no markup. */
 .cmpsort{display:flex;gap:8px;align-items:center;font:10px DM Mono,monospace;color:var(--muted)}
 /* the summary is prose, not a flex row: reusing .cmpsort made every inline node
    a flex item and scattered the sentence across the panel */

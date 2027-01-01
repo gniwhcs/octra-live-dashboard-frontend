@@ -10,7 +10,6 @@ GET /api/snapshot (polled every 2 s by the UI). Data comes from:
 import base64
 import concurrent.futures
 import copy
-import gzip
 import hashlib
 import re
 import http.client
@@ -21,6 +20,7 @@ import os
 import posixpath
 import signal
 import statistics
+import subprocess
 import time
 import threading
 import urllib.parse
@@ -192,7 +192,16 @@ def _http_post(url, body, timeout):
         conn, lock, path = _pooled(url, timeout)
         try:
             with lock:
+                # conn.timeout only applies to a NEW connection: on a pooled
+                # keep-alive socket the per-call timeout was ignored, so one
+                # slow node could block a sampler for as long as its own
+                # default timeout (30 s+) instead of the timeout asked for
                 conn.timeout = timeout
+                if conn.sock is not None:
+                    try:
+                        conn.sock.settimeout(timeout)
+                    except OSError:
+                        pass
                 conn.request("POST", path, body=body,
                              headers={"Content-Type": "application/json",
                                       "Connection": "keep-alive"})
@@ -219,13 +228,24 @@ def _cache_get(key):
     return None
 
 
+RPC_CACHE_MAX = 512
+
+
 def _cache_put(key, value, ttl):
     with _RPC_CACHE_LOCK:
         _RPC_CACHE[key] = (time.monotonic() + ttl, value)
-        if len(_RPC_CACHE) > 512:
+        if len(_RPC_CACHE) > RPC_CACHE_MAX:
             now = time.monotonic()
             for k in [k for k, v in _RPC_CACHE.items() if v[0] <= now]:
                 _RPC_CACHE.pop(k, None)
+        if len(_RPC_CACHE) > RPC_CACHE_MAX:
+            # nothing had expired: the cache keys the public circle endpoints
+            # mint are chosen by whoever asks, so a cap that only ever dropped
+            # *expired* entries could be grown without bound. Drop the
+            # entries closest to expiry until back under the cap.
+            keep = sorted(_RPC_CACHE.items(), key=lambda kv: kv[1][0], reverse=True)
+            _RPC_CACHE.clear()
+            _RPC_CACHE.update(dict(keep[:RPC_CACHE_MAX]))
 
 
 def wide_window_seals(idx, last_epoch, span):
@@ -743,20 +763,47 @@ def _slim_row(row):
     }
 
 
+# The index only needs the widest window the pages measure (24,000 epochs)
+# plus a margin; everything older is folded into running lifetime totals and
+# dropped. Without this the file grew for ever: 263k rows, 63 MB, rewritten in
+# full every 30 s (measured ~4.9 GB/h of writes) and walked on every snapshot.
+# the two windows this has to cover are defined further down (the scoring
+# section), so the keep length is read from them when first needed rather than
+# frozen here
+def _epoch_keep():
+    return max(EVIDENCE_MAX_WINDOW, PERF_WINDOW) + 6000
+
+
+EPOCH_INDEX_SAVE_SECONDS = 300.0
+ANCHOR_STEP = 5000          # keep one folded epoch's time every N epochs
+
+
 class EpochIndex:
     """Caches epoch summaries and maintains rewards/participation for our address."""
 
     def __init__(self, state_file=None):
         self.lock = threading.Lock()
-        self.rows = {}  # epoch_id -> slim dict
+        self.rows = {}  # epoch_id -> slim dict (only the last _epoch_keep())
         self.address = ""
         self.updated_at = None
         self.head = 0
-        self._scanned_floor = None
+        self._scanned_floor = None   # the oldest epoch known to exist on the node
         self._last_scan = 0.0
         self._last_save = 0.0
-        self._gaps = set()  # epochs requested but not returned; retried each pass
-        self.state_file = state_file
+        self._gaps = set()  # epochs inside the kept range requested but not returned
+        # lifetime totals over the epochs already dropped from `rows`, so the
+        # node page's reward total and epochs-proposed count stay lifetime
+        self._totals = {"floor": None, "address": "", "reward_total_raw": 0, "epochs_proposed": 0}
+        # the oldest epoch the index ever saw (epoch, finalized_at): the anchor
+        # span_seconds needs once that epoch is pruned away
+        self._origin = None
+        # every ANCHOR_STEP epochs below the kept window, its finalisation time:
+        # enough to place a bond epoch that has been folded away on the real
+        # clock instead of a single straight line from the oldest epoch we saw
+        self._anchors = {}
+        self._summary_cache = None
+        # a Path, always: a str here made save() and load() fail silently
+        self.state_file = Path(state_file) if state_file else None
 
     def load(self):
         """Restore cached rows, so a restart does not re-scan the chain."""
@@ -791,6 +838,31 @@ class EpochIndex:
                 ids = self.rows.keys()
                 low, high = min(ids), max(ids)
                 self._gaps.update(e for e in range(low, high + 1) if e not in self.rows)
+                # the floor can only claim what the node actually has: the node
+                # keeps its own history floor, and an epoch it cannot answer is
+                # not a hole to retry for ever
+                if self._scanned_floor is None or self._scanned_floor < low:
+                    self._scanned_floor = low
+            totals = blob.get("totals") if isinstance(blob, dict) else None
+            if isinstance(totals, dict) and isinstance(totals.get("floor"), int):
+                self._totals = {
+                    "floor": int(totals["floor"]),
+                    "address": totals.get("address") or "",
+                    "reward_total_raw": int(totals.get("reward_total_raw") or 0),
+                    "epochs_proposed": int(totals.get("epochs_proposed") or 0),
+                }
+            anchors = blob.get("anchors") if isinstance(blob, dict) else None
+            for item in anchors if isinstance(anchors, list) else []:
+                if (isinstance(item, list) and len(item) == 2
+                        and isinstance(item[0], int) and isinstance(item[1], (int, float))):
+                    self._anchors[item[0]] = float(item[1])
+            origin = blob.get("origin") if isinstance(blob, dict) else None
+            if isinstance(origin, dict) and isinstance(origin.get("epoch"), int):
+                self._origin = origin
+            elif self.rows and self._origin is None:
+                low_row = self.rows[min(self.rows)]
+                if isinstance(low_row.get("finalized_at"), (int, float)):
+                    self._origin = {"epoch": min(self.rows), "at": float(low_row["finalized_at"])}
 
     def save(self, force=False):
         """Persist the slim index; throttled, and only when it changed."""
@@ -798,7 +870,7 @@ class EpochIndex:
             return
         now = time.time()
         with self.lock:
-            if not force and now - self._last_save < 30.0:
+            if not force and now - self._last_save < EPOCH_INDEX_SAVE_SECONDS:
                 return
             self._last_save = now
             rows = list(self.rows.values())
@@ -807,6 +879,9 @@ class EpochIndex:
                 "updated_at": self.updated_at,
                 "scanned_floor": self._scanned_floor,
                 "gaps": sorted(self._gaps)[:20000],
+                "totals": self._totals,
+                "origin": self._origin,
+                "anchors": [[e, self._anchors[e]] for e in sorted(self._anchors)],
                 "rows": rows,
             }
         try:
@@ -862,6 +937,8 @@ class EpochIndex:
             if head - window + 1 > 0 and self._scanned_floor > head - window + 1:
                 self._scanned_floor = head - window + 1
             requested = set(missing)
+        deep_ids = {e for e in missing if self._scanned_floor is not None
+                    and e < head - window + 1} if deep else set()
         fetched = []
         for start in range(0, len(missing), 100):
             chunk = sorted(missing[start:start + 100], reverse=True)
@@ -880,42 +957,115 @@ class EpochIndex:
             self._gaps.update(requested - got)
             self._gaps.difference_update(got)
             self.head = max(self.head, head)
+            self._prune(head)
+            deep_got = len(got & deep_ids)
         if got:
             self.save()
+        return deep_got
+
+    def _prune(self, head):
+        """Fold rows older than the kept window into the lifetime totals.
+
+        Called with self.lock held. The totals are per address, so a change of
+        address (rare: the wallet file is fixed) resets them and they rebuild
+        from the kept rows."""
+        cutoff = int(head) - _epoch_keep()
+        if cutoff <= 0:
+            return
+        addr = self.address
+        totals = self._totals
+        if totals.get("address") != (addr or ""):
+            totals = {"floor": None, "address": addr or "", "reward_total_raw": 0,
+                      "epochs_proposed": 0}
+            self._totals = totals
+        if self._origin is None and self.rows:
+            # remember the oldest epoch the index ever saw, before pruning takes
+            # it: it is the one anchor older than anything we keep, and
+            # span_seconds needs it to place a bond epoch that has been folded
+            low_eid = min(self.rows)
+            low_at = (self.rows[low_eid] or {}).get("finalized_at")
+            if isinstance(low_at, (int, float)):
+                self._origin = {"epoch": low_eid, "at": float(low_at)}
+        old = [eid for eid in self.rows if eid < cutoff]
+        if not old:
+            return
+        reward = 0
+        proposed = 0
+        for eid in old:
+            row = self.rows.pop(eid, None)
+            if not isinstance(row, dict):
+                continue
+            at = row.get("finalized_at")
+            if isinstance(at, (int, float)) and eid % ANCHOR_STEP == 0:
+                self._anchors[eid] = float(at)
+            if addr:
+                for rec in (row.get("reward_recipients") or []):
+                    if isinstance(rec, dict) and rec.get("address") == addr:
+                        try:
+                            reward += int(rec.get("amount") or 0)
+                        except (TypeError, ValueError):
+                            pass
+                if row.get("finalized_by") == addr:
+                    proposed += 1
+        totals["reward_total_raw"] = int(totals.get("reward_total_raw") or 0) + reward
+        totals["epochs_proposed"] = int(totals.get("epochs_proposed") or 0) + proposed
+        totals["floor"] = cutoff
+        # gaps only matter inside the window we keep: an epoch the node will
+        # not answer any more must not be re-requested every pass for ever
+        self._gaps = {g for g in self._gaps if g >= cutoff}
+        if len(self._anchors) > 600:
+            for eid in sorted(self._anchors)[:len(self._anchors) - 600]:
+                self._anchors.pop(eid, None)
+        self._summary_cache = None
 
     def summary(self, participation_total=32):
         with self.lock:
             addr = self.address
             rows = self.rows
             head = self.head
-        reward_total_raw = 0
-        epochs_proposed = 0
-        # the lifetime count is dominated by the validator's earliest, smallest
-        # bond; the last 2000 epochs is the comparable figure (and the same
-        # window the /performance page ranks by)
+            totals = dict(self._totals)
+            cache = self._summary_cache
+        # the snapshot asks once a second; the answer only changes when the
+        # head or the row count does, so cache it on those two facts
+        key = (head, len(rows), addr, totals.get("floor"),
+               totals.get("reward_total_raw"), totals.get("epochs_proposed"))
+        if cache and cache[0] == key:
+            return cache[1]
+        # rows older than the kept window have been folded into the carried
+        # lifetime totals; what is left is walked in one pass, which is also
+        # how the recent-window (2,000 epochs) and participation figures are
+        # computed, so a lifetime number and a window number never disagree
+        if totals.get("address") == (addr or ""):
+            reward_total_raw = int(totals.get("reward_total_raw") or 0)
+            epochs_proposed = int(totals.get("epochs_proposed") or 0)
+        else:
+            reward_total_raw = 0
+            epochs_proposed = 0
         recent_sealed = 0
         recent_total = 0
-        floor = head - 2000
+        floor = head - PERF_WINDOW
         for eid in sorted(rows):
             row = rows[eid]
             if eid > floor:
                 recent_total += 1
             recipients = row.get("reward_recipients") or []
-            for rec in recipients:
-                if isinstance(rec, dict) and rec.get("address") == addr:
-                    try:
-                        reward_total_raw += int(rec.get("amount") or 0)
-                    except Exception:  # noqa: BLE001
-                        pass
-            # One counter, not two. `finalized_by` is the node that sealed the
-            # epoch, and it is also the proposer reward recipient whenever a
-            # record is written at all - empty (zero-tx) epochs pay no fee, so
-            # they have no proposer record but still have a finalizer. Counting
-            # the recipient role undercounted by exactly those epochs.
-            if addr and row.get("finalized_by") == addr:
-                epochs_proposed += 1
-                if eid > floor:
-                    recent_sealed += 1
+            if addr:
+                for rec in recipients:
+                    if isinstance(rec, dict) and rec.get("address") == addr:
+                        try:
+                            reward_total_raw += int(rec.get("amount") or 0)
+                        except (TypeError, ValueError):
+                            pass
+                # One counter, not two. `finalized_by` is the node that sealed
+                # the epoch, and it is also the proposer reward recipient
+                # whenever a record is written at all - empty (zero-tx) epochs
+                # pay no fee, so they have no proposer record but still have a
+                # finalizer. Counting the recipient role undercounted by
+                # exactly those epochs.
+                if row.get("finalized_by") == addr:
+                    epochs_proposed += 1
+                    if eid > floor:
+                        recent_sealed += 1
         marks = []
         if addr and rows:
             for eid in range(max(1, head - participation_total + 1), head + 1):
@@ -927,7 +1077,7 @@ class EpochIndex:
                 if ours or row.get("finalized_by") == addr:
                     marks.append(eid)
         cadence, cadence_p95 = cadence_stats(rows)
-        return {
+        result = {
             "reward_total_raw": reward_total_raw,
             "updated_at": self.updated_at,
             "epochs_proposed": epochs_proposed,
@@ -941,6 +1091,9 @@ class EpochIndex:
             "recent_cadence_seconds": cadence,
             "recent_cadence_p95_seconds": cadence_p95,
         }
+        with self.lock:
+            self._summary_cache = (key, result)
+        return result
 
     def span_seconds(self, first_epoch, last_epoch):
         """Wall-clock seconds between two indexed epochs' finalisation.
@@ -949,7 +1102,12 @@ class EpochIndex:
         24-epoch cadence swings 4.1-4.9 s, which moved an APY estimate derived
         from it between 3.4 % and 4.1 % from one poll to the next. The bonded
         span is the same arithmetic over the whole sample instead.
-        """
+
+        Rows older than the kept window are folded away, so the first epoch
+        asked for may no longer be stored. The origin (the oldest epoch this
+        index ever saw) and the newest row give the long-run line, and an epoch
+        in between is placed on it; the answer is then exact for anything still
+        held and a whole-span interpolation for anything older."""
         try:
             first = int(first_epoch)
             last = int(last_epoch)
@@ -957,22 +1115,45 @@ class EpochIndex:
             return None
         with self.lock:
             rows = self.rows
-            if not rows:
+            origin = dict(self._origin) if isinstance(self._origin, dict) else None
+        if not rows:
+            return None
+        # the index trails the chain by a few epochs, and the status head can be
+        # newer than anything scanned: fall back to the newest row we hold
+        if last not in rows:
+            last = max(rows)
+            if last < first:
                 return None
-            # the index trails the chain by a few epochs, and the status head
-            # can be newer than anything scanned: fall back to the newest row we
-            # hold rather than dropping the field for a poll
-            if last not in rows:
-                last = max(rows)
-                if last < first:
+        tb = (rows.get(last) or {}).get("finalized_at")
+        if not isinstance(tb, (int, float)):
+            return None
+        with self.lock:
+            row = self.rows.get(first)
+            ta = row.get("finalized_at") if isinstance(row, dict) else None
+            if not isinstance(ta, (int, float)):
+                points = [(e, t) for e, t in self._anchors.items()]
+                if (isinstance(origin, dict) and isinstance(origin.get("epoch"), int)
+                        and isinstance(origin.get("at"), (int, float))):
+                    points.append((origin["epoch"], float(origin["at"])))
+                for eid in (min(self.rows), max(self.rows)):
+                    at = (self.rows.get(eid) or {}).get("finalized_at")
+                    if isinstance(at, (int, float)):
+                        points.append((eid, float(at)))
+                points = sorted(set(points))
+                lo = hi = None
+                for e, t in points:
+                    if e <= first:
+                        lo = (e, t)
+                    elif hi is None:
+                        hi = (e, t)
+                        break
+                if lo is None or hi is None or hi[0] == lo[0]:
                     return None
-            a = rows.get(first) or {}
-            b = rows.get(last) or {}
-        ta, tb = a.get("finalized_at"), b.get("finalized_at")
-        if isinstance(ta, (int, float)) and isinstance(tb, (int, float)) and tb > ta:
+                slope = (hi[1] - lo[1]) / (hi[0] - lo[0])
+                ta = lo[1] + (first - lo[0]) * slope
+        if isinstance(ta, (int, float)) and tb > ta:
             return float(tb - ta)
         return None
-
 
 EPOCHS = EpochIndex(STATE_FILE)
 EPOCHS.load()
@@ -987,6 +1168,7 @@ def epoch_sampler():
     head moves every few seconds and a fixed window misses our own early
     epochs once they fall out of it."""
     deep_left = None
+    deep_empty = 0
     while True:
         try:
             addr = load_address()
@@ -1002,25 +1184,40 @@ def epoch_sampler():
                 head = status.get("head_epoch") or status.get("epoch") or 0
             if head:
                 if deep_left is None:
-                    floor = 0
+                    # the backfill floor comes from the validator's bonded
+                    # epoch, but only from a call that actually answered: one
+                    # failed or timed-out enrollment used to pin the floor at 0
+                    # and turn the sampler into a full-chain scan (256 epochs
+                    # every 5 s, ~15 h of RPC) that also re-queued every epoch
+                    # below the node's own history floor for ever
                     enrollment, _ = try_rpc("octra_validatorEnrollment",
                                             url=url or RPC_URL, timeout=3.0)
+                    floor = None
                     if isinstance(enrollment, dict):
                         try:
                             bonded = int(enrollment.get("bonded_epoch"))
-                            floor = max(1, min(head, bonded))
+                            floor = max(1, min(int(head), bonded))
                         except (TypeError, ValueError):
-                            floor = 0
-                    # a restored index may already cover most of the range, so
-                    # only backfill below what is actually on disk
-                    cached_floor = EPOCHS.scanned_floor()
-                    if cached_floor is not None:
-                        deep_left = max(0, cached_floor - floor)
-                    else:
-                        deep_left = max(0, int(head) - floor)
-                step = min(deep_left, 256) if deep_left > 0 else 0
-                EPOCHS.scan(int(head), deep=step, url=url)
-                deep_left = max(0, deep_left - step)
+                            floor = None
+                    if floor is not None:
+                        # a restored index may already cover most of the range,
+                        # so only backfill below what is actually on disk
+                        cached_floor = EPOCHS.scanned_floor()
+                        deep_left = max(0, (cached_floor if cached_floor is not None
+                                            else int(head)) - floor)
+                step = min(deep_left, 256) if deep_left and deep_left > 0 else 0
+                if step:
+                    got_deep = EPOCHS.scan(int(head), deep=step, url=url)
+                    # a batch below the node's own retention returns nothing:
+                    # after three such batches in a row, stop walking down
+                    # instead of asking again every five seconds
+                    deep_empty = 0 if got_deep else deep_empty + 1
+                    if deep_empty >= 3:
+                        deep_left = 0
+                    elif got_deep:
+                        deep_left = max(0, deep_left - step)
+                else:
+                    EPOCHS.scan(int(head), url=url)
             else:
                 time.sleep(5)
         except Exception:  # noqa: BLE001
@@ -1029,19 +1226,36 @@ def epoch_sampler():
 
 
 # --------------------------------------------------------------- snapshot header
-_manifest = {"value": None, "at": 0.0, "lock": threading.Lock()}
+_UPTIME = {"value": 0.0, "at": 0.0, "lock": threading.Lock()}
+UPTIME_CACHE_SECONDS = 30   # the service start time does not move between calls
 
 
 def node_uptime():
+    """Seconds the node service has been up, asked of systemd at most every 30 s.
+
+    The snapshot calls this once a second, and it used to fork a shell +
+    systemctl for each call (~4.4 ms of CPU and a process every second)."""
+    now = time.monotonic()
+    with _UPTIME["lock"]:
+        if _UPTIME["value"] and now - _UPTIME["at"] < UPTIME_CACHE_SECONDS:
+            return _UPTIME["value"]
+    value = 0.0
     try:
-        out = os.popen("systemctl show -p ActiveEnterTimestampMonotonic --value octra-node.service 2>/dev/null").read().strip()
+        out = subprocess.run(
+            ["systemctl", "show", "-p", "ActiveEnterTimestampMonotonic", "--value",
+             "octra-node.service"],
+            capture_output=True, text=True, timeout=3).stdout.strip()
         mono = int(out)
-        if mono <= 0:
-            return 0.0
-        boot = time.clock_gettime(time.CLOCK_BOOTTIME)
-        return max(0.0, boot - mono / 1_000_000)
+        if mono > 0:
+            boot = time.clock_gettime(time.CLOCK_BOOTTIME)
+            value = max(0.0, boot - mono / 1_000_000)
     except Exception:  # noqa: BLE001
-        return 0.0
+        value = 0.0
+    with _UPTIME["lock"]:
+        if value:
+            _UPTIME["value"] = value
+            _UPTIME["at"] = now
+    return value or _UPTIME["value"]
 
 
 # How many times octra-node has been started (i.e. restarted) lately. The
@@ -1165,11 +1379,6 @@ def _sticky(key, value):
         return value
     return copy.deepcopy(_LAST.get(key) or _STICKY[key])
 
-
-def _node_status(url):
-    def fn():
-        return try_rpc("node_status", url=url, timeout=2.0)[0]
-    return fn
 
 
 def build_snapshot():
@@ -1384,12 +1593,14 @@ def build_snapshot():
     node_up = node_uptime()
     note_node_start(node_up)
     snapshot = {
-        "online": online or bool(status_obj.get("head_epoch")),
-        "source": "local" if source_url == RPC_URL else "public",
+        "online": bool(online),
+        # the status block may be the previous good one: say so at the top
+        # level so a page does not have to know where the flag lives
+        "stale": bool(status_obj.get("stale")),
+        "source": "none" if not online else ("local" if source_url == RPC_URL else "public"),
         "generated_at": now,
         "status": status_obj,
         "root": {"validator": status_obj.get("validator") or address, "epoch": current_epoch},
-        "metrics": {},
         "host": {
             "memory_total_bytes": mem_total,
             "memory_used_bytes": mem_used,
@@ -1552,7 +1763,7 @@ def perf_history():
         return list(rows)
 
 
-def record_perf_history(point, active=None):
+def record_perf_history(point):
     """Half-hourly series of the ranking: median score, top-5 seal share and
     every validator's rank and score, so the page can show movement over time.
 
@@ -1575,12 +1786,9 @@ def record_perf_history(point, active=None):
             rows.append(point)
         cutoff = now - PERF_HISTORY_KEEP
         rows[:] = [r for r in rows if int(r["t"]) >= cutoff]
-        if active is not None:
-            for r in rows:
-                if isinstance(r.get("r"), dict):
-                    for addr in list(r["r"]):
-                        if addr not in active:
-                            del r["r"][addr]
+        # the per-row ranks used to be pruned against the CURRENT active set,
+        # which erased a validator's rank history the moment it left the set
+        # (and left nothing to come back to). Retention is the only prune now.
         _PERF_HISTORY["rows"] = rows
         if now - _PERF_HISTORY["saved_at"] >= 120:
             _save_perf_history(rows)
@@ -1825,13 +2033,27 @@ def bond_history(head):
             return cached
     blob = _load_bond_history()
     scanned = int(blob.get("scanned_to") or 0)
-    from_epoch = max(scanned + 1, int(head) - PERF_WINDOW - 50)
-    if from_epoch <= int(head):
+    lookback_floor = int(head) - PERF_WINDOW - 50
+    from_epoch = max(scanned + 1, lookback_floor)
+    # epochs the node failed to answer: retried until they land, never skipped.
+    # Advancing scanned_to over a failed epoch used to drop its bond for good,
+    # which then read as missed seals (a missed increase) or as over-performance
+    # (a missed withdrawal) for ever.
+    pending = sorted({int(e) for e in (blob.get("pending") or [])
+                      if isinstance(e, int) and e > lookback_floor})
+    if from_epoch > scanned + 1:
+        # an outage longer than the look-back: those epochs are already outside
+        # every window the pages measure, so the frontier may move past them
+        scanned = from_epoch - 1
+    if from_epoch <= int(head) or pending:
+        to_scan = sorted(set(range(from_epoch, int(head) + 1)) | set(pending))
         found = []
-        for e in range(from_epoch, int(head) + 1):
+        failed = []
+        for e in to_scan:
             try:
                 page = rpc("octra_transactionsByEpoch", [e], timeout=4.0)
             except Exception:  # noqa: BLE001
+                failed.append(e)
                 continue
             for tx in ((page or {}).get("transactions") or []):
                 if tx.get("op_type") not in ("validator_bond", "validator_withdraw"):
@@ -1842,8 +2064,13 @@ def bond_history(head):
                     continue
                 if amt > 0 and isinstance(tx.get("from"), str):
                     found.append([e, tx["from"], amt, tx.get("op_type")])
+        ok = set(to_scan) - set(failed)
+        advanced = scanned
+        while (advanced + 1) in ok:
+            advanced += 1
         blob["bonds"] = (blob.get("bonds") or []) + found
-        blob["scanned_to"] = int(head)
+        blob["scanned_to"] = min(int(head), advanced)
+        blob["pending"] = [e for e in failed if e > lookback_floor]
         blob["scanned_from"] = _bond_floor(blob, from_epoch)
         _save_bond_history(blob)
     elif int(blob.get("scanned_from") or 0) <= 0:
@@ -2027,7 +2254,9 @@ def build_performance():
                 rewards_share[addr] += amount
     sealed_base = {a: [e for e in eps if e >= base_first] for a, eps in sealed_at.items()}
     txs_base = {a: sum(tx_by_seal[a].get(e, 0) for e in sealed_base[a]) for a in weights}
-    net_median_tx = _median(network_tx) or 1.0
+    _med_tx = _median(network_tx)
+    # a median of 0 is a real answer (quiet epochs), not a missing one
+    net_median_tx = float(_med_tx) if _med_tx is not None else 1.0
     # Throughput is scored per-validator (tx per sealed epoch) against the 90th
     # percentile of the set, not the network median: most validators clear the
     # median, so capping there would read as a constant full-width block. Each
@@ -2245,12 +2474,16 @@ def build_performance():
         n = r["sealed"]
         excess = max(0.0, r["raw_score"] - field_median)
         shrunk = r["raw_score"] - (1.0 - n / (n + SCORE_PRIOR)) * excess if n else r["raw_score"]
-        r["score"] = round(shrunk, 1)
+        # an inactive row has no score: it is kept for its weight, seals and
+        # window facts, but there is nothing to rank (docs/schemas.md)
+        r["score"] = 0.0 if r["inactive"] else round(shrunk, 1)
         r["low_confidence"] = r["confidence"] < LOW_CONFIDENCE
-    # equal scores are broken by evidence strength (more seals = better
-    # measured), so a 550k validator with 250 seals ranks above a 10k
-    # validator with 6 seals that happened to hit the same score
-    out.sort(key=lambda r: (-r["score"], -r["confidence"], -r["sealed"], r["address"]))
+    # inactive rows go last whatever their raw numbers say; the rest break
+    # equal scores by evidence strength (more seals = better measured), so a
+    # 550k validator with 250 seals ranks above a 10k validator with 6 seals
+    # that happened to hit the same score
+    out.sort(key=lambda r: (bool(r["inactive"]), -r["score"], -r["confidence"],
+                            r["sealed"], r["address"]))
     # inactive rows are listed last and carry no rank: a rank is a place in
     # the score ranking and they have no score
     rank_i = 0
@@ -2294,7 +2527,8 @@ def build_performance():
 
     payload = {
         "generated_at": time.time(),
-        "source": "local" if source_url == RPC_URL else "public",
+        "source": ("none" if not head else
+                   ("local" if source_url == RPC_URL else "public")),
         "head_epoch": head,
         # the epoch the chain is on now (one ahead of the last finalized one).
         # The node page has always shown this; the other two pages showed
@@ -2404,7 +2638,7 @@ def _with_perf_history(payload):
     own_row = next((r for r in rows_now if r["address"] == own_address), None)
     if own_row is not None and own_row.get("rank") is not None:
         point["own"] = [own_address, own_row["rank"], round(float(own_row["score"]), 1)]
-    rows = record_perf_history(point, active=set(point["r"]))
+    rows = record_perf_history(point)
     since = evidence_since()
     if since:
         # samples from before the evidence window used a different scoring rule
@@ -2450,11 +2684,8 @@ def _with_perf_history(payload):
         for addr, rank in (r.get("r") or {}).items():
             hist.setdefault(addr, []).append([int(r["t"]), rank])
     payload["rank_history"] = hist
-    # The node's own rank series, built by the same helper the node page's
-    # "rank trend" panel uses. /performance charts it too, so the two panels
-    # are one series with one wording rather than two different plots of the
-    # set (median score vs top-5 share, on two unrelated axes).
-    payload["rank_trend"] = snapshot_rank_trend()
+    # rank_trend is not included: it is the node page's own series (snapshot
+    # carries it). /performance charts the set's medians instead.
     return payload
 
 
@@ -2585,7 +2816,15 @@ def snapshot_rank_trend():
     address = load_address()
     if not address:
         return None
-    rows = perf_history()[-RANK_TREND_POINTS:]
+    rows = perf_history()
+    since = evidence_since()
+    if since:
+        # the same floor _with_perf_history applies to `history`: without it
+        # this one series reached back before the evidence window and was
+        # scored under the old rule, so the two charts on the node page
+        # covered different spans of time
+        rows = [r for r in rows if int(r.get("t") or 0) >= since]
+    rows = rows[-RANK_TREND_POINTS:]
     series = []
     for r in rows:
         rank = score = None
@@ -2675,7 +2914,7 @@ def cached_performance():
         value = _PERF["value"]
         at = _PERF["at"]
     if value is None:
-        return {"error": "warming up"}
+        return {"error": UNAVAILABLE_MSG, "online": False}
     if time.monotonic() - at > 60:
         value = dict(value, stale=True)
     epoch = snapshot_current_epoch()
@@ -2686,6 +2925,8 @@ def cached_performance():
         value = dict(value, recent_cadence=recent)
     return value
 
+
+UNAVAILABLE_MSG = "the node has not answered yet"
 
 # ----------------------------------------------------------- decentralization
 _DEC = {"value": None, "at": 0.0, "lock": threading.Lock()}
@@ -2818,7 +3059,12 @@ def pow_rows():
         except Exception:  # noqa: BLE001
             continue
     with _POW["lock"]:
-        _POW["value"] = rows
+        if rows:
+            _POW["value"] = rows
+        elif _POW["value"]:
+            # every source failed this round: serve the previous rows instead of
+            # caching an empty list for the full half-hour ttl
+            return _POW["value"]
         _POW["at"] = now
     return rows
 
@@ -2877,6 +3123,7 @@ DEC_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_DEC_HISTORY",
 _DEC_HISTORY_LOCK = threading.Lock()
 HISTORY_BUCKET_SECONDS = 1800        # one point per 30 minutes
 HISTORY_KEEP_SECONDS = 7 * 86400     # one week of history
+_DEC_HISTORY = {"rows": None, "saved_at": 0.0}
 
 
 def _load_dec_history():
@@ -2904,7 +3151,9 @@ def record_dec_history(point):
     show whether decentralisation is improving (and compare with yesterday)."""
     now = int(point["t"])
     with _DEC_HISTORY_LOCK:
-        rows = _load_dec_history()
+        rows = _DEC_HISTORY["rows"]
+        if rows is None:
+            rows = _load_dec_history()
         # bucket on the half-hour index, not the previous row's timestamp -
         # see the note in record_perf_history: the old form always looked
         # "within the bucket" because replacing a row rewrote its timestamp
@@ -2913,14 +3162,22 @@ def record_dec_history(point):
         else:
             rows.append(point)
         cutoff = now - HISTORY_KEEP_SECONDS
-        rows = [r for r in rows if int(r["t"]) >= cutoff]
-        _save_dec_history(rows)
+        rows[:] = [r for r in rows if int(r["t"]) >= cutoff]
+        _DEC_HISTORY["rows"] = rows
+        # the page rebuilds every 6 s; the file only needs to keep up with the
+        # half-hour bucket, so write it at most every two minutes (it used to
+        # be re-read and rewritten on every build)
+        if now - _DEC_HISTORY["saved_at"] >= 120:
+            _save_dec_history(rows)
+            _DEC_HISTORY["saved_at"] = now
         return rows
 
 
 def dec_history():
     with _DEC_HISTORY_LOCK:
-        return _load_dec_history()
+        if _DEC_HISTORY["rows"] is None:
+            _DEC_HISTORY["rows"] = _load_dec_history()
+        return list(_DEC_HISTORY["rows"])
 
 
 def history_delta(rows, current, key, seconds):
@@ -3139,7 +3396,8 @@ def build_decentralization():
             "median_other": _median([r["nakamoto"] for r in others]) if others else None,
         },
         "generated_at": time.time(),
-        "source": "local" if source_url == RPC_URL else "public",
+        "source": ("none" if not head else
+                   ("local" if source_url == RPC_URL else "public")),
         "head_epoch": head,
         # see build_performance: the hero "epoch" is the epoch in progress, the
         # same number the node page prints; head_epoch stays for the window math
@@ -3253,7 +3511,7 @@ def cached_decentralization():
         value = _DEC["value"]
         at = _DEC["at"]
     if value is None:
-        return {"error": "warming up"}
+        return {"error": UNAVAILABLE_MSG, "online": False}
     if time.monotonic() - at > 90:
         value = dict(value, stale=True)
     epoch = snapshot_current_epoch()
@@ -3286,9 +3544,9 @@ def snapshot_sampler():
 
 def snapshot_stub(reason):
     return {
-        "online": False, "source": "none", "generated_at": time.time(),
+        "online": False, "source": "none", "stub": True, "generated_at": time.time(),
         "status": {"validator": "", "current_epoch": 0, "head_epoch": 0},
-        "root": {"validator": "", "epoch": 0}, "metrics": {},
+        "root": {"validator": "", "epoch": 0},
         "host": {}, "validator": {}, "enrollment": {}, "wallet": {},
         "rewards": {"total": 0, "updated_at": None},
         "price": read_price(),
@@ -3405,18 +3663,27 @@ def build_bridge():
     def read():
         out = None
         last = None
+        # one deadline for the whole walk, not per call: five RPCs x nine
+        # sequential calls x a 6 s timeout was minutes of blocked build
+        deadline = time.monotonic() + 20.0
         for url in ETH_RPCS:
             try:
+                def left():
+                    rem = deadline - time.monotonic()
+                    if rem <= 0.5:
+                        raise TimeoutError("ethereum read deadline exceeded")
+                    return min(6.0, rem)
+
                 out = {
-                    "woct_supply": _eth_call(url, WOCT_TOKEN, "totalSupply()") / 1e6,
-                    "woct_max": _eth_call(url, WOCT_TOKEN, "MAX_SUPPLY()") / 1e6,
-                    "woct_paused": bool(_eth_call(url, WOCT_TOKEN, "paused()")),
-                    "bridge_paused": bool(_eth_call(url, ETH_BRIDGE, "paused()")),
-                    "burn_cap_tx": _eth_call(url, ETH_BRIDGE, "burnCapPerTx()") / 1e6,
-                    "burn_cap_day": _eth_call(url, ETH_BRIDGE, "burnCapDaily()") / 1e6,
-                    "burned_today": _eth_call(url, ETH_BRIDGE, "burnedToday()") / 1e6,
-                    "last_burn_day": _eth_call(url, ETH_BRIDGE, "lastBurnDay()"),
-                    "eth_block": int(_eth_post(url, "eth_blockNumber", []), 16),
+                    "woct_supply": _eth_call(url, WOCT_TOKEN, "totalSupply()", left()) / 1e6,
+                    "woct_max": _eth_call(url, WOCT_TOKEN, "MAX_SUPPLY()", left()) / 1e6,
+                    "woct_paused": bool(_eth_call(url, WOCT_TOKEN, "paused()", left())),
+                    "bridge_paused": bool(_eth_call(url, ETH_BRIDGE, "paused()", left())),
+                    "burn_cap_tx": _eth_call(url, ETH_BRIDGE, "burnCapPerTx()", left()) / 1e6,
+                    "burn_cap_day": _eth_call(url, ETH_BRIDGE, "burnCapDaily()", left()) / 1e6,
+                    "burned_today": _eth_call(url, ETH_BRIDGE, "burnedToday()", left()) / 1e6,
+                    "last_burn_day": _eth_call(url, ETH_BRIDGE, "lastBurnDay()", left()),
+                    "eth_block": int(_eth_post(url, "eth_blockNumber", [], left()), 16),
                     "eth_source": url.split("//", 1)[1],
                 }
                 break
@@ -3466,6 +3733,9 @@ def build_burns():
     return _econ_cached("burns", 600, read)
 
 
+_CG_STATE = {"failed_at": 0.0}
+
+
 def coingecko_octra():
     """OCT/USD all-time high and low from CoinGecko, refreshed hourly, cached on disk."""
     cached = None
@@ -3474,6 +3744,11 @@ def coingecko_octra():
     except Exception:                                 # noqa: BLE001
         pass
     if cached and time.time() - float(cached.get("at") or 0) < 3600:
+        return cached
+    if time.time() - _CG_STATE["failed_at"] < 300:
+        # a failed fetch is remembered for five minutes: this runs inside the
+        # economics build, and an 8 s timeout per call was paid on every
+        # request while CoinGecko was down
         return cached
     try:
         req = urllib.request.Request(
@@ -3493,12 +3768,16 @@ def coingecko_octra():
         if row["ath_usd"] and row["atl_usd"]:
             try:
                 ECON_COINGECKO_FILE.parent.mkdir(parents=True, exist_ok=True)
-                ECON_COINGECKO_FILE.write_text(json.dumps(row))
+                tmp = ECON_COINGECKO_FILE.with_name(ECON_COINGECKO_FILE.name + ".tmp")
+                tmp.write_text(json.dumps(row))
+                tmp.replace(ECON_COINGECKO_FILE)
             except Exception:                         # noqa: BLE001
                 pass
+            _CG_STATE["failed_at"] = 0.0
             return row
+        _CG_STATE["failed_at"] = time.time()
     except Exception:                                 # noqa: BLE001
-        pass
+        _CG_STATE["failed_at"] = time.time()
     return cached
 
 
@@ -3570,9 +3849,14 @@ def econ_sampler():
         try:
             sup = rpc("octra_supply", timeout=6.0)
             now = time.time()
-            with _ECON_LOCK:
-                _ECON_SAMPLES.append((now, float(sup.get("total_supply") or 0)))
-                _ECON_SAMPLES[:] = [x for x in _ECON_SAMPLES if now - x[0] <= 1800]
+            total = float(sup.get("total_supply") or 0)
+            # a response without a supply figure must not enter the series: a
+            # 0 in it reads as the whole supply having been returned in one
+            # sample and corrupts the flow/measured block for half an hour
+            if total > 0:
+                with _ECON_LOCK:
+                    _ECON_SAMPLES.append((now, total))
+                    _ECON_SAMPLES[:] = [x for x in _ECON_SAMPLES if now - x[0] <= 1800]
         except Exception:                             # noqa: BLE001
             pass
         time.sleep(5)
@@ -3583,6 +3867,62 @@ def _econ_thin(pairs, n=420):
         return pairs
     step = (len(pairs) - 1) / (n - 1)
     return [pairs[int(round(i * step))] for i in range(n)]
+
+
+def _epoch_fees_ou(row):
+    """Fees paid in one epoch, in OU (1 OCT = 1,000,000 OU), from the reward
+    records the epoch index keeps.
+
+    epoch_summaries also reports fees_total and fees_burned, but the slim index
+    does not carry them. What it does keep is reward_recipients: the proposer is
+    paid 8% of fees_total and the validators 72% (a fifth returns to the
+    reserve), and issuance (base_reward) is never paid through those records -
+    so fees_total is the recipients' sum divided by the share they got, 0.08
+    while only a proposer is paid and 0.80 once validator shares appear."""
+    recips = [r for r in (row.get("reward_recipients") or []) if isinstance(r, dict)]
+    total = 0.0
+    roles = set()
+    for rec in recips:
+        try:
+            total += float(rec.get("amount") or 0)
+        except (TypeError, ValueError):
+            continue
+        roles.add(rec.get("role") or "")
+    if total <= 0:
+        return 0.0
+    share = 0.8 if any(role and role != "proposer" for role in roles) else 0.08
+    return total / share
+
+
+def _paid_fees_window(ids, rows):
+    """What the epochs actually paid: fees, transactions and their span.
+
+    Same 256-epoch window as the tx series, so fee per transaction, fees per
+    day and tx per day all come from one measurement instead of the tariff
+    estimate being compared against a supply drift."""
+    fees_ou = 0.0
+    txs = 0
+    times = []
+    seen = 0
+    for eid in ids:
+        row = rows.get(eid)
+        if not isinstance(row, dict):
+            continue
+        seen += 1
+        fees_ou += _epoch_fees_ou(row)
+        txs += int(row.get("tx_count") or 0)
+        t = row.get("finalized_at")
+        if isinstance(t, (int, float)) and t > 0:
+            times.append(float(t))
+    seconds = (max(times) - min(times)) if len(times) >= 2 else 0.0
+    if seen < 2 or seconds <= 0:
+        return None
+    fees_oct = fees_ou / 1e6
+    return {"epochs": seen, "tx": txs, "fees_oct": fees_oct, "seconds": seconds,
+            "per_day": fees_oct / seconds * 86400,
+            "per_tx": (fees_oct / txs) if txs else None,
+            "tx_per_day": txs / seconds * 86400,
+            "seconds_per_epoch": seconds / seen}
 
 
 def build_economics():
@@ -3609,16 +3949,23 @@ def build_economics():
     total_bonded_oct = total_weight_raw / 1e6
     circ = float(sup.get("circulating_supply") or 0)
 
-    # the transaction series comes from the epoch index the other pages already maintain
+    # the transaction and fee series come from the epoch index the other pages
+    # already maintain
     with EPOCHS.lock:
         ids = sorted(EPOCHS.rows)[-256:]
-        tx = [[eid, EPOCHS.rows[eid].get("tx_count") or 0, EPOCHS.rows[eid].get("finalized_at")]
+        rows_sel = {eid: EPOCHS.rows.get(eid) for eid in ids}
+        tx = [[eid, (rows_sel[eid] or {}).get("tx_count") or 0, (rows_sel[eid] or {}).get("finalized_at")]
               for eid in ids]
+    paid = _paid_fees_window(ids, rows_sel)
 
     price_rows = _econ_thin([[p[0], p[1]] for p in _load_price_history()])
 
+    # epochs a day is the mean epoch length of the measured window (256 epochs,
+    # about 16 min). The 24-epoch median gap reads ~30% short because a third of
+    # the gaps are long, which overstated every per-day figure built on it.
     cad = net.get("recent_cadence_seconds")
-    epochs_day = (86400 / cad) if cad else None
+    mean_epoch = paid.get("seconds_per_epoch") if paid else None
+    epochs_day = (86400 / mean_epoch) if mean_epoch else ((86400 / cad) if cad else None)
     med_tx = _econ_median([r[1] for r in tx])
     rec_oct = float(fee.get("recommended") or 0) / 1e6
     fee_day = (med_tx * epochs_day * rec_oct) if (med_tx is not None and epochs_day) else None
@@ -3629,10 +3976,18 @@ def build_economics():
     except Exception:                                 # noqa: BLE001
         pass
 
-    # network-wide yield: the measured reward quota plus the four fifths of fees that are rewarded
+    # network-wide yield: the measured reward quota plus the four fifths of fees
+    # that are rewarded. Fees come from what the epochs paid (the proposer's
+    # share of fees_total); the supply drift the flow measures is the fallback,
+    # and the tariff estimate the last resort.
     fl = econ_flow()
     issued_day = fl["issued_day"] if fl else (net_per_s * 86400 if net_per_s is not None else None)
-    fees_day = fl["returned_day"] * 5 if fl else fee_day
+    if paid and paid["per_day"] > 0:
+        fees_day = paid["per_day"]
+    elif fl and fl["returned_day"] > 0:
+        fees_day = fl["returned_day"] * 5
+    else:
+        fees_day = fee_day
     rewarded_day = (issued_day + 0.8 * fees_day) if (issued_day is not None and fees_day is not None) else issued_day
     annual = rewarded_day * year_s / 86400 if rewarded_day is not None else None
     net_day = fl["net_day"] if fl else (net_per_s * 86400 if net_per_s is not None else None)
@@ -3662,6 +4017,11 @@ def build_economics():
                 "annual_oct": annual,
                 "inflation_pct": (net_day * year_s / 86400 / circ * 100) if (net_day is not None and circ) else None},
         "fees": {"minimum": float(fee.get("minimum") or 0) / 1e6,
+                 "paid_per_day": paid["per_day"] if paid else None,
+                 "paid_per_tx": paid["per_tx"] if paid else None,
+                 "paid_window": ({"epochs": paid["epochs"], "tx": paid["tx"],
+                                  "fees_oct": paid["fees_oct"], "seconds": paid["seconds"],
+                                  "tx_per_day": paid["tx_per_day"]} if paid else None),
                  "recommended": rec_oct,
                  "fast": float(fee.get("fast") or 0) / 1e6,
                  "base": float(fee.get("base_fee") or 0) / 1e6,
@@ -3678,13 +4038,36 @@ def build_economics():
     }
 
 
+_ECONP = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+
 def cached_economics():
-    hit = _cache_get("econ:payload")
-    if hit is not None:
-        return hit
-    payload = build_economics()
-    _cache_put("econ:payload", payload, ECON_CACHE_TTL)
-    return payload
+    """The payload the background sampler built; never built in a request.
+
+    build_economics() does network I/O (octrascan, CoinGecko, Ethereum RPCs)
+    and used to run on a request thread with no lock: two visitors arriving on
+    a cold cache ran two full builds at once, and a failure surfaced as a 500
+    while the other pages answered 200 with an error body."""
+    with _ECONP["lock"]:
+        value = _ECONP["value"]
+        at = _ECONP["at"]
+    if value is None:
+        return {"error": UNAVAILABLE_MSG, "online": False}
+    if time.monotonic() - at > 90:
+        value = dict(value, stale=True)
+    return value
+
+
+def econ_payload_sampler():
+    while True:
+        try:
+            payload = build_economics()
+            with _ECONP["lock"]:
+                _ECONP["value"] = payload
+                _ECONP["at"] = time.monotonic()
+        except Exception:  # noqa: BLE001
+            pass
+        time.sleep(10)
 
 
 # ------------------------------------------------------------- circle viewer
@@ -4064,15 +4447,21 @@ MIME = {
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "octra-dashboard/1.0"
+    # HTTP/1.1 so a browser reuses one connection for a page and its assets,
+    # and a per-connection timeout so an idle keep-alive socket does not hold
+    # a thread open for ever (each idle client used to pin a thread until it
+    # closed the socket itself)
+    protocol_version = "HTTP/1.1"
+    timeout = 15
 
     def log_message(self, fmt, *args):  # quiet
         pass
 
-    def _send(self, code, body=b"", ctype="application/json", extra=None):
+    def _send(self, code, body=b"", ctype="application/json", extra=None, cache="no-store"):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
         self.send_header("X-Frame-Options", "DENY")
@@ -4085,6 +4474,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        query = urllib.parse.urlsplit(self.path).query
         if path == "/api/snapshot":
             try:
                 body = json.dumps(cached_snapshot(), separators=(",", ":")).encode()
@@ -4126,7 +4516,7 @@ class Handler(BaseHTTPRequestHandler):
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return
-            self._send(200, target.read_bytes(), MIME[".html"])
+            self._send(200, target.read_bytes(), MIME[".html"], cache="no-cache")
             return
         if path in ("/api/circle", "/api/circle-mirror"):
             query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -4172,7 +4562,7 @@ class Handler(BaseHTTPRequestHandler):
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return
-            self._send(200, target.read_bytes(), MIME[".html"])
+            self._send(200, target.read_bytes(), MIME[".html"], cache="no-cache")
             return
         if path in ("/circle-octrifier", "/circle-octrifier/", "/circle-octrifier.html"):
             # the mirror that shipped first; the viewer opens the same circle
@@ -4186,14 +4576,14 @@ class Handler(BaseHTTPRequestHandler):
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return
-            self._send(200, target.read_bytes(), MIME[".html"])
+            self._send(200, target.read_bytes(), MIME[".html"], cache="no-cache")
             return
         if path in ("/octranomics", "/octranomics/", "/octranomics.html"):
             target = WEB / "octranomics.html"
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return
-            self._send(200, target.read_bytes(), MIME[".html"])
+            self._send(200, target.read_bytes(), MIME[".html"], cache="no-cache")
             return
         if path in ("/economics", "/economics/", "/economics.html"):
             # the page shipped as /octranomics; keep the working URL alive
@@ -4207,7 +4597,7 @@ class Handler(BaseHTTPRequestHandler):
             if not target.is_file():
                 self._send(404, b"not found", "text/plain")
                 return
-            self._send(200, target.read_bytes(), MIME[".html"])
+            self._send(200, target.read_bytes(), MIME[".html"], cache="no-cache")
             return
         if path in ("/validator", "/validator/", "/validator.html"):
             # old URL: redirect to the renamed page
@@ -4239,7 +4629,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             self._send(404, b"not found", "text/plain")
             return
-        self._send(200, data, MIME.get(target.suffix, "application/octet-stream"))
+        ctype = MIME.get(target.suffix, "application/octet-stream")
+        # static assets are referenced with a ?v=N cache-buster: a versioned
+        # URL is immutable (it changes when the file does), an unversioned one
+        # may be kept a few minutes. Pages themselves revalidate.
+        if target.suffix == ".html":
+            cache = "no-cache"
+        elif re.search(r"(^|&)v=", query):
+            cache = "public, max-age=31536000, immutable"
+        else:
+            cache = "public, max-age=300"
+        self._send(200, data, ctype, cache=cache)
 
     do_HEAD = do_GET
 
@@ -4261,6 +4661,7 @@ def main():
     threading.Thread(target=snapshot_sampler, daemon=True).start()
     threading.Thread(target=rank_sampler, daemon=True).start()
     threading.Thread(target=econ_sampler, daemon=True).start()
+    threading.Thread(target=econ_payload_sampler, daemon=True).start()
     server = ThreadingHTTPServer((HOST_BIND, HOST_PORT), Handler)
     server.daemon_threads = True
 

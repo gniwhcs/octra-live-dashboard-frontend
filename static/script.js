@@ -235,7 +235,7 @@ function renderParticipation(network, stakeSharePct) {
   const expected = Number.isFinite(share) && share > 0 && Number.isFinite(total) ? (total * share) / 100 : null;
   if (hint) {
     hint.textContent = expected
-      ? `expected ≈ ${expected < 1 ? fmt(expected, 1) : fmtInt(Math.round(expected))} at ${pct(share, 2)} of stake`
+      ? `expected ≈ ${fmt(expected, 1)} at ${pct(share, 2)} of stake`
       : '';
     hint.title = expected
       ? `at ${pct(share, 2)} of the voting weight this node seals ${fmt(expected, 1)} of every ${fmtInt(total)} epochs on average;`
@@ -369,7 +369,6 @@ let apySpanSeconds = NaN;  // last good wall-clock bond span, see the APY block 
 
 function update(data) {
   const status = data.status || {};
-  const metrics = data.metrics || {};
   const root = data.root || {};
   const host = data.host || {};
   const validator = data.validator || {};
@@ -572,7 +571,7 @@ function update(data) {
   const footRefresh = $('foot-refresh');
   if (footRefresh) footRefresh.textContent = `${REFRESH_MS / 1000} s \u00b7 price ${PRICE_TICKER_MS / 1000} s`;
   const footStale = $('foot-stale');
-  if (footStale) footStale.textContent = data.stale ? 'cached' : 'live';
+  if (footStale) footStale.textContent = connFoot(data);
 
   renderRelease(data.release);
   // the chain software version was in the payload from the start and never
@@ -584,11 +583,9 @@ function update(data) {
     netVersion.title = version ? `the chain network version this node reports (${version})` : '';
     netVersion.hidden = !version;
   }
-  // three states on this page (live / degraded / offline); the shared helper
-  // writes the label and the dot together so the two cannot disagree. The
-  // snapshot has no `stale` field — a cached answer is still answered here by
-  // /api/snapshot itself, which is why the index page has never printed one.
-  renderConnection(data.online ? 'live' : 'degraded');
+  // live / stale / offline from the same helper every other page uses, so the
+  // pill, the footer's data cell and the connection dot cannot disagree.
+  renderConnection(connState(data));
   renderSourceBadge(data.source, "reading this node's local Octra RPC");
 }
 
@@ -607,7 +604,7 @@ async function refresh() {
     update(await response.json());
   } catch (error) {
     if (error.name === 'AbortError') return;
-    renderConnection('offline');
+    renderConnection(connState(null, true));
   } finally {
     if (inflight === controller) inflight = null;
   }

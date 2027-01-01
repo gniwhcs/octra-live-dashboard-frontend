@@ -177,8 +177,10 @@ function priceTitle(price, age) {
   const epoch = Number(price.quote_epoch);
   if (price.quote_epoch != null && Number.isFinite(epoch)) {
     const qage = Number(price.quote_age_epochs);
+    const ago = fmt(qage, 0);
     parts.push(`quoted at epoch ${fmt(epoch, 0)}`
-      + (price.quote_age_epochs != null && Number.isFinite(qage) ? ` (${fmt(qage, 0)} epochs ago)` : ''));
+      + (price.quote_age_epochs != null && Number.isFinite(qage)
+        ? ` (${ago} epoch${ago === '1' ? '' : 's'} ago)` : ''));
   }
   if (price.update_epoch != null) parts.push(`finalized at epoch ${fmt(Number(price.update_epoch), 0)}`);
   const ttl = Number(price.ttl_epochs);
@@ -244,10 +246,10 @@ function startSnapshotTicker(localTitle) {
       if (!res.ok) throw new Error(res.status);
       const data = await res.json();
       renderPrice(data.price);
-      renderConnection(data.online === false ? 'degraded' : 'live');
+      renderConnection(connState(data));
       renderSourceBadge(data.source, localTitle);
     } catch (e) {
-      renderConnection('offline');
+      renderConnection(connState(null, true));
     }
   }
   poll();
@@ -335,6 +337,12 @@ tick(); setInterval(tick, 1000);
 function renderSourceBadge(source, localTitle) {
   const sb = $('srcbadge');
   if (!sb) return;
+  if (source === 'none' || !source) {
+    // no node answered at all: saying "local node" here called a dead node a
+    // source. The pill already says OFFLINE, so the badge just goes away.
+    sb.hidden = true;
+    return;
+  }
   const local = source !== 'public';
   sb.textContent = local ? 'local node' : 'public RPC';
   sb.title = local
@@ -351,6 +359,50 @@ function renderSourceBadge(source, localTitle) {
 //                     says "cached" for the same fact, so the label does too)
 //   offline   red     no answer
 // The label and the dot are written together, so they cannot disagree.
+// ?demo=1 makes several pages jitter their numbers so the charts move. Made-up
+// figures must be labelled on screen, not only in the URL: without this the
+// page looked exactly like a live one.
+(function markDemo() {
+  try {
+    if (new URLSearchParams(location.search).get('demo') !== '1') return;
+    const add = () => {
+      if (!document.body || document.getElementById('demo-banner')) return;
+      const el = document.createElement('div');
+      el.id = 'demo-banner';
+      el.setAttribute('role', 'status');
+      el.textContent = 'DEMO DATA \u00b7 ?demo=1 jitters the numbers on this page';
+      el.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;'
+        + 'background:#8a4a00;color:#fff;font:11px DM Mono,monospace;padding:6px 12px;'
+        + 'border-radius:3px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none';
+      document.body.appendChild(el);
+    };
+    if (document.body) add();
+    else document.addEventListener('DOMContentLoaded', add);
+  } catch (e) { /* a courtesy marker; never break the page over it */ }
+})();
+
+// One mapping from an API answer to the pill state, shared by every page.
+//   offline  no answer, an error body, or the node reporting online:false
+//   stale    the server says the answer is cached (payload `stale`, or a
+//            status block carried over from an earlier second)
+//   live     a fresh answer from a live node
+// The thresholds behind `stale` live in the server, one per payload (15 s for
+// the snapshot, 60 s performance, 90 s decentralisation and economics), all
+// well above their 6-10 s sampler cadence.
+function connState(data, failed) {
+  if (failed || !data) return 'offline';
+  if (data.online === false || data.error) return 'offline';
+  if (data.stale || (data.status && data.status.stale)) return 'stale';
+  return 'live';
+}
+
+// What the footer prints for the same answer ("cached" reads better there
+// than "stale", and the two always agree).
+function connFoot(data, failed) {
+  const state = connState(data, failed);
+  return state === 'stale' ? 'cached' : state;
+}
+
 function renderConnection(state) {
   const known = state === 'live' || state === 'degraded' || state === 'stale' ? state : 'offline';
   const label = {live: 'LIVE', degraded: 'DEGRADED', stale: 'CACHED', offline: 'OFFLINE'}[known];

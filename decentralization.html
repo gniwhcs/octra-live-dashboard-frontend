@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="static/shared.css?v=6">
   <link rel="stylesheet" href="static/header.css?v=28">
   <link rel="stylesheet" href="static/hero.css?v=6">
-  <link rel="stylesheet" href="static/decentralization.css?v=2">
+  <link rel="stylesheet" href="static/decentralization.css?v=3">
 </head>
 <body>
 <main class="shell">
@@ -178,7 +178,7 @@
   </footer>
 </main>
 
-<script src="static/common.js?v=20"></script>
+<script src="static/common.js?v=23"></script>
 <script>
 startPriceTicker();
 
@@ -235,7 +235,7 @@ function render(D) {
     ['top 1 share', pct(D.top_shares.one, 2), top1Who],
     ['top 5 share', pct(D.top_shares.five, 2), 'cumulative voting weight'],
     ['top 10 share', pct(D.top_shares.ten, 2), 'of ' + fmtInt(n) + ' validators'],
-    ['<span class="uc">BOOTSTRAP</span> share', pct(boot.share_pct, 2), fmtInt(boot.count || 0) + ' opening validators \u00b7 ' + octShort(boot.stake_oct)],
+    ['<span class="uc">BOOTSTRAP</span> share', pct(boot.share_pct, 1), fmtInt(boot.count || 0) + ' opening validators \u00b7 ' + octShort(boot.stake_oct)],
   ];
   $('kpis').innerHTML = kpis.map(([k, v, h]) =>
     '<article class="cell"><div class="k"><span>' + k + '</span></div><strong>' + v + '</strong><small>' + h + '</small></article>').join('');
@@ -383,10 +383,10 @@ function renderOwners() {
   if (!D) return;
   // fixed order: by voting weight, as the backend returns them
   const rows = D.owners.map(o => ({ ...o, _rank: o.rank }));
-  // inactive rows stay in the collapsed table: they are the lightest, so the
-  // top-N by weight would otherwise hide them
+  // inactive rows and this validator's own row stay in the collapsed table:
+  // they are the lightest, so the top-N by weight would otherwise hide them
   const shown = OWNERS_ALL ? rows
-    : rows.slice(0, MORE_LIMIT).concat(rows.slice(MORE_LIMIT).filter(o => o.inactive));
+    : rows.slice(0, MORE_LIMIT).concat(rows.slice(MORE_LIMIT).filter(o => o.inactive || (D.own_address && o.address === D.own_address)));
   $('tbody').innerHTML = shown.map(o => {
     const mine = D.own_address && o.address === D.own_address;
     const nameChip = o.label
@@ -578,9 +578,13 @@ async function refresh() {
     // live / stale / offline: the helper labels the pill and colours the dot
     // from the same word (stale = the API served a cached answer, amber dot and
     // "CACHED", the same fact the footer prints)
-    renderConnection(d.stale ? 'stale' : 'live');
+    renderConnection(connState(d));
+    if ($('foot-stale')) $('foot-stale').textContent = connFoot(d);
   } catch (e) {
-    if (e.name !== 'AbortError') renderConnection('offline');
+    if (e.name !== 'AbortError') {
+      renderConnection(connState(null, true));
+      if ($('foot-stale')) $('foot-stale').textContent = connFoot(null, true);
+    }
   } finally { if (inflight === ctrl) inflight = null; }
 }
 refresh(); setInterval(refresh, REFRESH_MS);

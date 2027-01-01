@@ -8,7 +8,7 @@
   <title>octra network — circle viewer</title>
   <link rel="icon" href="/static/logo.svg?v=1" type="image/svg+xml">
   <link rel="stylesheet" href="/static/base.css?v=1">
-  <link rel="stylesheet" href="/static/shared.css?v=5">
+  <link rel="stylesheet" href="/static/shared.css?v=6">
   <link rel="stylesheet" href="/static/header.css?v=28">
   <link rel="stylesheet" href="/static/hero.css?v=6">
   <link rel="stylesheet" href="/static/circle-viewer.css?v=5">
@@ -79,7 +79,7 @@
     </footer>
   </main>
 
-<script src="/static/common.js?v=20"></script>
+<script src="/static/common.js?v=23"></script>
 <script>
 const VIEW_REFRESH_MS = 30000;       // the backend caches the chain read 30 s
 let target = {id: '', path: '/index.html'};
@@ -157,12 +157,12 @@ startSnapshotTicker("reading the chain's circle assets for the viewer, and this 
 
 function headRefresh(d) {
   renderPrice(d.price);
-  renderConnection(d.online === false ? 'degraded' : 'live');
+  renderConnection(connState(d));
   renderSourceBadge(d.source, "reading the chain's circle assets and this node's snapshot");
   renderRelease(d.release, d.network_version);
   if ($('foot-epoch')) $('foot-epoch').textContent = fmtInt(Number((d.status || {}).head_epoch || 0));
   if ($('foot-refresh')) $('foot-refresh').textContent = (VIEW_REFRESH_MS / 1000) + ' s';
-  if ($('foot-stale')) $('foot-stale').textContent = 'live';
+  if ($('foot-stale')) $('foot-stale').textContent = connFoot(d);
 }
 
 // "oct://<id>/path", "oct://<id>", "<id>/path" or a bare id all name the same
@@ -291,8 +291,10 @@ function goIdle() {
 })();
 
 setInterval(loadView, VIEW_REFRESH_MS);
-fetch('/api/snapshot', {cache: 'no-store'}).then(r => r.json()).then(headRefresh).catch(() => renderConnection('offline'));
-setInterval(() => fetch('/api/snapshot', {cache: 'no-store'}).then(r => r.json()).then(headRefresh).catch(() => renderConnection('offline')), VIEW_REFRESH_MS);
+const headPoll = () => fetch('/api/snapshot', {cache: 'no-store'}).then(r => r.json()).then(headRefresh)
+  .catch(() => renderConnection(connState(null, true)));
+headPoll();
+setInterval(headPoll, VIEW_REFRESH_MS);
 </script>
 <script src="/static/anim.js?v=2"></script>
 </body>
