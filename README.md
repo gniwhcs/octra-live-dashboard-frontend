@@ -216,7 +216,13 @@ Both pages show it the same way (red `INACTIVE` chip, greyed row, score `—` on
 /performance), and its weight still counts in the concentration figures on
 /decentralization, while its seals do not. On /performance it is kept out of
 the score statistics (`summary.scored_validators` is the denominator,
-`summary.inactive` the count).
+`summary.inactive` the count), carries no rank (`rank: null`) and sorts to the
+bottom whatever the column; both ranking lists keep inactive rows visible even
+when the rest is collapsed to the top 20. A validator whose bond age is unknown
+(missing from the registry feed) is only called inactive when the epoch index
+shows it sealing before that window, so a freshly bonded validator is never
+flagged for not sealing; the span tested is `window.inactive_epochs` /
+`inactive.window_epochs` in the payloads.
 
 **Validator categories.** `bootstrap` marks the chain's opening validator set:
 the addresses in the official node repo's `config/network.env`

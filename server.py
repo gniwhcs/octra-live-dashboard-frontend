@@ -248,6 +248,26 @@ def wide_window_seals(idx, last_epoch, span):
     return out
 
 
+def inactive_verdict(idx, last_epoch, wide_seals, addr, bonded_epoch, is_new):
+    """True when this validator is in the active set, bonded, and sealed
+    nothing in the widest measurement window - the one rule both pages use.
+
+    A validator that bonded inside the base window (is_new) is never inactive:
+    it has not had the time yet. When its bond age is unknown (the registry
+    feed has no row for it) the epoch index decides: an address that sealed
+    before the window was already in the set then, so it is established, while
+    one that never sealed at all may be brand new and is left alone."""
+    if is_new or wide_seals.get(addr, 0) > 0:
+        return False
+    if bonded_epoch is not None:
+        return True
+    for eid in range(last_epoch - INACTIVE_WINDOW, 1, -1):
+        row = idx.get(eid)
+        if isinstance(row, dict) and row.get("finalized_by") == addr:
+            return True
+    return False
+
+
 def rpc(method, params=None, url=None, timeout=3.0):
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or []}).encode()
     status, raw = _http_post(url or RPC_URL, payload, timeout)
@@ -1274,6 +1294,9 @@ PERF_WINDOW = int(os.environ.get("OCTRA_DASH_PERF_WINDOW", "2000"))
 # the base window.
 EVIDENCE_SEALS = float(os.environ.get("OCTRA_DASH_EVIDENCE_SEALS", "32"))
 EVIDENCE_MAX_WINDOW = int(os.environ.get("OCTRA_DASH_EVIDENCE_MAX", "24000"))
+# The span the inactive test looks back over: the widest window the evidence
+# extension can use. A validator with no seal in it is inactive, not bad.
+INACTIVE_WINDOW = max(EVIDENCE_MAX_WINDOW, PERF_WINDOW)
 # Allowed measured spans, in epochs back from head. The evidence cut snaps up
 # to the next rung, so a row's window is a stable span with a readable label
 # (2,000 / 4,000 / 8,000 ...) rather than a boundary that creeps by an epoch or
@@ -1925,9 +1948,10 @@ def build_performance():
     # in the active set (bonded, holding weight) but not working: no seal in
     # the widest measurement window. Such a row has no measurement, not a bad
     # one, so it is kept out of the score distribution below.
-    wide_seals = wide_window_seals(rows, last_epoch, max(EVIDENCE_MAX_WINDOW, PERF_WINDOW))
+    wide_seals = wide_window_seals(rows, last_epoch, INACTIVE_WINDOW)
     for r in out:
-        r["inactive"] = wide_seals.get(r["address"], 0) == 0 and not r["is_new"]
+        r["inactive"] = inactive_verdict(rows, last_epoch, wide_seals, r["address"],
+                                         r["bonded_epoch"], r["is_new"])
     scored = [r for r in out if not r["inactive"]]
     field_median = _median([r["raw_score"] for r in scored]) or 0.0
     for r in out:
@@ -1940,8 +1964,15 @@ def build_performance():
     # measured), so a 550k validator with 250 seals ranks above a 10k
     # validator with 6 seals that happened to hit the same score
     out.sort(key=lambda r: (-r["score"], -r["confidence"], -r["sealed"], r["address"]))
-    for i, r in enumerate(out, 1):
-        r["rank"] = i
+    # inactive rows are listed last and carry no rank: a rank is a place in
+    # the score ranking and they have no score
+    rank_i = 0
+    for r in out:
+        if r["inactive"]:
+            r["rank"] = None
+        else:
+            rank_i += 1
+            r["rank"] = rank_i
     # the score statistics describe the validators that are working; inactive
     # rows are counted and shown on their own (they would otherwise drag the
     # mean down and push the median and quartiles up)
@@ -2016,6 +2047,8 @@ def build_performance():
             # measured, so the page can say the window is per-validator
             "evidence_min_seals": EVIDENCE_SEALS,
             "evidence_max_epochs": EVIDENCE_MAX_WINDOW,
+            # the span the inactive test looks back over (see inactive_verdict)
+            "inactive_epochs": INACTIVE_WINDOW,
             "extended_validators": sum(1 for r in out if r["window_extended"]),
             "longest_measured_epochs": max((r["measured_epochs"] for r in out), default=None),
             "median_measured_epochs": int(_median([r["measured_epochs"] for r in out])) if out else None,
@@ -2078,7 +2111,7 @@ def _with_perf_history(payload):
     # for one address costs ~60 bytes per half hour.
     own_address = payload.get("own_address")
     own_row = next((r for r in rows_now if r["address"] == own_address), None)
-    if own_row is not None:
+    if own_row is not None and own_row.get("rank") is not None:
         point["own"] = [own_address, own_row["rank"], round(float(own_row["score"]), 1)]
     rows = record_perf_history(point, active=set(point["r"]))
     since = evidence_since()
@@ -2690,8 +2723,8 @@ def build_decentralization():
         fb = row.get("finalized_by")
         if fb in seals:
             seals[fb] += 1
-    wide_seals = wide_window_seals(idx, window[-1]["epoch_id"] if window else head,
-                                  max(EVIDENCE_MAX_WINDOW, PERF_WINDOW))
+    wide_last = window[-1]["epoch_id"] if window else head
+    wide_seals = wide_window_seals(idx, wide_last, INACTIVE_WINDOW)
     sealed_total = sum(seals.values()) or 1
     seal_rows = sorted(((seals[r["address"]], r["address"]) for r in rows), reverse=True)
     seal_shares = [c / sealed_total for c, _ in seal_rows]
@@ -2716,7 +2749,7 @@ def build_decentralization():
         # the same rule build_performance applies: bonded before the base
         # window and not one seal in the widest measurement window
         owner_new = bool(assigned and window and assigned > window[0]["epoch_id"])
-        owner_inactive = wide_seals.get(owner_addr, 0) == 0 and not owner_new
+        owner_inactive = inactive_verdict(idx, wide_last, wide_seals, owner_addr, assigned, owner_new)
         owners.append({
             "rank": i,
             "address": owner_addr,
@@ -2850,6 +2883,8 @@ def build_decentralization():
             "share_pct": round(sum(o["share_pct"] for o in owners if o["inactive"]), 2),
             "seal_share_pct": round(sum(o["seal_share_pct"] for o in owners if o["inactive"]), 2),
             "addresses": [o["address"] for o in owners if o["inactive"]],
+            # the span the inactive test looked back over
+            "window_epochs": INACTIVE_WINDOW,
         },
         "seals_window": {"epochs": len(window), "first": window[0]["epoch_id"] if window else None,
                           "last": window[-1]["epoch_id"] if window else None,

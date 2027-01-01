@@ -282,16 +282,21 @@ function render(D) {
   // the INACTIVE key only appears in the description when the set has one
   const ik = $('inactivekey');
   if (ik) ik.hidden = !((D.summary || {}).inactive > 0);
+  // the span the inactive test looks back over, as the server measured it
+  const inw = (D.window && D.window.inactive_epochs) || (D.window && D.window.evidence_max_epochs) || 24000;
   const nameCell = r => {
     const own = r.address === D.own_address;
     const label = esc(own ? (r.label || D.own_label || 'own') : r.address.slice(0, 10) + '…');
     const tag = r.is_new ? '<span class="chip new">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
-    const off = r.inactive ? '<span class="chip inactive" title="no seal in ' + fmtInt(r.measured_epochs) + ' epochs">INACTIVE</span>' : '';
+    const off = r.inactive ? '<span class="chip inactive" title="no seal in ' + fmtInt(inw) + ' epochs">INACTIVE</span>' : '';
     // the low-confidence chip belongs to the table (it has a confidence column);
     // repeating 28 identical chips in the chart is noise, so it stays out here
-    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + catChip(r) + off + '</span>')(r._rank);
+    // an inactive row has no rank (no score to rank it by): the list shows a
+    // dash in place of the number
+    const place = r.rank == null ? '—' : fmtInt(r.rank);
+    return '<span class="cname">' + place + '. ' + label + (own ? ' ★' : '') + tag + catChip(r) + off + '</span>';
   };
-  R.forEach((r, i) => { r._rank = i + 1; });
+  R.forEach((r, i) => { r._rank = r.rank == null ? null : i + 1; });
   const gridlines = '<span class="gridline" style="left:25%"></span><span class="gridline" style="left:50%"></span><span class="gridline" style="left:75%"></span><span class="thr"></span>';
 
   // ---- combined chart: stacked component bar + final-score marker
@@ -304,7 +309,10 @@ function render(D) {
   const baseMark = '<span class="gridline" style="left:' + basePos.toFixed(1) + '%;border-left:1px dashed rgba(0,120,52,.85)"></span>';
   const bleg = document.getElementById('baselegend');
   if (bleg) bleg.textContent = 'consistency baseline ' + fmt(baseline * 100, 1) + '% of gaps within 2× → reads 1.0';
-  const chartRows = CHART_ALL ? R : R.slice(0, MORE_LIMIT);
+  // inactive rows stay in the collapsed chart: they sort to the bottom (no
+  // score), where the top-N slice would otherwise hide them
+  const chartRows = CHART_ALL ? R
+    : R.slice(0, MORE_LIMIT).concat(R.slice(MORE_LIMIT).filter(r => r.inactive));
   $('chart').innerHTML = chartRows.map(r => {
     const own = r.address === D.own_address;
     const segs = parts.map(([key, wt, col]) => {
@@ -312,7 +320,7 @@ function render(D) {
       return val > 0 ? '<span class="seg" style="width:' + val.toFixed(1) + '%;background:' + col + '"></span>' : '';
     }).join('');
     const scorePos = Math.max(0, Math.min(100, r.score));
-    const tip = (r.inactive ? 'inactive: no seal in ' + fmtInt(r.measured_epochs) + ' epochs · ' : '')
+    const tip = (r.inactive ? 'inactive: no seal in ' + fmtInt(inw) + ' epochs · ' : '')
       + 'availability ' + fmt(r.availability * 100, 1) + '% · recency ' + fmt(r.recency * 100, 1)
       + '% · consistency ' + fmt(r.consistency * 100, 1) + '% · throughput ' + fmt(r.throughput * 100, 1)
       + '% → raw score ' + fmt(r.raw_score, 1) + ', shrunk ' + fmt(r.score, 1)
@@ -323,7 +331,7 @@ function render(D) {
         (r.inactive ? '' : '<span class="cmark" style="left:' + scorePos.toFixed(1) + '%"></span>') +
       '</span>' +
       (r.inactive
-        ? '<span class="cnum" title="inactive: no seal in ' + fmtInt(r.measured_epochs) + ' epochs">—</span>'
+        ? '<span class="cnum" title="inactive: no seal in ' + fmtInt(inw) + ' epochs">—</span>'
         : '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>') +
       '</div>';
   }).join('');
@@ -335,7 +343,8 @@ function render(D) {
 }
 
 function sortedValidators(D) {
-  const R = (D.validators || []).map((r, i) => ({ ...r, _rank: i + 1 }));
+  // rank comes from the server; it is null for an inactive row (no score)
+  const R = (D.validators || []).map(r => ({ ...r, _rank: r.rank == null ? null : r.rank }));
   const key = SORT.key, dir = SORT.dir;
   const val = r => {
     if (key === 'rank') return r._rank;
@@ -346,13 +355,16 @@ function sortedValidators(D) {
     return r[key];
   };
   // dir = 1 ascending (▲), dir = -1 descending (▼)
-  R.sort((a, b) => {
+  const byKey = (a, b) => {
     const va = val(a), vb = val(b);
     if (typeof va === 'string' || typeof vb === 'string') {
-      return String(va).localeCompare(String(vb)) * dir || a._rank - b._rank;
+      return String(va).localeCompare(String(vb)) * dir || ((a._rank ?? 1e9) - (b._rank ?? 1e9));
     }
-    return ((va ?? 0) - (vb ?? 0)) * dir || a._rank - b._rank;
-  });
+    return ((va ?? 0) - (vb ?? 0)) * dir || ((a._rank ?? 1e9) - (b._rank ?? 1e9));
+  };
+  // inactive rows (no score, no rank) stay at the bottom whatever the sort:
+  // a null rank would otherwise read as 0 and float them to the top
+  R.sort((a, b) => (Number(!!a.inactive) - Number(!!b.inactive)) || byKey(a, b));
   return R;
 }
 
@@ -398,7 +410,8 @@ function rankBaseline(D, hours) {
     if (!pick) pick = series[0];
     // a sample 20 minutes old is not "6 h ago": only show movement once the
     // baseline is at least an hour behind the newest sample
-    if (!pick || newest - pick[0] < 3600) continue;
+    // a sample taken while the row was inactive carries no rank: skip it
+    if (!pick || newest - pick[0] < 3600 || pick[1] == null) continue;
     map[addr] = { rank: pick[1], hours: (newest - pick[0]) / 3600 };
   }
   return map;
@@ -411,7 +424,12 @@ function renderTable() {
   const base = rankBaseline(D, 6);
   const rankCell = r => {
     const b = base[r.address];
-    if (!b || b.rank === r._rank) return String(r._rank);
+    // inactive: no score, so no rank, and no movement to report
+    if (r._rank == null) {
+      const w = (D.window && D.window.inactive_epochs) || 24000;
+      return '<span title="inactive: no seal in ' + fmtInt(w) + ' epochs, so there is no score and no rank">—</span>';
+    }
+    if (!b || b.rank == null || b.rank === r._rank) return String(r._rank);
     const up = b.rank - r._rank;   // rank 12 -> 9 is up 3
     const arrow = up > 0 ? '\u25b2 ' + up : '\u25bc ' + (-up);
     const tip = 'rank ' + fmtInt(b.rank) + ' ' + agoText(b.hours * 3600, '') + ' (' + signed(up, 0) + ') \u00b7 the window rolls, so small moves are noise';
@@ -430,7 +448,10 @@ function renderTable() {
       rn.hidden = true;
     }
   }
-  const shown = TABLE_ALL ? R : R.slice(0, MORE_LIMIT);
+  // inactive rows stay in the collapsed table too (see the chart above)
+  const shown = TABLE_ALL ? R
+    : R.slice(0, MORE_LIMIT).concat(R.slice(MORE_LIMIT).filter(r => r.inactive));
+  const inw = (D.window && D.window.inactive_epochs) || (D.window && D.window.evidence_max_epochs) || 24000;
   $('tbody').innerHTML = shown.map(r => {
     // efficiency bar is capped at 200%: at 5–15 seals the ratio swings to 0–170%
     // and an uncapped bar just says "very noisy" in bar-shaped form
@@ -439,7 +460,7 @@ function renderTable() {
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
     const cat = catChip(r, own ? ' own' : '');
     const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + fmtInt(r.bonded_epoch) + ' \u00b7 exposed to ' + fmtInt(r.epochs_in_window) + ' of ' + fmtInt(r.measured_epochs) + ' epochs">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
-    const inactiveTag = r.inactive ? '<span class="chip inactive" title="in the set and bonded, but no seal in ' + fmtInt(r.measured_epochs) + ' epochs">INACTIVE</span>' : '';
+    const inactiveTag = r.inactive ? '<span class="chip inactive" title="in the set and bonded, but no seal in ' + fmtInt(inw) + ' epochs">INACTIVE</span>' : '';
     // the address, the chips beside it, kept in separate spans so that a narrow
     // table can wrap the chips below the address without breaking the address
     // itself at its ellipsis
@@ -456,7 +477,7 @@ function renderTable() {
       + (shareZero ? ' — the share payout settles roughly daily and none landed in this window' : '');
     const rowCls = [own ? 'own' : '', (!own && r.is_new) ? 'newrow' : '', r.inactive ? 'inactiverow' : '', open ? 'openrow' : ''].filter(Boolean).join(' ');
     const scoreTd = r.inactive
-      ? '<td class="n" data-label="score" title="inactive: no seal in ' + fmtInt(r.measured_epochs) + ' epochs, so there is no score to read">—</td>'
+      ? '<td class="n" data-label="score" title="inactive: no seal in ' + fmtInt(inw) + ' epochs, so there is no score to read">—</td>'
       : '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 1) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>';
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '')
       + ' data-addr="' + esc(r.address) + '" title="' + detail + '">' +

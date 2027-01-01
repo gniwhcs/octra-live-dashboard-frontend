@@ -303,7 +303,7 @@ function render(D) {
         + '</span> = ' + (c.key === 'bootstrap' ? 'opening validator set from the official node config'
           : esc(c.note || ''))).join('')
       + ((D.inactive && D.inactive.count)
-        ? ' \u00b7 <b style="color:#bc0019">INACTIVE</b> = in the set, no seal in 24,000 epochs' : '');
+        ? ' \u00b7 <b style="color:#bc0019">INACTIVE</b> = in the set, no seal in ' + fmtInt((D.inactive || {}).window_epochs || 24000) + ' epochs' : '');
   }
 
   // ---- owners table
@@ -383,14 +383,19 @@ function renderOwners() {
   if (!D) return;
   // fixed order: by voting weight, as the backend returns them
   const rows = D.owners.map(o => ({ ...o, _rank: o.rank }));
-  const shown = OWNERS_ALL ? rows : rows.slice(0, MORE_LIMIT);
+  // inactive rows stay in the collapsed table: they are the lightest, so the
+  // top-N by weight would otherwise hide them
+  const shown = OWNERS_ALL ? rows
+    : rows.slice(0, MORE_LIMIT).concat(rows.slice(MORE_LIMIT).filter(o => o.inactive));
   $('tbody').innerHTML = shown.map(o => {
     const mine = D.own_address && o.address === D.own_address;
     const nameChip = o.label
       ? '<span class="chip' + (mine ? ' own' : '') + '">' + esc(o.label) + '</span>' : '';
     const star = mine && !o.label ? ' <span class="star">★</span>' : '';
+    // the same span the server tested (the widest measurement window), not the
+    // 2,000-epoch seals column beside it
     const off = o.inactive
-      ? '<span class="chip inactive" title="in the set and bonded, but no seal in the last ' + fmtInt((D.seals_window || {}).epochs) + ' epochs">INACTIVE</span>'
+      ? '<span class="chip inactive" title="in the set and bonded, but no seal in ' + fmtInt((D.inactive || {}).window_epochs || 24000) + ' epochs">INACTIVE</span>'
       : '';
     const rowCls = [mine ? 'own' : '', o.inactive ? 'inactiverow' : ''].filter(Boolean).join(' ');
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
