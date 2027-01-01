@@ -4,6 +4,7 @@ Static frontend for a live Octra mainnet validator dashboard, plus the small
 read-only Python backend that serves it.
 
 **Live:** <https://schnode.exe.xyz/>
+**Source:** <https://github.com/gniwhcs/octra-live-dashboard-frontend>
 
 | page | what it shows | endpoint |
 | --- | --- | --- |
