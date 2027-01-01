@@ -55,6 +55,13 @@ td .rk em.down{color:var(--bad)}
 .badge{display:inline-block;padding:1px 7px;border:1px solid #b35c00;color:#b35c00;font:10px "DM Mono",monospace;text-transform:lowercase;margin-left:8px;vertical-align:2px;letter-spacing:.02em;white-space:nowrap}
 /* low-confidence flag: the score rests on a thin sample */
 .chip.lowconf{border:1px dashed #696969;color:#696969;text-transform:lowercase}
+/* a validator that is in the set but not working: red dashed chip beside the
+   address, greyed row, score reads — */
+.chip.inactive{border-color:var(--bad);color:var(--bad);border-style:dashed;text-transform:uppercase;font-weight:500}
+.crow .cname .chip.inactive{border-color:var(--bad);color:var(--bad)}
+.chip.inactive.own{background:var(--bad);color:#fff}
+tr.inactiverow td,tr.inactiverow td.n,tr.inactiverow td.addr{color:var(--muted)}
+.crow.inactiverow .cname{color:var(--muted)}
 /* tap-to-expand detail row (hover tooltips are unavailable on touch devices) */
 /* tap-to-expand detail strip: ten facts in a fixed five-column grid, so the
    two rows are always full. The previous rules were worse in opposite

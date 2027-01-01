@@ -228,6 +228,26 @@ def _cache_put(key, value, ttl):
                 _RPC_CACHE.pop(k, None)
 
 
+def wide_window_seals(idx, last_epoch, span):
+    """{address: seals} over the `span` epochs ending at last_epoch, read from
+    an epoch-index snapshot ({epoch_id: row}).
+
+    Both pages use it for one and the same question: has this validator sealed
+    at all in the widest measurement window? A validator that has not is
+    inactive - its own score window (base or extended) says nothing about it,
+    because a low-weight validator's base window can hold zero expected seals
+    while its extended one holds dozens."""
+    out = {}
+    lo = max(last_epoch - span + 1, 1)
+    for eid in range(last_epoch, lo - 1, -1):
+        row = idx.get(eid)
+        if isinstance(row, dict):
+            who = row.get("finalized_by")
+            if isinstance(who, str):
+                out[who] = out.get(who, 0) + 1
+    return out
+
+
 def rpc(method, params=None, url=None, timeout=3.0):
     payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params or []}).encode()
     status, raw = _http_post(url or RPC_URL, payload, timeout)
@@ -1902,7 +1922,14 @@ def build_performance():
     # kept as measured, so a validator with 0 seals in the window still scores
     # ~5 rather than being floated up to the median by the prior.
     # Both numbers are kept so the UI can show the raw measurement too.
-    field_median = _median([r["raw_score"] for r in out]) or 0.0
+    # in the active set (bonded, holding weight) but not working: no seal in
+    # the widest measurement window. Such a row has no measurement, not a bad
+    # one, so it is kept out of the score distribution below.
+    wide_seals = wide_window_seals(rows, last_epoch, max(EVIDENCE_MAX_WINDOW, PERF_WINDOW))
+    for r in out:
+        r["inactive"] = wide_seals.get(r["address"], 0) == 0 and not r["is_new"]
+    scored = [r for r in out if not r["inactive"]]
+    field_median = _median([r["raw_score"] for r in scored]) or 0.0
     for r in out:
         n = r["sealed"]
         excess = max(0.0, r["raw_score"] - field_median)
@@ -1915,8 +1942,11 @@ def build_performance():
     out.sort(key=lambda r: (-r["score"], -r["confidence"], -r["sealed"], r["address"]))
     for i, r in enumerate(out, 1):
         r["rank"] = i
-    scores = sorted(r["score"] for r in out)
-    effs = sorted(r["efficiency_pct"] for r in out)
+    # the score statistics describe the validators that are working; inactive
+    # rows are counted and shown on their own (they would otherwise drag the
+    # mean down and push the median and quartiles up)
+    scores = sorted(r["score"] for r in scored)
+    effs = sorted(r["efficiency_pct"] for r in scored)
     times = sorted(float(r["finalized_at"]) for r in window
                    if isinstance(r.get("finalized_at"), (int, float)))
     cad = sorted(b - a for a, b in zip(times, times[1:]) if b > a)
@@ -2003,16 +2033,20 @@ def build_performance():
             "p25_score": round(q(scores, 0.25), 1) if scores else None,
             "p75_score": round(q(scores, 0.75), 1) if scores else None,
             "median_efficiency_pct": round(_median(effs), 1) if effs else None,
-            "healthy": sum(1 for r in out if r["score"] >= 80),
-            "degraded": sum(1 for r in out if 60 <= r["score"] < 80),
-            "at_risk": sum(1 for r in out if r["score"] < 60),
-            "stale": sum(1 for r in out if r["epochs_since"] > 2 * r["expected_gap"]),
+            # the three buckets add up to scored_validators; the inactive rows
+            # are counted on their own, because they have no score at all
+            "scored_validators": len(scored),
+            "healthy": sum(1 for r in scored if r["score"] >= 80),
+            "degraded": sum(1 for r in scored if 60 <= r["score"] < 80),
+            "at_risk": sum(1 for r in scored if r["score"] < 60),
+            "stale": sum(1 for r in scored if r["epochs_since"] > 2 * r["expected_gap"]),
             "new_validators": sum(1 for r in out if r["is_new"]),
             "established_validators": sum(1 for r in out if not r["is_new"]),
-            "low_confidence": sum(1 for r in out if r["low_confidence"]),
+            "low_confidence": sum(1 for r in scored if r["low_confidence"]),
+            "inactive": sum(1 for r in out if r["inactive"]),
             "extended_validators": sum(1 for r in out if r["window_extended"]),
             "top5_seal_share_pct": top5_share_pct,
-            "median_raw_score": round(field_median, 1) if out else None,
+            "median_raw_score": round(field_median, 1) if scored else None,
             "share_distribution_seen": any(r["rewards_share_raw"] for r in out),
         },
         "validators": out,
@@ -2609,6 +2643,8 @@ def build_decentralization():
         fb = row.get("finalized_by")
         if fb in seals:
             seals[fb] += 1
+    wide_seals = wide_window_seals(idx, window[-1]["epoch_id"] if window else head,
+                                  max(EVIDENCE_MAX_WINDOW, PERF_WINDOW))
     sealed_total = sum(seals.values()) or 1
     seal_rows = sorted(((seals[r["address"]], r["address"]) for r in rows), reverse=True)
     seal_shares = [c / sealed_total for c, _ in seal_rows]
@@ -2629,6 +2665,11 @@ def build_decentralization():
         owner_addr = r["address"]
         in_opening = owner_addr in opening and (
             not opening[owner_addr] or pubkeys.get(owner_addr) == opening[owner_addr])
+        owner_seals = seals.get(r["address"], 0)
+        # the same rule build_performance applies: bonded before the base
+        # window and not one seal in the widest measurement window
+        owner_new = bool(assigned and window and assigned > window[0]["epoch_id"])
+        owner_inactive = wide_seals.get(owner_addr, 0) == 0 and not owner_new
         owners.append({
             "rank": i,
             "address": owner_addr,
@@ -2637,8 +2678,9 @@ def build_decentralization():
             "share_pct": round(r["weight"] / total * 100, 2),
             "cumulative_pct": round(sum(x["weight"] for x in rows[:i]) / total * 100, 2),
             "bonded_epoch": assigned,
-            "seals": seals.get(r["address"], 0),
-            "seal_share_pct": round(seals.get(r["address"], 0) / sealed_total * 100, 2),
+            "seals": owner_seals,
+            "seal_share_pct": round(owner_seals / sealed_total * 100, 2),
+            "inactive": owner_inactive,
             "label": LABELS.get(r["address"]) or (NODE_LABEL if r["address"] == own_address else ""),
         })
 
@@ -2756,6 +2798,15 @@ def build_decentralization():
         "lorenz": lorenz,
         "buckets": buckets,
         "owners": owners,
+        # validators that hold weight but sealed nothing in the window: the
+        # weight-based figures (hhi, nakamoto, effective) count their bonds,
+        # the seal-based ones do not
+        "inactive": {
+            "count": sum(1 for o in owners if o["inactive"]),
+            "share_pct": round(sum(o["share_pct"] for o in owners if o["inactive"]), 2),
+            "seal_share_pct": round(sum(o["seal_share_pct"] for o in owners if o["inactive"]), 2),
+            "addresses": [o["address"] for o in owners if o["inactive"]],
+        },
         "seals_window": {"epochs": len(window), "first": window[0]["epoch_id"] if window else None,
                           "last": window[-1]["epoch_id"] if window else None,
                           "attributed": sealed_total},

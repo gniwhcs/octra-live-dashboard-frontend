@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="static/shared.css?v=6">
   <link rel="stylesheet" href="static/header.css?v=28">
   <link rel="stylesheet" href="static/hero.css?v=6">
-  <link rel="stylesheet" href="static/performance.css?v=3">
+  <link rel="stylesheet" href="static/performance.css?v=4">
 </head>
 <body>
 <main class="shell">
@@ -77,7 +77,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>active set ranked by composite score · bar = raw score (0–100) in its four components · dark marker = score after shrink (25-seal prior) · ties by confidence · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator · <b style="color:#696969">low confidence</b> = under 75% · terms in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
+    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>active set ranked by composite score · bar = raw score (0–100) in its four components · dark marker = score after shrink (25-seal prior) · ties by confidence · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator · <b style="color:#696969">low confidence</b> = under 75% · <span id="inactivekey" hidden><b style="color:#bc0019">INACTIVE</b> = in the set, not working (no seal)</span> · terms in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
     <div class="panel-body">
       <div class="legend"><span><i></i>availability 45%</span><span><i class="c-blue2"></i>recency 20%</span><span><i class="c-good"></i>consistency 20%</span><span><i class="c-warn"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="guide"></i>healthy threshold 80</span><span><i class="guide c-good"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
@@ -127,6 +127,7 @@
       <div><dt>expected gap</dt><dd>mean gap between seals its stake implies, 1 ÷ share of stake; consistency and stale test 2× it.</dd></div>
       <div><dt>exposed</dt><dd>epochs inside its own window this validator was in the set for; expected counts those only, and the window differs per validator.</dd></div>
       <div><dt>healthy threshold 80</dt><dd>score ≥ 80, this dashboard's convention for healthy (degraded 60 to 79.9, at risk below 60), not a chain rule.</dd></div>
+      <div><dt>inactive</dt><dd>in the active set and bonded, but not one seal in the widest measurement window (24,000 epochs): the row is greyed, its score reads — and it is counted apart, not in the score statistics.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago; the window rolls, so a place or two is noise.</dd></div>
       <div><dt>raw score</dt><dd>the four-component total before the shrink; the dark marker is the shrunk score.</dd></div>
@@ -243,10 +244,12 @@ function render(D) {
   // has the normalised form and floor that make it readable.
   const kpis = [
     ['validators', fmtInt(D.validator_count), 'quorum ' + fmtInt(D.quorum) + ' \u00b7 f ' + (D.f == null ? '—' : fmtInt(D.f))
-      + ' \u00b7 ' + fmtInt(s.new_validators ?? 0) + ' bonded mid-window'],
+      + ' \u00b7 ' + fmtInt(s.new_validators ?? 0) + ' bonded mid-window'
+      + ((s.inactive ?? 0) > 0 ? ' \u00b7 ' + fmtInt(s.inactive) + ' inactive' : '')],
     ['median composite score', fmt(med, 1), 'mean ' + fmt(s.mean_score, 1)
       + ' \u00b7 interquartile ' + fmt(s.p25_score, 1) + '\u2013' + fmt(s.p75_score, 1)
-      + ' \u00b7 ' + fmtInt(s.low_confidence ?? 0) + ' of ' + fmtInt(D.validator_count) + ' below 75% confidence (shrunk)'],
+      + ' \u00b7 ' + fmtInt(s.low_confidence ?? 0) + ' of ' + fmtInt(s.scored_validators ?? D.validator_count) + ' scored below 75% confidence (shrunk)'
+      + ((s.inactive ?? 0) > 0 ? ' \u00b7 ' + fmtInt(s.inactive) + ' inactive not scored' : '')],
     ['median efficiency', pct(s.median_efficiency_pct, 1), 'sealed ÷ expected epochs'
       + ((w.extended_validators ?? 0) > 0 ? ' \u00b7 per-validator window' : ' \u00b7 short horizon')],
     ['tx per epoch', fmt(w.tx_per_epoch_mean, 2), 'median ' + fmt(w.tx_per_epoch_median, 1) + ' \u00b7 ' + fmtInt(w.tx_total || 0) + ' total'],
@@ -276,13 +279,17 @@ function render(D) {
       bl.hidden = true;
     }
   }
+  // the INACTIVE key only appears in the description when the set has one
+  const ik = $('inactivekey');
+  if (ik) ik.hidden = !((D.summary || {}).inactive > 0);
   const nameCell = r => {
     const own = r.address === D.own_address;
     const label = esc(own ? (r.label || D.own_label || 'own') : r.address.slice(0, 10) + '…');
     const tag = r.is_new ? '<span class="chip new">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
+    const off = r.inactive ? '<span class="chip inactive" title="no seal in ' + fmtInt(r.measured_epochs) + ' epochs">INACTIVE</span>' : '';
     // the low-confidence chip belongs to the table (it has a confidence column);
     // repeating 28 identical chips in the chart is noise, so it stays out here
-    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + catChip(r) + '</span>')(r._rank);
+    return (i => '<span class="cname">' + i + '. ' + label + (own ? ' ★' : '') + tag + catChip(r) + off + '</span>')(r._rank);
   };
   R.forEach((r, i) => { r._rank = i + 1; });
   const gridlines = '<span class="gridline" style="left:25%"></span><span class="gridline" style="left:50%"></span><span class="gridline" style="left:75%"></span><span class="thr"></span>';
@@ -305,16 +312,19 @@ function render(D) {
       return val > 0 ? '<span class="seg" style="width:' + val.toFixed(1) + '%;background:' + col + '"></span>' : '';
     }).join('');
     const scorePos = Math.max(0, Math.min(100, r.score));
-    const tip = 'availability ' + fmt(r.availability * 100, 1) + '% · recency ' + fmt(r.recency * 100, 1)
+    const tip = (r.inactive ? 'inactive: no seal in ' + fmtInt(r.measured_epochs) + ' epochs · ' : '')
+      + 'availability ' + fmt(r.availability * 100, 1) + '% · recency ' + fmt(r.recency * 100, 1)
       + '% · consistency ' + fmt(r.consistency * 100, 1) + '% · throughput ' + fmt(r.throughput * 100, 1)
       + '% → raw score ' + fmt(r.raw_score, 1) + ', shrunk ' + fmt(r.score, 1)
       + ' · bar length is the raw total, the marker is the final score';
-    return '<div class="crow' + (own ? ' own' : '') + (r.is_new && !own ? ' isnewrow' : '') + '">' +
+    return '<div class="crow' + (own ? ' own' : '') + (r.is_new && !own ? ' isnewrow' : '') + (r.inactive ? ' inactiverow' : '') + '">' +
       nameCell(r) +
       '<span class="ctrack" title="' + tip + '">' + gridlines + baseMark + segs +
-        '<span class="cmark" style="left:' + scorePos.toFixed(1) + '%"></span>' +
+        (r.inactive ? '' : '<span class="cmark" style="left:' + scorePos.toFixed(1) + '%"></span>') +
       '</span>' +
-      '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>' +
+      (r.inactive
+        ? '<span class="cnum" title="inactive: no seal in ' + fmtInt(r.measured_epochs) + ' epochs">—</span>'
+        : '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>') +
       '</div>';
   }).join('');
   syncMore('chart-more', R.length, CHART_ALL, v => { CHART_ALL = v; render(LAST_DATA); });
@@ -429,6 +439,7 @@ function renderTable() {
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
     const cat = catChip(r, own ? ' own' : '');
     const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + fmtInt(r.bonded_epoch) + ' \u00b7 exposed to ' + fmtInt(r.epochs_in_window) + ' of ' + fmtInt(r.measured_epochs) + ' epochs">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
+    const inactiveTag = r.inactive ? '<span class="chip inactive" title="in the set and bonded, but no seal in ' + fmtInt(r.measured_epochs) + ' epochs">INACTIVE</span>' : '';
     // the address, the chips beside it, kept in separate spans so that a narrow
     // table can wrap the chips below the address without breaking the address
     // itself at its ellipsis
@@ -443,16 +454,19 @@ function renderTable() {
     const rewardTip = 'rewards inside the window: ' + fmt(r.rewards_share_raw / 1e6, 4)
       + ' OCT validator-share distributions + ' + fmt(r.rewards_proposer_raw / 1e6, 4) + ' OCT proposer fees'
       + (shareZero ? ' — the share payout settles roughly daily and none landed in this window' : '');
-    const rowCls = [own ? 'own' : '', (!own && r.is_new) ? 'newrow' : '', open ? 'openrow' : ''].filter(Boolean).join(' ');
+    const rowCls = [own ? 'own' : '', (!own && r.is_new) ? 'newrow' : '', r.inactive ? 'inactiverow' : '', open ? 'openrow' : ''].filter(Boolean).join(' ');
+    const scoreTd = r.inactive
+      ? '<td class="n" data-label="score" title="inactive: no seal in ' + fmtInt(r.measured_epochs) + ' epochs, so there is no score to read">—</td>'
+      : '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 1) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>';
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '')
       + ' data-addr="' + esc(r.address) + '" title="' + detail + '">' +
       '<td class="n" data-label="#">' + rankCell(r) + '</td>' +
-      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + cat + newTag + '</td>' +
-      '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 1) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>' +
+      '<td class="addr" data-label="validator" title="' + esc(r.address) + '">' + short + chip + cat + newTag + inactiveTag + '</td>' +
+      scoreTd +
       '<td class="n" data-label="weight (OCT)">' + fmt(r.weight, 0) + '</td>' +
       '<td class="n" data-label="sealed / expected">' + fmtInt(r.sealed) + ' / ' + fmt(r.expected, 1) + '</td>' +
       '<td class="n" data-label="efficiency" title="' + fmt(r.sealed) + ' sealed vs ' + fmt(r.expected, 1) + ' expected (bar capped at 200%)"><span class="eff ' + (r.efficiency_pct >= 100 ? 'over' : 'under') + '"><i style="width:' + bw + 'px"></i>' + fmt(r.efficiency_pct, 1) + '%</span></td>' +
-      '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? 'var(--muted)' : 'inherit') + '">' + fmt(r.confidence * 100, 1) + '%</span>' + (r.low_confidence ? ' ' + lowChip(r) : '') + '</td>' +
+      '<td class="n" data-label="confidence" title="sealed ÷ (sealed + 10): how well-measured the score is"><span style="color:' + (r.low_confidence ? 'var(--muted)' : 'inherit') + '">' + fmt(r.confidence * 100, 1) + '%</span>' + (r.low_confidence && !r.inactive ? ' ' + lowChip(r) : '') + '</td>' +
       '<td class="n" data-label="throughput" title="throughput component: tx/seal shrunk toward network median / p90 of set"><span class="eff ' + (r.throughput >= 0.999 ? 'over' : 'under') + '"><i style="width:' + Math.max(2, Math.min(100, r.throughput * 100)) * 0.5 + 'px"></i>' + fmt(r.throughput * 100, 1) + '%</span></td>' +
       '<td class="n" data-label="rewards (window, OCT)" title="' + esc(rewardTip) + '">' + fmt(r.rewards_raw / 1e6, 4) + (shareZero ? ' <span style="color:var(--muted)">†</span>' : '') + '</td>' +
       '<td class="n" data-label="details"><button class="xbtn" type="button" data-detail="' + esc(r.address) + '" aria-expanded="' + (open ? 'true' : 'false') + '" aria-label="show details for ' + esc(r.address) + '">' + (open ? '−' : '+') + '</button></td>' +

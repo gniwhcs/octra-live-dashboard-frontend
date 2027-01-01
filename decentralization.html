@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="static/shared.css?v=6">
   <link rel="stylesheet" href="static/header.css?v=28">
   <link rel="stylesheet" href="static/hero.css?v=6">
-  <link rel="stylesheet" href="static/decentralization.css?v=1">
+  <link rel="stylesheet" href="static/decentralization.css?v=2">
 </head>
 <body>
 <main class="shell">
@@ -159,6 +159,7 @@
       <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights: 0 = all equal, 1 = one holds everything.</dd></div>
       <div><dt>hhi / hhi norm</dt><dd>Σ share² × 10,000, floored at 10,000 ÷ n; <b>hhi norm</b> rescales from 0 = equal to 1 = one holder.</dd></div>
+      <div><dt>inactive</dt><dd>in the set and bonded, but no seal in the widest measurement window (24,000 epochs): its weight still counts in hhi, nakamoto and the buckets, while its seals read 0.</dd></div>
       <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag means concentrated stake.</dd></div>
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction; higher is more decentralised.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
@@ -229,7 +230,8 @@ function render(D) {
   const top1Who = top1.label ? esc(top1.label)
     : (top1.category === 'bootstrap' ? 'largest · BOOTSTRAP' : 'largest validator');
   const kpis = [
-    ['validators', fmtInt(n), 'quorum ' + fmtInt(D.quorum) + ' \u00b7 f ' + (D.f == null ? '—' : fmtInt(D.f)) + ' \u00b7 fault bound'],
+    ['validators', fmtInt(n), 'quorum ' + fmtInt(D.quorum) + ' \u00b7 f ' + (D.f == null ? '—' : fmtInt(D.f)) + ' \u00b7 fault bound'
+      + ((D.inactive && D.inactive.count) ? ' \u00b7 ' + fmtInt(D.inactive.count) + ' inactive (' + pct(D.inactive.share_pct, 1) + ' of weight)' : '')],
     ['top 1 share', pct(D.top_shares.one, 2), top1Who],
     ['top 5 share', pct(D.top_shares.five, 2), 'cumulative voting weight'],
     ['top 10 share', pct(D.top_shares.ten, 2), 'of ' + fmtInt(n) + ' validators'],
@@ -299,7 +301,9 @@ function render(D) {
       + fmtInt(sw.attributed) + ' attributed) \u00b7 <b style="color:#b35c00">SCHNODE</b> = this validator'
       + (D.categories || []).map(c => ' \u00b7 <span class="lw ' + esc(c.class || c.key) + '">' + esc(c.label)
         + '</span> = ' + (c.key === 'bootstrap' ? 'opening validator set from the official node config'
-          : esc(c.note || ''))).join('');
+          : esc(c.note || ''))).join('')
+      + ((D.inactive && D.inactive.count)
+        ? ' \u00b7 <b style="color:#bc0019">INACTIVE</b> = in the set, no seal in 24,000 epochs' : '');
   }
 
   // ---- owners table
@@ -385,11 +389,15 @@ function renderOwners() {
     const nameChip = o.label
       ? '<span class="chip' + (mine ? ' own' : '') + '">' + esc(o.label) + '</span>' : '';
     const star = mine && !o.label ? ' <span class="star">★</span>' : '';
-    return '<tr' + (mine ? ' class="own"' : '') + '>' +
+    const off = o.inactive
+      ? '<span class="chip inactive" title="in the set and bonded, but no seal in the last ' + fmtInt((D.seals_window || {}).epochs) + ' epochs">INACTIVE</span>'
+      : '';
+    const rowCls = [mine ? 'own' : '', o.inactive ? 'inactiverow' : ''].filter(Boolean).join(' ');
+    return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +
       '<td class="n" data-label="#">' + fmtInt(o._rank) + '</td>' +
       '<td class="addr" data-label="validator" title="' + esc(o.address) + '">'
         + '<span class="a">' + esc(o.address.slice(0, 8) + '…' + o.address.slice(-4)) + '</span>'
-        + nameChip + catChip(o, mine ? ' own' : '') + star + '</td>' +
+        + nameChip + catChip(o, mine ? ' own' : '') + star + off + '</td>' +
       '<td class="n" data-label="weight (OCT)">' + fmt(o.weight, 0) + '</td>' +
       '<td class="n" data-label="share">' + fmt(o.share_pct, 2) + '%</td>' +
       '<td class="n" data-label="cumulative">' + fmt(o.cumulative_pct, 2) + '%</td>' +

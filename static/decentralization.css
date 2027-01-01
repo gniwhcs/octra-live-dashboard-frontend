@@ -56,3 +56,8 @@
 tr.own .star{display:inline}
 @media(max-width:1050px){.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+5){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}/* five tiles over two columns leaves the last one alone in its row: span it, so the dotted rule above it runs the full width instead of stopping at the column divider */.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}/* same two-column rhythm as the KPI grid below it: the 5 tiles sit in pairs and the last one spans the row, so every divider lands on the same x as the grid's */.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}.statbox .strip dl>div:last-child:nth-child(2n+1){grid-column:1/-1;border-left:0}}
 @media(max-width:680px){.statbox .cell{min-height:120px;padding:18px 16px}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl small{white-space:normal}}
+/* a validator in the set that has not sealed in the widest measurement
+   window: red dashed chip, greyed row */
+.chip.inactive{border-color:var(--bad);color:var(--bad);border-style:dashed;text-transform:uppercase;font-weight:500}
+.chip.inactive.own{background:var(--bad);color:#fff}
+tr.inactiverow td,tr.inactiverow td.n,tr.inactiverow td.addr{color:var(--muted)}
