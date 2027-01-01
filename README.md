@@ -10,8 +10,6 @@ read API — no build step, no framework, no npm.
 
 ![Octra live dashboard](docs/screenshot.png)
 
-![Validator performance ranking](docs/screenshot-performance.png)
-
 ## Pages
 
 | page | what it shows | endpoint |
