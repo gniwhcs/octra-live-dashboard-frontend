@@ -20,6 +20,7 @@ Environment=OCTRA_DASH_RELEASE=/var/lib/octra/release
 Environment=OCTRA_DASH_REPO=/opt/octra/mainnet
 Environment=OCTRA_DASH_WALLET=/var/lib/octra/release/wallet.json
 Environment=OCTRA_DASH_STATE=/var/lib/octra-dashboard/epoch-index.json
+Environment=OCTRA_DASH_NODE_LABEL=SCHNODE
 ExecStart=/usr/bin/python3 -u /opt/octra-dashboard/server.py
 Restart=always
 RestartSec=3

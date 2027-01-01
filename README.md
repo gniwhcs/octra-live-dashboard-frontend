@@ -139,6 +139,13 @@ in memory instead of calling upstream per request; never return zeros on a
 transient upstream error; never serve wallet files or node data; treat
 third-party text (labels, chain names, pool names) as untrusted and escape it.
 
+"Never zeros" has one exception: before the first sample exists
+(`GET /api/snapshot` on a cold start with the node down) the response is a stub
+with `"online": false`, `"stub": true`, `"source": "none"` and `"error"` set,
+and the three aggregate endpoints answer `{"error": "...", "online": false}`
+with status 200 — the pages map both to the OFFLINE pill instead of printing
+the zeros as data.
+
 ## Reference backend
 
 `server.py` is a single stdlib-only Python 3 file, read-only and public-data
@@ -166,6 +173,13 @@ python3 -u server.py
 | `OCTRA_DASH_DATA` / `_RELEASE` / `_REPO` | `/var/lib/octra/{data,release}`, `/opt/octra/mainnet` | node paths (read-only) |
 | `OCTRA_DASH_WALLET` | `/var/lib/octra/release/wallet.json` | operator wallet (address only) |
 | `OCTRA_DASH_STATE` | `/var/lib/octra-dashboard/epoch-index.json` | epoch cache; history files live beside it |
+| `OCTRA_DASH_PRICE_HISTORY` | `<state dir>/price-history.json` | oracle price samples (24 h change, sparkline) |
+| `OCTRA_DASH_PERF_HISTORY` | `<state dir>/performance-history.json` | half-hourly scoring history |
+| `OCTRA_DASH_DEC_HISTORY` | `<state dir>/decentralization-history.json` | half-hourly concentration history |
+| `OCTRA_DASH_WEIGHT_HISTORY` | `<state dir>/weight-history.json` | bond/withdraw events (weight at past epochs) |
+| `OCTRA_DASH_RESTARTS` | `<state dir>/node-restarts.json` | observed node service starts |
+| `OCTRA_DASH_COINGECKO` | `<state dir>/coingecko.json` | CoinGecko ATH/ATL cache |
+| `OCTRA_DASH_CIRCLE` | the chain's default circle id | which circle `/api/circle` reads without `?circle_id=` |
 | `OCTRA_DASH_OPENING_ENV` | `<repo>/config/network.env` | source of the `bootstrap` set |
 | `OCTRA_DASH_NODE_LABEL` | (empty) | label for this node's own row, e.g. `SCHNODE` |
 | `OCTRA_DASH_LABELS` | (empty) | `address:NAME,…` for other rows |
@@ -204,7 +218,16 @@ unprivileged user; the shipped unit sets `NoNewPrivileges=yes`,
 Each page polls its endpoint from the same origin with `cache: 'no-store'`
 (pages every 6 s, the price ticker every 30 s). Fields are optional — the UI
 renders `—` for missing values — but responses must be fast and must never
-return zeros or empty objects on transient upstream errors. To use a separate
+return zeros or empty objects on transient upstream errors.
+
+**Liveness.** Every payload carries enough for one shared pill mapping
+(`connState` in `common.js`): `error` or `online: false` → OFFLINE (red),
+`stale: true` → CACHED (amber), otherwise LIVE (green). `stale` is set by the
+server when a cached answer is older than its threshold — 15 s for the
+snapshot (0.9 s sampler), 60 s for performance (6 s), 90 s for decentralisation
+(6 s) and 90 s for economics (10 s) — and the footer's data cell (`live` /
+`cached` / `offline`) uses the same function, so pill and footer cannot
+disagree. To use a separate
 API origin, change the URL in the page and enable CORS there.
 
 **Scoring window.** 2,000 epochs is about 9 expected seals for the median

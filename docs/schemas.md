@@ -5,13 +5,38 @@ Individual fields are optional — the UI renders `—` for missing values — b
 responses must stay fast (a few ms) and must not return zeros or empty objects
 on transient upstream errors.
 
+## Liveness, staleness and errors
+
+One mapping serves every page (`connState` in `common.js`), so the pill, the
+connection dot and the footer's data cell always agree:
+
+| answer | pill | footer |
+| --- | --- | --- |
+| `stale: true` (or `status.stale`), no error | CACHED | `cached` |
+| `online: false`, or `error` set, or no answer at all | OFFLINE | `offline` |
+| anything else | LIVE | `live` |
+
+* `/api/snapshot` always answers 200. With no node it reports `online: false`,
+  `stale: true` (the status block is the last good one) and `source: "none"`.
+  Before the first sample exists the body is a stub: `online: false`,
+  `stub: true`, `source: "none"`, `error` explaining why, zeros only where a
+  shape is needed.
+* `/api/performance`, `/api/decentralization` and `/api/economics` answer 200
+  with `{"error": "the node has not answered yet", "online": false}` until the
+  first build succeeds — the same body at cold start and while the node is
+  down, never a 500 for missing data.
+* Staleness thresholds, all well above the sampler cadence: snapshot 15 s
+  (0.9 s sampler), performance 60 s (6 s), decentralisation 90 s (6 s),
+  economics 90 s (10 s). A 500 is reserved for a genuine bug.
+
 ## Snapshot — `GET /api/snapshot`
 
 ```jsonc
 {
-  "online": true,                       // drives the LIVE / DEGRADED / OFFLINE pill
+  "online": true,                       // a node answered this second
+  "stale": false,                       // true when the status block is the last good one
   "generated_at": 1797963098.86,
-  "source": "local",                    // local node RPC or the public fallback
+  "source": "local",                    // "local", "public", or "none" when no node answered
 
   "status": {                           // node_status
     "validator": "oct…", "current_epoch": 2845124, "head_epoch": 2845123,
@@ -369,7 +394,9 @@ today — they are shipped for other consumers.
 
 ## Octranomics — `GET /api/economics`
 
-Aggregated on the server every 30 s; the page polls it at the same pace.
+Built by a background thread every 10 s (never in a request) and served from
+memory; the page polls it every 30 s. A cached answer older than 90 s carries
+`"stale": true`.
 
 ```jsonc
 {
@@ -381,9 +408,17 @@ Aggregated on the server every 30 s; the page polls it at the same pace.
   "stake":    { "bonded_oct", "validators", "escrow_oct" },
   "bonds":    [ 21436.66, … ],                               // validator weights in OCT, largest first
   "net":      { "per_day_oct", "rewarded_day", "fees_rewarded_day", "apr_pct", "annual_oct", "inflation_pct" },
-  "fees":     { "minimum", "recommended", "fast", "base", "limit", "surcharge", "parent_epoch" },
+  "fees":     { "minimum", "recommended", "fast", "base", "limit", "surcharge", "parent_epoch",
+                "paid_per_day", "paid_per_tx",
+                "paid_window": { "epochs", "tx", "fees_oct", "seconds" } },
+              // paid_* is what the chain actually collected, measured from the
+              // epoch index over the last 256 epochs: the sum of the epoch
+              // reward recipients divided by the proposer share (0.08, or 0.8
+              // when validator shares appear). It can sit below the quoted floor
+              // because most epochs carry no paying transaction at all.
   "tx":       [ [epoch, tx_count, finalized_at], … ],        // last 256 epochs from the epoch index
   "tx_median": 6.0, "cadence": 2.45, "epochs_day": 35203, "fee_day_oct": 237.6,
+  "ep_span": [ 2844700, 2845123 ],   // first and last epoch the measured cadence covers
   "bridge":   { "vault_oct", "woct_supply", "woct_max", "coverage_pct", "eth_source", … },
   "burns":    { "total", "count", "source", "items": [ { "epoch", "amount", "ts", … } ] },
   "measured": { "per_day", "span_s", "delta", "samples" } | null,   // net supply drift, last 30 min
