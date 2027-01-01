@@ -174,6 +174,8 @@ python3 -u server.py
 | `OCTRA_DASH_EVIDENCE_SEALS` | `32` | expected seals a score must rest on; `0` disables the extension |
 | `OCTRA_DASH_EVIDENCE_MAX` | `24000` | longest look-back the extension may use |
 | `OCTRA_DASH_BONDED_FEED` | `https://octrascan.io/net_state.json` | registry feed for `bonded_epoch` |
+| `OCTRA_DASH_INACTIVE_SEALS` | `10` | expected seals a validator may miss before it reads inactive; `0` disables the test |
+| `OCTRA_DASH_SET_TENURE` | `<state dir>/set-tenure.json` | active-set entry epochs (inactive grace) |
 | `OCTRA_DASH_NAKAFLOW_URL` | `https://nakaflow.io/` | cross-chain comparison source |
 | `OCTRA_DASH_BTC_POOLS_URL` | `https://mempool.space/api/v1/mining/pools/1w` | Bitcoin mining-pool row |
 | `OCTRA_DASH_LTC_POOLS_URL` | `https://litecoinspace.org/api/v1/mining/pools/1w` | Litecoin mining-pool row |
@@ -183,7 +185,11 @@ python3 -u server.py
 **Endpoints** — GET only: the pages, `/api/snapshot`, `/api/performance`,
 `/api/decentralization`, `/api/economics`, `/api/circle` and the circle-viewer
 bridge helpers, all rebuilt in background threads and served from memory. No
-POST, no passthrough: `/rpc` is 404 and every POST is 405.
+POST, no passthrough: `/rpc` is 404 and every POST is 405. Performance and
+decentralization are built back to back from one validator-set snapshot per
+cycle (`validator_set_snapshot`), because the chain swaps the set every 16
+epochs (~a minute) and two independent reads could list different validators
+on the two pages.
 
 **Security** — read-only public data; the wallet is read for its address only.
 Headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
@@ -209,20 +215,32 @@ gives it that many. Set-wide numbers stay on the base window. Per row,
 `measured_epochs` says which window was used; history recorded before the rule
 changed is filtered by `performance-evidence.json`.
 
-**Inactive validators.** A validator bonded before the base window with no
-seal at all in the widest measurement window (24,000 epochs, ≈ 28 h) is marked
-`inactive`: it is in the active set and holds weight, but it is not working.
-Both pages show it the same way (red `INACTIVE` chip, greyed row, score `—` on
-/performance), and its weight still counts in the concentration figures on
-/decentralization, while its seals do not. On /performance it is kept out of
+**Inactive validators.** A validator in the active set that has sealed
+nothing for far longer than its weight allows is marked `inactive`: it holds
+weight, but it is not working. The clock is per validator — epochs since its
+last seal against a span that holds 10 expected seals of its weight (10 ×
+total weight / its weight), never shorter than one base window (2,000 epochs,
+≈ 1.9 h) and never longer than the 24,000-epoch look-back. A 550k validator
+that has not sealed for 2,000 epochs reads inactive; a 10k one gets ~6,600
+(≈ 6 h, 10 expected seals); a validator that sealed once inside its span is
+slow, not inactive — the score says how slow. A validator is not judged for
+its first 2,000 epochs in the active set (it cannot have sealed before it
+joined), nor while its bond is newer than the base window. Set entry is dated
+from the chain's own `scheduled.activate_epoch` and kept in
+`set-tenure.json` next to the epoch index (`OCTRA_DASH_SET_TENURE` overrides
+the path): address → epoch it entered the set, `null` for validators that
+predate the file. Both pages show the flag the same way (red `INACTIVE` chip,
+greyed row, score and rank `—` on /performance, empty bar in the chart), and an
+inactive validator's weight still counts in the concentration figures on
+/decentralization while its seals do not. On /performance it is kept out of
 the score statistics (`summary.scored_validators` is the denominator,
 `summary.inactive` the count), carries no rank (`rank: null`) and sorts to the
 bottom whatever the column; both ranking lists keep inactive rows visible even
-when the rest is collapsed to the top 20. A validator whose bond age is unknown
-(missing from the registry feed) is only called inactive when the epoch index
-shows it sealing before that window, so a freshly bonded validator is never
-flagged for not sealing; the span tested is `window.inactive_epochs` /
-`inactive.window_epochs` in the payloads.
+when the rest is collapsed to the top 20. Payload fields: per row `inactive`,
+`inactive_window` (the span tested, in epochs) and `tenure_epochs` (epochs in
+the active set, `null` when unknown); window level `inactive_epochs` (the
+24,000 cap), `inactive_min_epochs` (2,000) and `inactive_expected_seals`
+(10, `OCTRA_DASH_INACTIVE_SEALS`, `0` disables the test).
 
 **Validator categories.** `bootstrap` marks the chain's opening validator set:
 the addresses in the official node repo's `config/network.env`
