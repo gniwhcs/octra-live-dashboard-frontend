@@ -230,6 +230,15 @@ snapshot (0.9 s sampler), 60 s for performance (6 s), 90 s for decentralisation
 disagree. To use a separate
 API origin, change the URL in the page and enable CORS there.
 
+**Epoch index.** `epoch-index.json` keeps one slim row per epoch for the
+longest scoring window plus 6,000 epochs (30,000 by default ≈ 36 h), not the
+whole chain: rows below that are folded into carried lifetime totals
+(`rewards.total`, `epochs_proposed`) and every 5,000th folded epoch keeps its
+finalisation time as an anchor, so a bond span for an epoch that has been
+folded away is interpolated on the real clock rather than extrapolated. The
+file is rewritten at most once every five minutes (7 MB, not 63 MB) and
+`summary()` answers from a cache keyed on the head and the row count.
+
 **Scoring window.** 2,000 epochs is about 9 expected seals for the median
 validator, so availability there swings by tens of points on sampling noise. A
 validator whose expected seals in the base window fall under `EVIDENCE_SEALS`
