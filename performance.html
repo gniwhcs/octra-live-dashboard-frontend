@@ -346,7 +346,7 @@ function sortedValidators(D) {
   return R;
 }
 
-const OPEN_ROWS = new Set();   // addresses whose detail row is expanded (tap/click)
+const OPEN_ROWS = new Set();   // the one address whose detail row is expanded (tap/click)
 
 function detailGrid(r) {
   // Ten facts in table-column order (bonded/exposed, score, trust, gaps, tx,
@@ -475,7 +475,10 @@ document.getElementById('tbody').addEventListener('click', ev => {
   const row = ev.target.closest('tr[data-addr]');
   const addr = btn ? btn.dataset.detail : (row ? row.dataset.addr : null);
   if (!addr) return;
-  if (OPEN_ROWS.has(addr)) OPEN_ROWS.delete(addr); else OPEN_ROWS.add(addr);
+  // only one row is open at a time: opening another closes the previous one
+  const wasOpen = OPEN_ROWS.has(addr);
+  OPEN_ROWS.clear();
+  if (!wasOpen) OPEN_ROWS.add(addr);
   renderTable();
 });
 
