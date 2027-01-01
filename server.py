@@ -435,26 +435,25 @@ def read_release():
 
 # ----------------------------------------------------------------- price ticker
 # OCT/USD is read from the Arkenstone Labs oracle program on mainnet with a
-# read-only call: the program keeps one quote per pair ("oct-usd", 8 decimals)
-# that its signer set refreshes every ~15 s (it was about once a minute until
-# the signer started submitting from its own validator node), and get_price(pair, ttl)
-# exposes it while the quote is no older than ttl epochs (the program refuses any
-# ttl above 60, about four minutes at the current cadence). A revert therefore
-# means "the stored quote is stale", not "the oracle is gone": the last price we
-# did read stays on screen with its old timestamp rather than blanking the
-# ticker, and the browser mutes it once it is a few minutes old.
+# read-only call. The program is a PriceLedger: one quote per pair ("oct-usd",
+# exponent -8), posted by its signer set, and get_price(pair, ttl) answers only
+# while the stored quote is no older than ttl epochs and the feed is readable
+# (the program caps ttl at 60). A revert therefore means the quote is stale, or
+# the feed is paused/suspended - not that the oracle is gone: the last price we
+# did read stays on screen with its old timestamp, and the program's own state
+# (source, signer set, gate) is read every cycle so the ticker can say which it
+# is instead of just dimming.
 ORACLE_PROGRAM = os.environ.get("OCTRA_DASH_ORACLE_PROGRAM",
     "oct3y7BqVLAJQ1y8koGdDwEAxkpnRtknh7MZFUrm6h1SN48")
 ORACLE_PAIR = os.environ.get("OCTRA_DASH_ORACLE_PAIR", "oct-usd")
 ORACLE_TTL = 60      # staleness window asked for, in epochs; the program caps it at 60
-ORACLE_SAMPLE_EVERY = 15   # matches the oracle's ~15 s quote cadence
+ORACLE_SAMPLE_EVERY = 15   # a quote is republished every few epochs (~10 s)
 # Our own samples are what the 24 h move is computed from, so it keeps working
 # without any off-chain price API once a day of samples has accumulated.
 PRICE_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_PRICE_HISTORY",
     str(STATE_FILE.with_name("price-history.json"))))
 PRICE_HISTORY_KEEP = 26 * 3600
 _PRICE_HISTORY = {"rows": None, "lock": threading.Lock()}
-_price = {"value": {"usd": None, "change_24h": None, "updated_at": None}, "at": 0.0, "lock": threading.Lock()}
 
 
 def _oracle_view(method, args):
@@ -472,18 +471,133 @@ def _oracle_view(method, args):
     raise RuntimeError(err or "oracle call failed")
 
 
+def _oracle_state():
+    """The program's own account of the pair, in one call.
+
+    get_submission_state(pair, who) returns
+        source|exponent|source_version|membership_version|gate|solo|recovering|
+        visible|quote_epoch|quorum|seats|signer...:pending_vote
+    and get_price only answers while gate >= 0, quote_epoch >= gate,
+    source_version is the revision the stored quote was priced under, and the
+    quote is inside ttl. gate < 0 is the owner pausing the feed (set_paused);
+    gate > 0 means a quote at or after that epoch is still needed - which is
+    what set_paused(0) and a signer-set activation leave behind."""
+    try:
+        who = load_address() or ""
+    except Exception:  # noqa: BLE001
+        who = ""
+    raw = _oracle_view("get_submission_state", [ORACLE_PAIR, who])
+    head, _, vote = raw.partition(":")
+    f = head.split("|")
+    if len(f) < 11:
+        raise RuntimeError("unexpected submission state: " + raw[:80])
+    try:
+        seats = int(f[10])
+        state = {
+            "source": f[0],
+            "exponent": int(f[1]),
+            "source_version": int(f[2]),
+            "membership_version": int(f[3]),
+            "gate": int(f[4]),
+            "solo": f[5] == "1",
+            "recovering": f[6] == "1",
+            "visible": f[7] == "1",
+            "quote_epoch": int(f[8]),
+            "quorum": int(f[9]),
+            "seats": seats,
+            "signers": [x for x in f[11:11 + seats] if x],
+            "pending_vote": vote or None,
+        }
+    except ValueError as exc:
+        raise RuntimeError("unreadable submission state: " + str(exc))
+    return state
+
+
 def _oracle_price():
-    """(usd, quote_epoch) from the oracle, raising when the quote is stale."""
+    """(usd, quote_epoch, update_epoch, state) from the oracle, raising when
+    get_price refuses.
+
+    quote_epoch is the epoch the price is quoted for (what get_price measures
+    staleness against); update_epoch is the epoch the quote was finalized in."""
+    state = None
+    try:
+        state = _oracle_state()
+    except Exception:  # noqa: BLE001
+        pass
     raw = int(_oracle_view("get_price", [ORACLE_PAIR, ORACLE_TTL]))
-    exponent = int(_oracle_view("get_exponent", [ORACLE_PAIR]))
+    if state is not None:
+        exponent, quote_epoch = state["exponent"], state["quote_epoch"]
+    else:
+        exponent = int(_oracle_view("get_exponent", [ORACLE_PAIR]))
+        quote_epoch = int(_oracle_view("get_quote_epoch", [ORACLE_PAIR]))
     usd = raw / (10 ** -exponent) if exponent < 0 else raw * (10 ** exponent)
     if usd <= 0:
         raise RuntimeError("oracle returned a non-positive price")
-    try:
-        quote_epoch = int(_oracle_view("get_last_update_epoch", [ORACLE_PAIR]))
-    except Exception:  # noqa: BLE001
+    if quote_epoch is not None and quote_epoch < 0:
         quote_epoch = None
-    return usd, quote_epoch
+    update_epoch = None
+    try:
+        update_epoch = int(_oracle_view("get_last_update_epoch", [ORACLE_PAIR]))
+    except Exception:  # noqa: BLE001
+        pass
+    return usd, quote_epoch, update_epoch, state
+
+
+def _oracle_status(state, quote_epoch, head, priced):
+    """One word for what the oracle is doing. Everything but "ok" dims the
+    ticker, and the tooltip says which it is rather than a generic stale."""
+    if isinstance(state, dict):
+        if state["recovering"]:
+            return "recovering"
+        if state["gate"] < 0:
+            return "paused"
+        quote = state["quote_epoch"] if state["quote_epoch"] >= 0 else quote_epoch
+        if state["gate"] > 0 and (quote is None or quote < state["gate"]):
+            return "suspended"
+        if not state["visible"] and not priced:
+            return "requote"
+    if priced:
+        if head is None or quote_epoch is None or head - quote_epoch <= ORACLE_TTL:
+            return "ok"
+        return "stale"
+    return "stale" if isinstance(state, dict) else "unknown"
+
+
+def _oracle_block(state):
+    """The public shape of the program's state, for the ticker tooltip."""
+    block = {"program": ORACLE_PROGRAM, "pair": ORACLE_PAIR, "ttl_epochs": ORACLE_TTL,
+             "readable": False}
+    if isinstance(state, dict):
+        block.update({
+            "readable": True,
+            "source": state["source"],
+            "source_version": state["source_version"],
+            "membership_version": state["membership_version"],
+            "exponent": state["exponent"],
+            "signers": state["signers"],
+            "seats": state["seats"],
+            "quorum": state["quorum"],
+            "solo": state["solo"],
+            "gate": state["gate"],
+            "recovering": state["recovering"],
+            "visible": state["visible"],
+        })
+    return block
+
+
+def _oracle_head():
+    """Node head epoch, for how old the quote is in epochs."""
+    status, _ = try_rpc("node_status", timeout=1.5)
+    if not isinstance(status, dict) and PUBLIC_RPC_FALLBACK:
+        status, _ = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=2.5)
+    if not isinstance(status, dict):
+        return None
+    head = status.get("head_epoch") or status.get("epoch")
+    return int(head) if head else None
+
+
+_price = {"value": {"usd": None, "change_24h": None, "updated_at": None, "status": "unknown",
+                    "oracle": _oracle_block(None)}, "at": 0.0, "lock": threading.Lock()}
 
 
 def _load_price_history():
@@ -528,30 +642,63 @@ def _price_change_24h(now, usd, rows):
 
 def price_sampler():
     while True:
+        head = None
         try:
-            usd, quote_epoch = _oracle_price()
-            now = int(time.time())
-            with _PRICE_HISTORY["lock"]:
-                rows = _PRICE_HISTORY["rows"]
-                if rows is None:
-                    rows = _load_price_history()
-                rows.append([now, usd])
-                cutoff = now - PRICE_HISTORY_KEEP
-                rows = [r for r in rows if r[0] >= cutoff]
-                _PRICE_HISTORY["rows"] = rows
-            with _price["lock"]:
-                _price["value"] = {
-                    "usd": usd,
-                    "change_24h": _price_change_24h(now, usd, rows),
-                    "updated_at": now,
-                    "quote_epoch": quote_epoch,
-                    "pair": ORACLE_PAIR,
-                    "source": "oracle",
-                }
-                _price["at"] = time.monotonic()
-            _save_price_history(rows)
+            head = _oracle_head()
         except Exception:  # noqa: BLE001
-            pass
+            head = None
+        try:
+            usd, quote_epoch, update_epoch, state = _oracle_price()
+        except Exception as exc:  # noqa: BLE001
+            # get_price refused (or the node is down): the last price we did
+            # read stays, and the program's state says why the read failed
+            try:
+                state = _oracle_state()
+            except Exception:  # noqa: BLE001
+                state = None
+            with _price["lock"]:
+                value = dict(_price["value"])
+                quote = value.get("quote_epoch")
+                value.update({
+                    "status": _oracle_status(state, quote, head, False),
+                    "oracle": _oracle_block(state),
+                    "error": str(exc)[:160],
+                    "ttl_epochs": ORACLE_TTL,
+                    "head_epoch": head,
+                    "quote_age_epochs": ((head - quote) if (head is not None and isinstance(quote, int))
+                                         else value.get("quote_age_epochs")),
+                })
+                _price["value"] = value
+                _price["at"] = time.monotonic()
+            time.sleep(ORACLE_SAMPLE_EVERY)
+            continue
+        now = int(time.time())
+        with _PRICE_HISTORY["lock"]:
+            rows = _PRICE_HISTORY["rows"]
+            if rows is None:
+                rows = _load_price_history()
+            rows.append([now, usd])
+            cutoff = now - PRICE_HISTORY_KEEP
+            rows = [r for r in rows if r[0] >= cutoff]
+            _PRICE_HISTORY["rows"] = rows
+        with _price["lock"]:
+            _price["value"] = {
+                "usd": usd,
+                "change_24h": _price_change_24h(now, usd, rows),
+                "updated_at": now,
+                "quote_epoch": quote_epoch,        # epoch the quote is for
+                "update_epoch": update_epoch,      # epoch it was finalized in
+                "quote_age_epochs": ((head - quote_epoch)
+                                     if (head is not None and quote_epoch is not None) else None),
+                "head_epoch": head,
+                "ttl_epochs": ORACLE_TTL,
+                "pair": ORACLE_PAIR,
+                "source": "oracle",
+                "status": _oracle_status(state, quote_epoch, head, True),
+                "oracle": _oracle_block(state),
+            }
+            _price["at"] = time.monotonic()
+        _save_price_history(rows)
         time.sleep(ORACLE_SAMPLE_EVERY)
 
 
@@ -559,7 +706,8 @@ def read_price():
     with _price["lock"]:
         value = dict(_price["value"])
     if value.get("usd") is None:
-        value = {"usd": None, "change_24h": None, "updated_at": None}
+        value.update({"usd": None, "change_24h": None, "updated_at": None})
+    value.setdefault("status", "unknown")
     return value
 
 
@@ -3501,7 +3649,8 @@ def build_economics():
             "retired": float(sup.get("retired_supply") or 0),
         },
         "price": {"usd": price.get("usd"), "change_24h": price.get("change_24h"),
-                  "updated_at": price.get("updated_at")},
+                  "updated_at": price.get("updated_at"), "quote_epoch": price.get("quote_epoch"),
+                  "status": price.get("status")},
         "ath": coingecko_octra(),
         "price_series": price_rows,
         "stake": {"bonded_oct": total_bonded_oct, "validators": len(vals), "escrow_oct": escrow_oct},

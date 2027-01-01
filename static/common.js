@@ -129,11 +129,22 @@ function usdPrice(value) {
   return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)}`;
 }
 
-// The oracle rewrites its quote every ~15 s and get_price only answers
-// while the stored quote is under 60 epochs old (~4 min), so a ticker that has
-// not been re-read for five minutes is showing a stale quote: mute it and say
-// so in the tooltip rather than blanking the number.
+// The oracle program republishes its quote every few epochs (~10 s) and
+// get_price only answers while the quote is at most 60 epochs old (~2.8 min at
+// today's ~2.8 s cadence), so the server's `status` is the first word on
+// whether the number on screen is live: ok, stale, paused, suspended, requote
+// or recovering. PRICE_STALE_SECONDS is the wall-clock safety net for a
+// payload that carries no status, and for a read that stopped arriving at all.
 const PRICE_STALE_SECONDS = 300;
+
+const ORACLE_STATE_TEXT = {
+  stale: 'stale: the quote is older than the oracle ttl',
+  paused: 'paused by the oracle owner: reads revert until it is unpaused',
+  suspended: 'suspended: waiting for a fresh quote after an unpause or a signer-set change',
+  requote: 'waiting for a quote under the new source revision',
+  recovering: 'signer recovery in progress: reads revert until it finishes',
+  unknown: 'oracle state could not be read',
+};
 
 function priceAgeSeconds(price) {
   const t = Number(price && price.updated_at);
@@ -146,12 +157,41 @@ function fmtPriceAge(seconds) {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
+// the signer model the program reports: solo is 1 of 1, a sealed set is
+// quorum of seats (the program caps seats at 5)
+function oracleSigners(o) {
+  if (!o || !o.readable) return null;
+  const seats = Number(o.seats) || 0;
+  const quorum = Number(o.quorum) || 0;
+  if (o.solo) return `${seats} of ${seats} signer${seats === 1 ? '' : 's'} (solo)`;
+  return `${quorum} of ${seats} signers`;
+}
+
+function priceStatus(price) {
+  return (price && typeof price.status === 'string' && price.status) || 'ok';
+}
+
 function priceTitle(price, age) {
   const parts = ['OCT/USD from the Arkenstone Labs oracle program'];
+  const o = price && price.oracle;
   const epoch = Number(price.quote_epoch);
-  if (price.quote_epoch != null && Number.isFinite(epoch)) parts.push(`quoted at epoch ${fmt(epoch, 0)}`);
+  if (price.quote_epoch != null && Number.isFinite(epoch)) {
+    const qage = Number(price.quote_age_epochs);
+    parts.push(`quoted at epoch ${fmt(epoch, 0)}`
+      + (price.quote_age_epochs != null && Number.isFinite(qage) ? ` (${fmt(qage, 0)} epochs ago)` : ''));
+  }
+  if (price.update_epoch != null) parts.push(`finalized at epoch ${fmt(Number(price.update_epoch), 0)}`);
+  const ttl = Number(price.ttl_epochs);
+  if (Number.isFinite(ttl) && ttl > 0) parts.push(`ttl ${fmt(ttl, 0)} epochs`);
   if (price.updated_at) parts.push(`read ${stampUTC(Number(price.updated_at) * 1000)}`);
-  if (age != null && age > PRICE_STALE_SECONDS) parts.push(`stale: no fresh quote for ${fmtPriceAge(age)}`);
+  if (o && o.readable) {
+    const signers = oracleSigners(o);
+    if (signers) parts.push(signers);
+    if (o.source) parts.push(`source ${o.source} v${o.source_version}`);
+  }
+  const status = priceStatus(price);
+  if (status !== 'ok') parts.push(ORACLE_STATE_TEXT[status] || status);
+  if (age != null && age > PRICE_STALE_SECONDS) parts.push(`no fresh read for ${fmtPriceAge(age)}`);
   return parts.join(' \u00b7 ');
 }
 
@@ -160,7 +200,8 @@ function renderPrice(price) {
   const change = Number(price.change_24h);
   const known = price.change_24h != null && Number.isFinite(change);
   const age = priceAgeSeconds(price);
-  const stale = age != null && age > PRICE_STALE_SECONDS;
+  const status = priceStatus(price);
+  const stale = status !== 'ok' || (age != null && age > PRICE_STALE_SECONDS);
   const ticker = document.querySelector('.price-ticker');
   if (ticker) ticker.classList.toggle('stale', stale);
   $('oct-price').textContent = usdPrice(price.usd);
@@ -172,7 +213,8 @@ function renderPrice(price) {
   $('price-change').title = known
     ? '24 h move: this quote against the dashboard\u2019s own sample from a day earlier'
     : '24 h move appears once the dashboard has a day of oracle samples';
-  if (price.usd != null) $('oct-price').title = priceTitle(price, age);
+  // the tooltip also explains a ticker that never had a price (paused feed)
+  $('oct-price').title = priceTitle(price, age);
 }
 
 // The two secondary pages poll the whole snapshot only for the ticker (every

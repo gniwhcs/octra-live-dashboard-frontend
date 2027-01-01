@@ -87,7 +87,19 @@ on transient upstream errors.
   "price": {                            // OCT/USD from the on-chain oracle
     "usd": 0.01460471, "change_24h": null,
     "updated_at": 1798476668,           // last successful read, unix seconds
-    "quote_epoch": 2934081, "pair": "oct-usd", "source": "oracle"
+    // quote_epoch is the epoch the price is quoted FOR (what get_price
+    // measures staleness against); update_epoch is the epoch it was finalized in
+    "quote_epoch": 3016410, "update_epoch": 3016411,
+    "quote_age_epochs": 3, "head_epoch": 3016413,   // at the last read
+    "ttl_epochs": 60, "pair": "oct-usd", "source": "oracle",
+    // ok | stale | paused | suspended | requote | recovering | unknown — see below
+    "status": "ok",
+    "oracle": {                         // the program's own state, one read
+      "program": "oct3y7Bq…SN48", "pair": "oct-usd", "ttl_epochs": 60, "readable": true,
+      "source": "oct-usd-dex-1", "source_version": 2, "membership_version": 1, "exponent": -8,
+      "signers": ["oct743jh…eNB"], "seats": 1, "quorum": 1, "solo": true,
+      "gate": 0, "recovering": false, "visible": true
+    }
   },
   "release": {
     "repo": "octra-labs/lite_node", "repo_url": "https://github.com/octra-labs/lite_node",
@@ -99,10 +111,39 @@ on transient upstream errors.
 `rank_trend.series` is one sample per half hour, up to 336 (a week); the page
 draws the rank and a trailing 4 h mean. `price.change_24h` compares the current
 quote with the dashboard's own oracle sample from 24 h earlier, so it stays
-`null` until a day of samples exists. `updated_at` is when the backend last
-read a fresh quote: the oracle only answers while its quote is under 60 epochs
-old, so during a posting gap the last value is kept and the page mutes the
-ticker once `updated_at` is more than five minutes behind.
+`null` until a day of samples exists.
+
+The oracle is the Arkenstone Labs `PriceLedger` program: one quote per pair,
+`get_price(pair, ttl)` answers only while `gate ≥ 0`, `quote_epoch ≥ gate`, the
+stored quote was priced under the current `source_version`, and `epoch −
+quote_epoch ≤ ttl` (the program caps `ttl` at 60, ~3 min at today's cadence).
+`quote_epoch` is the epoch the price is quoted for — the one staleness is
+measured from — and `update_epoch` the epoch the quote was finalized:
+`quote_epoch ≤ update_epoch`. `quote_age_epochs` is `head_epoch − quote_epoch`
+at the last read; `ttl_epochs` is the ttl the backend asks for (60). Reading
+`get_price` fails silently (bare revert), so the backend also reads
+`get_submission_state(pair, address)` every cycle:
+`source|exponent|source_version|membership_version|gate|solo|recovering|visible|quote_epoch|quorum|seats|signers…`.
+From that, `status` is one of:
+
+| status | meaning |
+| --- | --- |
+| `ok` | quote readable and inside the ttl |
+| `stale` | `get_price` refused and the state looks healthy: the quote is older than the ttl |
+| `paused` | `gate < 0`: the owner paused the feed (`set_paused(1)`), every read reverts |
+| `suspended` | `gate > 0` and `quote_epoch < gate`: a quote at or after `gate` is still needed — what `set_paused(0)` and a signer-set activation leave behind |
+| `requote` | `visible` false with a fresh gate: the source revision changed, a quote under the new source is needed |
+| `recovering` | signer recovery in flight (`recovering = 1`; in solo mode `gate = -1` too) |
+| `unknown` | the program's state could not be read (node down, or not this pair) |
+
+While `status` is not `ok` the last successful price is kept (`usd`,
+`change_24h`, `updated_at` unchanged) and the page dims the ticker; the tooltip
+says which state it is in. `updated_at` is when the backend last read a fresh
+quote, so a payload without `status` still mutes once `updated_at` is more
+than five minutes behind. `oracle.readable` is false when the state read
+failed (then only `program`, `pair`, `ttl_epochs` are present). `oracle.solo`
+is the 1-of-1 mode the program starts in; a sealed set reports `solo: false`
+with `quorum` of `seats` (seats ≤ 5) and the `signers` list.
 
 ## Performance — `GET /api/performance`
 
@@ -334,7 +375,7 @@ Aggregated on the server every 30 s; the page polls it at the same pace.
 {
   "head": 2845123,
   "supply":   { "total", "circulating", "encrypted", "max", "remaining", "retired" },
-  "price":    { "usd", "change_24h", "updated_at" },        // oracle price, as in /api/snapshot
+  "price":    { "usd", "change_24h", "updated_at", "quote_epoch", "status" },  // as in /api/snapshot
   "ath":      { "usd", "ath_usd", "ath_at", "ath_change_pct", "atl_usd", "atl_at", "atl_change_pct" },
   "price_series": [ [ts, usd], … ],                          // our own samples, thinned to 420 points
   "stake":    { "bonded_oct", "validators", "escrow_oct" },

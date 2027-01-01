@@ -267,11 +267,34 @@ fallback.
 | lifetime rewards, epochs proposed, cadence | `epoch_summaries` |
 | bond / withdrawal history | `octra_transactionsByEpoch` |
 | deployed commit | `octra_runtimeVersion` |
-| OCT/USD price | `octra_programCall` on the oracle program: `get_price("oct-usd", 60)` |
+| OCT/USD price | `octra_programCall` on the oracle program: `get_price("oct-usd", 60)`, `get_last_update_epoch("oct-usd")`, `get_submission_state("oct-usd", <address>)` |
 
 `epoch_summaries` takes up to 100 epoch ids and returns `finalized_by`,
 `finalized_at` and `reward_recipients`. Host metrics come from `/proc` and
-`statvfs`. The oracle is a program, not a circle: `get_price(pair, ttl)` answers
-only while its quote is younger than `ttl` epochs (capped at 60); a revert means
-a stale quote. Membership and enrollment views exist only on the local RPC,
-which must stay private to the backend.
+`statvfs`. Membership and enrollment views exist only on the local RPC, which
+must stay private to the backend.
+
+**The oracle program.** `PriceLedger` (owner Arkenstone Labs, source and AML
+report readable with `octra_programSource` / `octra_programAbi`) keeps one
+quote per pair: `oct-usd`, exponent −8, source `oct-usd-dex-1` (revision 2; the
+constructor had `oct-usd-1`). Its signers republish a quote every few epochs
+(~10 s). `get_price(pair, ttl)` answers only while `gate ≥ 0`, `quote_epoch ≥
+gate`, the stored quote was priced under the current source revision, and
+`epoch − quote_epoch ≤ ttl` (capped at 60 ≈ 3 min at today's ~2.8 s epoch);
+`quote_epoch` is the epoch the price is quoted for and `update_epoch` the epoch
+it was finalized. A failed read is a bare revert, so the price sampler also
+reads `get_submission_state(pair, address)` — source, exponent, source and
+membership versions, gate, solo, recovering, visible, quote_epoch, quorum,
+seats, signers — and puts the result in `price.oracle`, with `price.status` one
+of `ok`, `stale`, `paused` (`gate < 0`: owner paused the feed), `suspended`
+(`gate > 0` and the stored quote is older than the gate: what an unpause or a
+signer-set activation leaves behind), `requote` (source revision changed),
+`recovering` (signer recovery in flight) or `unknown`. Anything but `ok` keeps
+the last price, dims the ticker, and the tooltip says which it is.
+
+The program starts in **solo mode** (1 signer, quorum 1, owner-only
+governance) and is built to move to a sealed 3-signer / quorum-2 set through
+`propose_transition` → two accepts → `activate_transition`, which bumps the
+membership version and sets `gate = epoch + 1`, so reads are suspended until
+the new quorum posts a fresh quote. The ticker shows the signer model in its
+tooltip ("1 of 1 signer (solo)" → "2 of 3 signers").

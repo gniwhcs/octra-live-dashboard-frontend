@@ -119,7 +119,7 @@
         <div><dt>local node / public rpc</dt><dd>which RPC these numbers came from: this node's own, or the public fallback.</dd></div>
         <div><dt>memory / disk</dt><dd>usage of the host, not of the stake; percentages are of total, the absolute figure is in the line.</dd></div>
         <div><dt>node uptime / host</dt><dd>octra-node service uptime with host uptime beside it; the line under counts restarts over 24 h and 7 d.</dd></div>
-        <div><dt>price ticker</dt><dd>OCT in USD from the Arkenstone oracle (pair <code>oct-usd</code>), posted on-chain every 15 s; older than five minutes it is dimmed.</dd></div>
+        <div><dt>price ticker</dt><dd>OCT in USD read from the Arkenstone Labs oracle program on mainnet (pair <code>oct-usd</code>, exponent −8, source <code>oct-usd-dex-1</code>). Its signers republish a quote every few epochs (~10 s) and <code>get_price</code> answers only while the quote is under 60 epochs old (~3 min). Today the program runs with one signer (solo, quorum 1, the bootstrap seat); its owner can pause it or move it to a 2-of-3 signer set, which suspends reads until a fresh quote lands. When the quote is stale, paused or suspended the ticker dims and its tooltip says which.</dd></div>
         <div><dt>proposing / prevoting / precommitting</dt><dd>the step the epoch is in; the tally counts the votes seen so far for it.</dd></div>
         <div><dt>quorum</dt><dd>validators whose combined weight can finalize an epoch: two thirds of stake.</dd></div>
         <div><dt>rank trend</dt><dd>this node's place in /performance, half-hourly for a week; dashed = its 4 h average, lower is better.</dd></div>
@@ -139,7 +139,7 @@
       <span><a class="repo-link" href="https://github.com/gniwhcs/octra-live-dashboard-frontend" target="_blank" rel="noopener">frontend source</a></span>
     </footer>
   </main>
-  <script src="static/common.js?v=19"></script>
+  <script src="static/common.js?v=20"></script>
   <script src="static/script.js?v=66"></script>
   <script src="static/anim.js?v=2"></script>
 </body>
