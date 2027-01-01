@@ -206,6 +206,15 @@ gives it that many. Set-wide numbers stay on the base window. Per row,
 `measured_epochs` says which window was used; history recorded before the rule
 changed is filtered by `performance-evidence.json`.
 
+**Inactive validators.** A validator bonded before the base window with no
+seal at all in the widest measurement window (24,000 epochs, ≈ 28 h) is marked
+`inactive`: it is in the active set and holds weight, but it is not working.
+Both pages show it the same way (red `INACTIVE` chip, greyed row, score `—` on
+/performance), and its weight still counts in the concentration figures on
+/decentralization, while its seals do not. On /performance it is kept out of
+the score statistics (`summary.scored_validators` is the denominator,
+`summary.inactive` the count).
+
 **Validator categories.** `bootstrap` marks the chain's opening validator set:
 the addresses in the official node repo's `config/network.env`
 (`OCTRA_VALIDATORS`), only when the file describes this chain and the on-chain

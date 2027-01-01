@@ -147,6 +147,9 @@ ticker once `updated_at` is more than five minutes behind.
   "summary": {
     "median_score": 93.6, "mean_score": 85.7, "p25_score": 86.2, "p75_score": 95.3,
     "median_efficiency_pct": 103.6, "median_raw_score": 90.8,
+    // the score figures describe the validators that are working:
+    // healthy + degraded + at_risk == scored_validators
+    "scored_validators": 40, "inactive": 0,
     "healthy": 31, "degraded": 6, "at_risk": 3, "stale": 5,
     "new_validators": 0, "established_validators": 40, "low_confidence": 27,
     "extended_validators": 31,
@@ -167,6 +170,7 @@ ticker once `updated_at` is more than five minutes behind.
       "rewards_raw": 10536, "rewards_proposer_raw": 10536, "rewards_share_raw": 0,
       "availability": 1.0, "recency": 1.0, "consistency": 1.0, "throughput": 1.0,
       "consistency_baseline": 0.865, "confidence": 0.908, "low_confidence": false,
+      "inactive": false,                 // no seal in the widest window; see below
       "raw_score": 100.0, "score": 99.7, "rank": 1
     }
   ],
@@ -194,7 +198,18 @@ then the optimistic excess over the field median is shrunk by sample size
     score = raw − (1 − sealed / (sealed + 25)) · max(0, raw − median(raw))
 
 Equal scores break by `confidence` (0.75 or below flags `low_confidence`, i.e.
-under ~30 seals). `expected` integrates the weight each validator actually held
+under ~30 seals). A row is `inactive` when it is bonded before the base window
+and has not sealed a single epoch in the widest measurement window (24,000
+epochs, ≈ 28 h): it is in the active set and holds weight, but it is not
+working. Its own window says nothing about that — a low-weight validator's base
+2,000 epochs can hold zero expected seals while its extended window holds
+dozens — so the widest window is the test, on this page and on
+`/api/decentralization` alike. Inactive rows keep their `score` (0.0) and rank
+at the bottom, the page prints — instead of the score, and they are left out of
+the score statistics (`median_score`, `mean_score`, `p25_score`, `p75_score`,
+`median_efficiency_pct`, `median_raw_score`, the shrink baseline,
+`healthy`/`degraded`/`at_risk`, `stale`, `low_confidence`) and counted in
+`summary.inactive` instead. `expected` integrates the weight each validator actually held
 in each epoch of its window (bond history from `octra_transactionsByEpoch`), so
 a mid-window bond is not scored as missed seals. The window is per validator: a
 row whose expected seals over the base 2,000 epochs fall under
@@ -237,8 +252,13 @@ validator share). Details and rationale: [design-notes.md](design-notes.md).
   "owners": [                           // stake ranking, one row per validator
     { "rank": 1, "address": "oct…", "label": "", "category": "bootstrap",
       "weight": 550000.0, "share_pct": 9.99, "cumulative_pct": 9.99,
-      "bonded_epoch": 2632988, "seals": 187, "seal_share_pct": 9.55 }
+      "bonded_epoch": 2632988, "seals": 187, "seal_share_pct": 9.55,
+      "inactive": false }                // same rule as /api/performance
   ],
+  // validators that hold weight but sealed nothing in the widest window: the
+  // weight-based figures (hhi, nakamoto, top_shares, buckets, gini) count
+  // their bond, the seal-based ones (nakamoto_seals, seal_share_pct) do not
+  "inactive": { "count": 0, "share_pct": 0.0, "seal_share_pct": 0.0, "addresses": [] },
   "cumulative": [ { "k": 1, "pct": 9.991 } ],        // top-k cumulative weight %
   "lorenz":     [ { "x": 0.0, "y": 0.0 } ],          // bottom-x % → weight %
   "buckets":    [ { "label": "< 20k", "lo": 0, "hi": 20000, "count": 16, "share_pct": 2.97 } ],
