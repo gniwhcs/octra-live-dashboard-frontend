@@ -26,7 +26,8 @@ read-only Python backend that serves it.
   ranking table, chart of the stacked components, glossary.
 - **`/decentralization`** — HHI, Gini, Nakamoto ⅓ ½ ⅔, top-k shares, cumulative
   weight and Lorenz charts, 7-day trend, stake-size histogram, cross-chain
-  comparison (nakaflow.io, mempool.space), sortable weight table.
+  comparison (nakaflow.io for PoS chains; mempool.space, litecoinspace.org and
+  zecblock.com for PoW mining pools), sortable weight table.
 - **`/octranomics`** — supply against the 1B cap (one grid of cells), horizon
   chart, market cap history, reward pot and network apr, reward ladder, fee
   ladder, glossary.
@@ -175,6 +176,8 @@ python3 -u server.py
 | `OCTRA_DASH_BONDED_FEED` | `https://octrascan.io/net_state.json` | registry feed for `bonded_epoch` |
 | `OCTRA_DASH_NAKAFLOW_URL` | `https://nakaflow.io/` | cross-chain comparison source |
 | `OCTRA_DASH_BTC_POOLS_URL` | `https://mempool.space/api/v1/mining/pools/1w` | Bitcoin mining-pool row |
+| `OCTRA_DASH_LTC_POOLS_URL` | `https://litecoinspace.org/api/v1/mining/pools/1w` | Litecoin mining-pool row |
+| `OCTRA_DASH_ZEC_POOLS_URL` | `https://api.zecblock.com/v1/mining/hashrate-share?period=7d` | Zcash mining-pool row |
 | `OCTRA_DASH_ORACLE_PROGRAM` / `_PAIR` | Arkenstone program / `oct-usd` | OCT/USD ticker source |
 
 **Endpoints** — GET only: the pages, `/api/snapshot`, `/api/performance`,

@@ -278,19 +278,27 @@ validator share). Details and rationale: [design-notes.md](design-notes.md).
   "new_validators": 0, "scheduled": { "activate_epoch": "2845110", "count": 40 },
   "comparison": {                       // other-chain context, cached 30 min
     "metric": "nakamoto 1/3",
-    "source": "nakaflow.io (Chainflow Nakamoto Coefficient Tracker)",
+    "source": "nakaflow.io (Chainflow, PoS) · mempool.space, litecoinspace.org, zecblock.com (PoW pools)",
     "chains": [ { "name": "Avalanche", "nakamoto": 25, "kind": "major" },
                 { "name": "Namada", "nakamoto": 4, "kind": "privacy" },
                 { "name": "Bitcoin", "nakamoto": 2, "kind": "pow",
                   "note": "mining pools · 16 pools · 895 blocks" },
+                { "name": "Zcash", "nakamoto": 2, "kind": "pow",
+                  "note": "mining pools · 18 pools · 26575 blocks" },
+                { "name": "Litecoin", "nakamoto": 1, "kind": "pow",
+                  "note": "mining pools · 18 pools · 2610 blocks" },
                 { "name": "Octra", "nakamoto": 4, "kind": "octra" } ],
-    "octra_rank": 17, "total": 23, "beats": 7, "median_other": 9
+    "octra_rank": 15, "total": 25, "beats": 8, "median_other": 8
   }
 }
 ```
 
 `kind` is `major`, `privacy`, `pow` or `octra`; chain names and pool notes are
-third-party text and must be kept short and plain. `history` keeps one point per
+third-party text and must be kept short and plain. PoW rows count mining pools,
+not validators: each is the fewest pools holding >1/3 of the source's 1-week
+blocks (`pools[].blockCount` for Bitcoin/Litecoin; Zcash's daily pool-share
+series weighted by that day's block count). Sources are polled together and
+cached 30 min; a source that fails drops only its own chain. `history` keeps one point per
 30 min for 7 days; the trend chart hides itself until there are two samples.
 Nothing on the page reads `nakamoto_seals`, `scheduled`, `oldest` or `operators`
 today — they are shipped for other consumers.

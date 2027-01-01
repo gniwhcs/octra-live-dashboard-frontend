@@ -2397,41 +2397,88 @@ def _compare_kind(name):
     return None
 
 
-BTC_POOLS_URL = os.environ.get("OCTRA_DASH_BTC_POOLS_URL", "https://mempool.space/api/v1/mining/pools/1w")
-_BTC = {"value": None, "at": 0.0, "lock": threading.Lock()}
+# PoW chains in the comparison chart: mining-pool concentration, from public
+# block or pool APIs. Each row counts pools, not validators, so the chart
+# labels it "mining pools". Add a chain here to add a row.
+POW_SOURCES = (
+    {"name": "Bitcoin",
+     "url": os.environ.get("OCTRA_DASH_BTC_POOLS_URL", "https://mempool.space/api/v1/mining/pools/1w"),
+     "shape": "pools"},
+    {"name": "Litecoin",
+     "url": os.environ.get("OCTRA_DASH_LTC_POOLS_URL", "https://litecoinspace.org/api/v1/mining/pools/1w"),
+     "shape": "pools"},
+    {"name": "Zcash",
+     "url": os.environ.get("OCTRA_DASH_ZEC_POOLS_URL", "https://api.zecblock.com/v1/mining/hashrate-share?period=7d"),
+     "shape": "series"},
+)
+_POW = {"value": None, "at": 0.0, "lock": threading.Lock()}
 
 
-def bitcoin_row():
-    """Bitcoin's Nakamoto coefficient by mining pool (mempool.space, 1 week of
-    blocks). Counted in pools, not validators - labelled kind "pow"."""
+def _pool_counts(shape, data):
+    """[(blocks, pool name)] for one chain, from its source's answer.
+
+    "pools" is mempool.space's shape: pools[].blockCount blocks in the window.
+    "series" is a daily pool-share series (Zcash): each day's shares are
+    weighted by that day's block count, so a quiet day does not weigh as much
+    as a busy one."""
+    if shape == "pools":
+        counts = []
+        for p in (data.get("pools") or []):
+            if not isinstance(p, dict):
+                continue
+            try:
+                counts.append((int(p.get("blockCount") or 0), _clean_text(p.get("name") or "unknown", 40)))
+            except (TypeError, ValueError):
+                continue
+    else:
+        agg = {}
+        series = (data.get("data") or {}).get("series") or [] if isinstance(data, dict) else []
+        for day in series:
+            if not isinstance(day, dict):
+                continue
+            total = day.get("totalBlocks") or 0
+            for name, share in (day.get("pools") or {}).items():
+                if isinstance(share, (int, float)):
+                    agg[name] = agg.get(name, 0.0) + share * total
+        counts = [(c, _clean_text(n or "unknown", 40)) for n, c in agg.items()]
+    return [(c, n) for c, n in counts if c > 0 and n]
+
+
+def pow_rows():
+    """Nakamoto coefficients for the PoW chains in the comparison, counted by
+    mining pool over the source's window (1 week for both shapes), cached 30
+    minutes. A source that fails is left out for the round; the rest stay."""
     now = time.monotonic()
-    with _BTC["lock"]:
-        if _BTC["value"] and now - _BTC["at"] < 1800:
-            return _BTC["value"]
-    row = None
-    try:
-        req = urllib.request.Request(BTC_POOLS_URL, headers={"User-Agent": "octra-dashboard/1.0"})
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            data = json.loads(resp.read().decode("utf-8", "replace"))
-        pools = sorted(((p.get("blockCount") or 0, p.get("name") or "?")
-                        for p in (data.get("pools") or [])), reverse=True)
-        total = sum(c for c, _ in pools)
-        if total > 0:
-            def k(f):
-                acc = 0
-                for i, (c, _) in enumerate(pools, 1):
-                    acc += c
-                    if acc > total * f:
-                        return i
-                return len(pools)
-            row = {"name": "Bitcoin", "nakamoto": k(1 / 3), "kind": "pow",
-                   "note": _clean_text("mining pools · " + str(len(pools)) + " pools · " + str(total) + " blocks", 80)}
-    except Exception:  # noqa: BLE001
-        row = None
-    with _BTC["lock"]:
-        _BTC["value"] = row
-        _BTC["at"] = now
-    return row
+    with _POW["lock"]:
+        if _POW["value"] is not None and now - _POW["at"] < 1800:
+            return _POW["value"]
+    rows = []
+    for src in POW_SOURCES:
+        try:
+            req = urllib.request.Request(src["url"], headers={"User-Agent": "octra-dashboard/1.0"})
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+            pools = sorted(_pool_counts(src["shape"], data), reverse=True)
+            total = sum(c for c, _ in pools)
+            if total <= 0:
+                continue
+            acc = 0.0
+            need = total / 3.0
+            nak = len(pools)
+            for i, (c, _) in enumerate(pools, 1):
+                acc += c
+                if acc > need:
+                    nak = i
+                    break
+            rows.append({"name": src["name"], "nakamoto": nak, "kind": "pow",
+                         "note": _clean_text("mining pools · " + str(len(pools)) + " pools · "
+                                             + str(int(round(total))) + " blocks", 80)})
+        except Exception:  # noqa: BLE001
+            continue
+    with _POW["lock"]:
+        _POW["value"] = rows
+        _POW["at"] = now
+    return rows
 
 
 def other_chains():
@@ -2731,10 +2778,7 @@ def build_decentralization():
     cadence_seconds = round(_median([b - a for a, b in zip(_times, _times[1:]) if b > a]) or 4.4, 2)
 
     top = lambda count: round(sum(shares[:count]) * 100, 2)
-    others = other_chains()
-    btc = bitcoin_row()
-    if btc:
-        others = others + [btc]
+    others = other_chains() + pow_rows()
     mine = nakamoto(1 / 3)
     combined = sorted(others + [{"name": "Octra", "nakamoto": mine, "octra": True, "kind": "octra"}],
                       key=lambda r: (-r["nakamoto"], r["name"]))
@@ -2742,7 +2786,7 @@ def build_decentralization():
     return {
         "comparison": {
             "metric": "nakamoto 1/3",
-            "source": "nakaflow.io (Chainflow Nakamoto Coefficient Tracker)",
+            "source": "nakaflow.io (Chainflow, PoS) · mempool.space, litecoinspace.org, zecblock.com (PoW pools)",
             "chains": combined,
             "octra_rank": next(i for i, r in enumerate(combined, 1) if r.get("octra")),
             "total": len(combined),

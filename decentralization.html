@@ -117,7 +117,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-title"><div><span>comparison with other chains</span><small id="cmpsub">Nakamoto coefficient (validators needed for &gt;⅓ of stake — <b>higher = more decentralised</b>) · only major proof-of-stake chains, privacy chains and Bitcoin (mining pools, PoW) · Octra highlighted · sources nakaflow.io, mempool.space</small></div></div>
+    <div class="panel-title"><div><span>comparison with other chains</span><small id="cmpsub">Nakamoto coefficient (validators needed for &gt;⅓ of stake — <b>higher = more decentralised</b>) · major proof-of-stake chains, privacy chains and proof-of-work chains (counted in mining pools) · Octra highlighted · sources nakaflow.io, mempool.space, litecoinspace.org, zecblock.com</small></div></div>
     <div class="panel-body">
       <div class="cmpsum" id="cmpsummary"></div>
       <div class="legend"><span><i class="c-orange"></i>Octra</span><span><i class="c-lilac"></i>other chains</span><span><i class="c-slate"></i>mining pools (PoW)</span></div>
@@ -365,7 +365,7 @@ function renderComparison() {
     + ', <b>' + fmtInt(easier) + '</b> ' + (easier === 1 ? 'needs' : 'need') + ' fewer'
     + (tied ? ', <b>' + fmtInt(tied) + '</b> tied' : '')
     + ' \u00b7 the other ' + fmtInt(c.total - 1) + ' sit at a median of <b>' + fmtInt(c.median_other) + '</b>'
-    + ' · Bitcoin\'s row counts mining pools, not validators';
+    + ' · PoW rows count mining pools, not validators';
   document.querySelectorAll('.cmpsort button').forEach(b => {
     b.classList.toggle('on', CMP_BUTTON_ORDER[b.dataset.cmp] === CMP_SORT.order);
   });
