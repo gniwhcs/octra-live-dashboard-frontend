@@ -77,7 +77,7 @@
   </section>
 
   <section class="panel">
-    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>active set ranked by composite score · bar = raw score (0–100) in its four components · dark marker = score after shrink (25-seal prior) · ties by confidence · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator · <b style="color:#696969">low confidence</b> = under 75% · <span id="inactivekey" hidden><b style="color:#bc0019">INACTIVE</b> = in the set, not working (no seal)</span> · terms in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
+    <div class="panel-title rankhead"><div><span>performance ranking &amp; score components</span><small>active set ranked by composite score · bar = raw score (0–100) in its four components · dark marker = score after shrink (25-seal prior) · ties by confidence · <b style="color:#b35c00">SCHNODE</b> = this validator · <b style="color:#111">NEW</b> = bonded inside the 2,000-epoch window · <b style="color:#0f6f6f">BOOTSTRAP</b> = opening validator set · <b style="color:#6a2fb5">OCTUSSY</b> = Pack's validator · <b style="color:#696969">low confidence</b> = under 75% · <span id="inactivekey" hidden><b style="color:#bc0019">INACTIVE</b> = in the set, no seal for 10 expected intervals (2,000 epochs or more)</span> · terms in the glossary below</small></div><span id="bootlegend" class="bootlegend" hidden></span></div></div>
     <div class="panel-body">
       <div class="legend"><span><i></i>availability 45%</span><span><i class="c-blue2"></i>recency 20%</span><span><i class="c-good"></i>consistency 20%</span><span><i class="c-warn"></i>throughput 15%</span><span><i class="mark"></i>composite score (after shrink)</span><span><i class="guide"></i>healthy threshold 80</span><span><i class="guide c-good"></i><span id="baselegend">consistency baseline 86.5% of gaps within 2× → reads 1.0</span></span></div>
       <div class="chart" id="chart" role="img" aria-label="Validator performance ranking with score components"></div>
@@ -127,7 +127,7 @@
       <div><dt>expected gap</dt><dd>mean gap between seals its stake implies, 1 ÷ share of stake; consistency and stale test 2× it.</dd></div>
       <div><dt>exposed</dt><dd>epochs inside its own window this validator was in the set for; expected counts those only, and the window differs per validator.</dd></div>
       <div><dt>healthy threshold 80</dt><dd>score ≥ 80, this dashboard's convention for healthy (degraded 60 to 79.9, at risk below 60), not a chain rule.</dd></div>
-      <div><dt>inactive</dt><dd>in the active set and bonded, but not one seal in the widest measurement window (24,000 epochs): the row is greyed, its score reads — and it is counted apart, not in the score statistics.</dd></div>
+      <div><dt>inactive</dt><dd>in the active set, but no seal for far longer than its weight allows: 10 expected intervals without one — some 2,000 epochs (~2 h) for a 550k validator, ~6,600 (~6 h) for a 10k one, never more than 24,000. The row is greyed, its score and rank read — and it is counted apart, not in the score statistics. A validator is not judged for its first 2,000 epochs in the active set: it cannot have sealed before it joined.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
       <div><dt>rank movement</dt><dd>▲ / ▼ against the half-hourly sample nearest six hours ago; the window rolls, so a place or two is noise.</dd></div>
       <div><dt>raw score</dt><dd>the four-component total before the shrink; the dark marker is the shrunk score.</dd></div>
@@ -282,13 +282,18 @@ function render(D) {
   // the INACTIVE key only appears in the description when the set has one
   const ik = $('inactivekey');
   if (ik) ik.hidden = !((D.summary || {}).inactive > 0);
-  // the span the inactive test looks back over, as the server measured it
+  // the span the inactive test looks back over, as the server measured it:
+  // per validator (long enough for 10 expected seals of its weight)
   const inw = (D.window && D.window.inactive_epochs) || (D.window && D.window.evidence_max_epochs) || 24000;
+  const inK = (D.window && D.window.inactive_expected_seals) || 10;
+  const inWin = r => (r && r.inactive_window) || inw;
+  const inWhy = r => 'inactive: no seal in ' + fmtInt(inWin(r)) + ' epochs, about '
+    + fmtInt(inK) + ' expected seals for its weight';
   const nameCell = r => {
     const own = r.address === D.own_address;
     const label = esc(own ? (r.label || D.own_label || 'own') : r.address.slice(0, 10) + '…');
     const tag = r.is_new ? '<span class="chip new">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
-    const off = r.inactive ? '<span class="chip inactive" title="no seal in ' + fmtInt(inw) + ' epochs">INACTIVE</span>' : '';
+    const off = r.inactive ? '<span class="chip inactive" title="' + esc(inWhy(r)) + '">INACTIVE</span>' : '';
     // the low-confidence chip belongs to the table (it has a confidence column);
     // repeating 28 identical chips in the chart is noise, so it stays out here
     // an inactive row has no rank (no score to rank it by): the list shows a
@@ -320,18 +325,21 @@ function render(D) {
       return val > 0 ? '<span class="seg" style="width:' + val.toFixed(1) + '%;background:' + col + '"></span>' : '';
     }).join('');
     const scorePos = Math.max(0, Math.min(100, r.score));
-    const tip = (r.inactive ? 'inactive: no seal in ' + fmtInt(inw) + ' epochs · ' : '')
-      + 'availability ' + fmt(r.availability * 100, 1) + '% · recency ' + fmt(r.recency * 100, 1)
+    // an inactive row has no score, so it gets no bar either: the components
+    // it did score earlier in its window must not read as a health bar
+    const tip = r.inactive
+      ? inWhy(r) + ' — no score, so the bar stays empty'
+      : 'availability ' + fmt(r.availability * 100, 1) + '% · recency ' + fmt(r.recency * 100, 1)
       + '% · consistency ' + fmt(r.consistency * 100, 1) + '% · throughput ' + fmt(r.throughput * 100, 1)
       + '% → raw score ' + fmt(r.raw_score, 1) + ', shrunk ' + fmt(r.score, 1)
       + ' · bar length is the raw total, the marker is the final score';
     return '<div class="crow' + (own ? ' own' : '') + (r.is_new && !own ? ' isnewrow' : '') + (r.inactive ? ' inactiverow' : '') + '">' +
       nameCell(r) +
-      '<span class="ctrack" title="' + tip + '">' + gridlines + baseMark + segs +
-        (r.inactive ? '' : '<span class="cmark" style="left:' + scorePos.toFixed(1) + '%"></span>') +
+      '<span class="ctrack" title="' + tip + '">' + gridlines + baseMark + (r.inactive ? '' : segs +
+        '<span class="cmark" style="left:' + scorePos.toFixed(1) + '%"></span>') +
       '</span>' +
       (r.inactive
-        ? '<span class="cnum" title="inactive: no seal in ' + fmtInt(inw) + ' epochs">—</span>'
+        ? '<span class="cnum" title="' + esc(inWhy(r)) + '">—</span>'
         : '<span class="cnum" style="color:' + scoreColor(r.score) + '" title="composite score (shrunk from ' + fmt(r.raw_score, 1) + ')">' + fmt(r.score, 1) + '</span>') +
       '</div>';
   }).join('');
@@ -377,7 +385,9 @@ function detailGrid(r) {
     ['bonded epoch', r.bonded_epoch == null ? '—' : fmtInt(r.bonded_epoch)],
     ['exposed', fmtInt(r.epochs_in_window) + ' of ' + fmtInt(r.measured_epochs) + ' epochs'
       + (r.window_extended ? ' (window extended)' : '')],
-    ['raw score', fmt(r.raw_score, 1) + ' → ' + fmt(r.score, 1)],
+    // an inactive row has no score, and a raw one would only invite reading it
+    r.inactive ? ['score', 'inactive — no seal in ' + fmtInt(r.inactive_window || 0) + ' epochs, not scored']
+      : ['raw score', fmt(r.raw_score, 1) + ' → ' + fmt(r.score, 1)],
     ['weight share', fmt(r.share_pct, 2) + '%'],
     ['last seal', (r.last_sealed_epoch == null ? '—' : fmtInt(r.last_sealed_epoch)) + ' (' + fmtInt(r.epochs_since) + ' epochs ago)'],
     ['expected gap', fmt(r.expected_gap, 1) + ' epochs'],
@@ -426,7 +436,7 @@ function renderTable() {
     const b = base[r.address];
     // inactive: no score, so no rank, and no movement to report
     if (r._rank == null) {
-      const w = (D.window && D.window.inactive_epochs) || 24000;
+      const w = r.inactive_window || (D.window && D.window.inactive_epochs) || 24000;
       return '<span title="inactive: no seal in ' + fmtInt(w) + ' epochs, so there is no score and no rank">—</span>';
     }
     if (!b || b.rank == null || b.rank === r._rank) return String(r._rank);
@@ -452,6 +462,10 @@ function renderTable() {
   const shown = TABLE_ALL ? R
     : R.slice(0, MORE_LIMIT).concat(R.slice(MORE_LIMIT).filter(r => r.inactive));
   const inw = (D.window && D.window.inactive_epochs) || (D.window && D.window.evidence_max_epochs) || 24000;
+  const inK = (D.window && D.window.inactive_expected_seals) || 10;
+  const inWin = r => (r && r.inactive_window) || inw;
+  const inWhy = r => 'inactive: no seal in ' + fmtInt(inWin(r)) + ' epochs, about '
+    + fmtInt(inK) + ' expected seals for its weight';
   $('tbody').innerHTML = shown.map(r => {
     // efficiency bar is capped at 200%: at 5–15 seals the ratio swings to 0–170%
     // and an uncapped bar just says "very noisy" in bar-shaped form
@@ -460,7 +474,7 @@ function renderTable() {
     const chip = r.label ? '<span class="chip' + (own ? ' own' : '') + '">' + esc(r.label) + '</span>' : '';
     const cat = catChip(r, own ? ' own' : '');
     const newTag = r.is_new ? '<span class="chip new' + (own ? ' own' : '') + '" title="bonded epoch ' + fmtInt(r.bonded_epoch) + ' \u00b7 exposed to ' + fmtInt(r.epochs_in_window) + ' of ' + fmtInt(r.measured_epochs) + ' epochs">NEW \u00b7 ' + fmtInt(r.epochs_in_window) + ' epochs</span>' : '';
-    const inactiveTag = r.inactive ? '<span class="chip inactive" title="in the set and bonded, but no seal in ' + fmtInt(inw) + ' epochs">INACTIVE</span>' : '';
+    const inactiveTag = r.inactive ? '<span class="chip inactive" title="in the set, ' + esc(inWhy(r).replace(/^inactive: /, '')) + '">INACTIVE</span>' : '';
     // the address, the chips beside it, kept in separate spans so that a narrow
     // table can wrap the chips below the address without breaking the address
     // itself at its ellipsis
@@ -477,7 +491,7 @@ function renderTable() {
       + (shareZero ? ' — the share payout settles roughly daily and none landed in this window' : '');
     const rowCls = [own ? 'own' : '', (!own && r.is_new) ? 'newrow' : '', r.inactive ? 'inactiverow' : '', open ? 'openrow' : ''].filter(Boolean).join(' ');
     const scoreTd = r.inactive
-      ? '<td class="n" data-label="score" title="inactive: no seal in ' + fmtInt(inw) + ' epochs, so there is no score to read">—</td>'
+      ? '<td class="n" data-label="score" title="' + esc(inWhy(r)) + ', so there is no score to read">—</td>'
       : '<td class="n" data-label="score" title="raw ' + fmt(r.raw_score, 1) + ', excess over the median shrunk (25-seal prior) · confidence ' + fmt(r.confidence * 100, 1) + '%" style="color:' + scoreColor(r.score) + ';font-weight:500">' + fmt(r.score, 1) + '</td>';
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '')
       + ' data-addr="' + esc(r.address) + '" title="' + detail + '">' +

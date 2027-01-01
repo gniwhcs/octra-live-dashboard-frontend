@@ -145,7 +145,9 @@ ticker once `updated_at` is more than five minutes behind.
     "evidence_since": 1798504518         // unix time the rule took effect; null when off
   },
   "window": { "epochs": 2000, "first": 2843110, "last": 2845109, "hours": 2.4,
-              "inactive_epochs": 24000 },   // span the inactive test looks back over
+              "inactive_epochs": 24000,     // cap on the inactive look-back
+              "inactive_min_epochs": 2000,  // floor: one base window in the active set
+              "inactive_expected_seals": 10.0 },  // expected seals the span must hold
   "summary": {
     "median_score": 93.6, "mean_score": 85.7, "p25_score": 86.2, "p75_score": 95.3,
     "median_efficiency_pct": 103.6, "median_raw_score": 90.8,
@@ -172,7 +174,8 @@ ticker once `updated_at` is more than five minutes behind.
       "rewards_raw": 10536, "rewards_proposer_raw": 10536, "rewards_share_raw": 0,
       "availability": 1.0, "recency": 1.0, "consistency": 1.0, "throughput": 1.0,
       "consistency_baseline": 0.865, "confidence": 0.908, "low_confidence": false,
-      "inactive": false,                 // no seal in the widest window; see below
+      // inactive: no seal for `inactive_window` epochs, see below
+      "inactive": false, "inactive_window": 2000, "tenure_epochs": null,
       "raw_score": 100.0, "score": 99.7, "rank": 1   // rank is null while inactive
     }
   ],
@@ -200,16 +203,26 @@ then the optimistic excess over the field median is shrunk by sample size
     score = raw − (1 − sealed / (sealed + 25)) · max(0, raw − median(raw))
 
 Equal scores break by `confidence` (0.75 or below flags `low_confidence`, i.e.
-under ~30 seals). A row is `inactive` when it is bonded before the base window
-and has not sealed a single epoch in the widest measurement window (24,000
-epochs, ≈ 28 h): it is in the active set and holds weight, but it is not
-working. Its own window says nothing about that — a low-weight validator's base
-2,000 epochs can hold zero expected seals while its extended window holds
-dozens — so the widest window is the test, on this page and on
-`/api/decentralization` alike. A validator whose bond age is unknown (no row in
-the registry feed) is only inactive when the epoch index shows it sealing
-before that window — a freshly bonded validator that has not sealed yet is left
-alone. Inactive rows keep `score` 0.0, carry `rank: null` and sort to the
+under ~30 seals). A row is `inactive` when it is in the active set and has
+sealed nothing for far longer than its weight allows: epochs since its last
+seal (`last_epoch − last_sealed_epoch`, read from the epoch index over the
+24,000-epoch look-back) at or past `inactive_window`, where
+
+    inactive_window = clamp(round(inactive_expected_seals × total_weight ÷ weight),
+                            inactive_min_epochs, inactive_epochs)
+
+— 10 expected seals, 2,000 epochs at the floor, 24,000 at the cap. A 550k
+validator that has not sealed for 2,000 epochs (~1.9 h, ~160 expected seals)
+reads inactive; a 10k one gets ~6,600 (~6 h, 10 expected seals, a zero there is
+e^-10 by chance); a validator that sealed once inside its span is slow, not
+inactive — the score says how slow. It is not judged for its first
+`inactive_min_epochs` in the active set (`tenure_epochs` below that is the
+grace period; a validator cannot have sealed before it joined) nor while
+`is_new`, and the same test runs on this page and on `/api/decentralization`.
+`tenure_epochs` is `last_epoch − admitted + 1` where `admitted` is the epoch
+the validator entered the active set (`set-tenure.json`, dated from the chain's
+`scheduled.activate_epoch`); it is `null` when unknown, and unknown tenure
+passes the gate. Inactive rows keep `score` 0.0, carry `rank: null` and sort to the
 bottom, the page prints — for the score and the rank, and they are left out of
 the score statistics (`median_score`, `mean_score`, `p25_score`, `p75_score`,
 `median_efficiency_pct`, `median_raw_score`, the shrink baseline,
@@ -258,14 +271,17 @@ validator share). Details and rationale: [design-notes.md](design-notes.md).
     { "rank": 1, "address": "oct…", "label": "", "category": "bootstrap",
       "weight": 550000.0, "share_pct": 9.99, "cumulative_pct": 9.99,
       "bonded_epoch": 2632988, "seals": 187, "seal_share_pct": 9.55,
-      "inactive": false }                // same rule as /api/performance
-                                         // (nick: window_epochs in `inactive` below)
+      "inactive": false,                 // same rule as /api/performance
+      "inactive_window": 2000, "tenure_epochs": null },  // span tested / set age
   ],
-  // validators that hold weight but sealed nothing in the widest window: the
-  // weight-based figures (hhi, nakamoto, top_shares, buckets, gini) count
-  // their bond, the seal-based ones (nakamoto_seals, seal_share_pct) do not
+  // validators that hold weight but have not sealed for longer than their
+  // weight allows (see /api/performance): the weight-based figures (hhi,
+  // nakamoto, top_shares, buckets, gini) count their bond, the seal-based
+  // ones (nakamoto_seals, seal_share_pct) do not
   "inactive": { "count": 0, "share_pct": 0.0, "seal_share_pct": 0.0, "addresses": [],
-                "window_epochs": 24000 },   // span the inactive test looked back over
+                "window_epochs": 24000,     // cap on the look-back (per owner:
+                "min_epochs": 2000,         //   owner.inactive_window)
+                "expected_seals": 10.0 },
   "cumulative": [ { "k": 1, "pct": 9.991 } ],        // top-k cumulative weight %
   "lorenz":     [ { "x": 0.0, "y": 0.0 } ],          // bottom-x % → weight %
   "buckets":    [ { "label": "< 20k", "lo": 0, "hi": 20000, "count": 16, "share_pct": 2.97 } ],

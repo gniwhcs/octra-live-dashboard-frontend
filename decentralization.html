@@ -159,7 +159,7 @@
       <div><dt data-def="bootstrap">bootstrap</dt><dd>opening validator set from <code>OCTRA_VALIDATORS</code> in the repo's <code>config/network.env</code>; who opened the chain, not today's owners.</dd></div>
       <div><dt>gini</dt><dd>inequality across validator weights: 0 = all equal, 1 = one holds everything.</dd></div>
       <div><dt>hhi / hhi norm</dt><dd>Σ share² × 10,000, floored at 10,000 ÷ n; <b>hhi norm</b> rescales from 0 = equal to 1 = one holder.</dd></div>
-      <div><dt>inactive</dt><dd>in the set and bonded, but no seal in the widest measurement window (24,000 epochs): its weight still counts in hhi, nakamoto and the buckets, while its seals read 0.</dd></div>
+      <div><dt>inactive</dt><dd>in the set, but no seal for far longer than its weight allows: 10 expected intervals without one — some 2,000 epochs (~2 h) for a 550k validator, ~6,600 (~6 h) for a 10k one, never more than 24,000; a validator just admitted is not judged for its first 2,000 epochs. Its weight still counts in hhi, nakamoto and the buckets, while its seals read 0.</dd></div>
       <div><dt>lorenz curve</dt><dd>cumulative weight share against validators ordered smallest to largest; sag means concentrated stake.</dd></div>
       <div><dt>nakamoto ⅓ / ½ / ⅔</dt><dd>smallest number of validators whose combined weight exceeds that fraction; higher is more decentralised.</dd></div>
       <div><dt data-def="quorum / f">quorum / f</dt><dd>quorum: the weight that finalizes an epoch, ⅔ of stake. f: how many may be faulty or silent and it still finalizes.</dd></div>
@@ -303,7 +303,7 @@ function render(D) {
         + '</span> = ' + (c.key === 'bootstrap' ? 'opening validator set from the official node config'
           : esc(c.note || ''))).join('')
       + ((D.inactive && D.inactive.count)
-        ? ' \u00b7 <b style="color:#bc0019">INACTIVE</b> = in the set, no seal in ' + fmtInt((D.inactive || {}).window_epochs || 24000) + ' epochs' : '');
+        ? ' \u00b7 <b style="color:#bc0019">INACTIVE</b> = in the set, no seal for ' + fmtInt((D.inactive || {}).expected_seals || 10) + ' expected intervals' : '');
   }
 
   // ---- owners table
@@ -392,10 +392,12 @@ function renderOwners() {
     const nameChip = o.label
       ? '<span class="chip' + (mine ? ' own' : '') + '">' + esc(o.label) + '</span>' : '';
     const star = mine && !o.label ? ' <span class="star">★</span>' : '';
-    // the same span the server tested (the widest measurement window), not the
-    // 2,000-epoch seals column beside it
+    // the span the server tested for THIS owner (long enough for 10 expected
+    // seals of its weight), not the 2,000-epoch seals column beside it
+    const w = o.inactive_window || (D.inactive || {}).window_epochs || 24000;
     const off = o.inactive
-      ? '<span class="chip inactive" title="in the set and bonded, but no seal in ' + fmtInt((D.inactive || {}).window_epochs || 24000) + ' epochs">INACTIVE</span>'
+      ? '<span class="chip inactive" title="in the set, but no seal in ' + fmtInt(w) + ' epochs, about '
+        + fmtInt((D.inactive || {}).expected_seals || 10) + ' expected seals for its weight">INACTIVE</span>'
       : '';
     const rowCls = [mine ? 'own' : '', o.inactive ? 'inactiverow' : ''].filter(Boolean).join(' ');
     return '<tr' + (rowCls ? ' class="' + rowCls + '"' : '') + '>' +

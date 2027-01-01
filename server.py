@@ -229,15 +229,15 @@ def _cache_put(key, value, ttl):
 
 
 def wide_window_seals(idx, last_epoch, span):
-    """{address: seals} over the `span` epochs ending at last_epoch, read from
-    an epoch-index snapshot ({epoch_id: row}).
+    """({address: seals}, {address: last seal epoch}) over the `span` epochs
+    ending at last_epoch, read from an epoch-index snapshot ({epoch_id: row}).
 
-    Both pages use it for one and the same question: has this validator sealed
-    at all in the widest measurement window? A validator that has not is
-    inactive - its own score window (base or extended) says nothing about it,
-    because a low-weight validator's base window can hold zero expected seals
-    while its extended one holds dozens."""
+    Both pages use it for one question: how long ago did this validator last
+    seal an epoch? The count is kept because the inactive test used to be a
+    count (no seal at all in the window) and the look-back still proves a
+    validator with a seal in it is alive."""
     out = {}
+    last = {}
     lo = max(last_epoch - span + 1, 1)
     for eid in range(last_epoch, lo - 1, -1):
         row = idx.get(eid)
@@ -245,27 +245,44 @@ def wide_window_seals(idx, last_epoch, span):
             who = row.get("finalized_by")
             if isinstance(who, str):
                 out[who] = out.get(who, 0) + 1
-    return out
+                if who not in last:
+                    last[who] = eid
+    return out, last
 
 
-def inactive_verdict(idx, last_epoch, wide_seals, addr, bonded_epoch, is_new):
-    """True when this validator is in the active set, bonded, and sealed
-    nothing in the widest measurement window - the one rule both pages use.
+def inactive_span(weight, total_weight):
+    """Epochs a validator of this weight may go without a seal before it is
+    inactive: long enough that a working one produces INACTIVE_EXPECTED_SEALS
+    seals in it, never shorter than one base window and never longer than the
+    epoch-index look-back."""
+    if INACTIVE_EXPECTED_SEALS <= 0:
+        return INACTIVE_WINDOW + 1          # test disabled
+    if weight <= 0 or total_weight <= 0:
+        return INACTIVE_WINDOW
+    span = INACTIVE_EXPECTED_SEALS * total_weight / weight
+    return int(max(INACTIVE_MIN_TENURE, min(INACTIVE_WINDOW, round(span))))
 
-    A validator that bonded inside the base window (is_new) is never inactive:
-    it has not had the time yet. When its bond age is unknown (the registry
-    feed has no row for it) the epoch index decides: an address that sealed
-    before the window was already in the set then, so it is established, while
-    one that never sealed at all may be brand new and is left alone."""
-    if is_new or wide_seals.get(addr, 0) > 0:
+
+def inactive_verdict(since, span, tenure, is_new):
+    """True when this validator is in the active set and not working - the one
+    rule both pages use.
+
+    The clock is the validator's own: epochs since it last sealed (`since`)
+    against the span its weight allows (`span` = inactive_span). A 550k
+    validator that has not sealed for 2,000 epochs (~1.9 h, 160 expected seals)
+    reads inactive; a 10k one gets ~6,600 epochs (~6 h, 10 expected seals). A
+    validator that sealed once inside its span is slow, not inactive - the
+    score is what says how slow.
+
+    `tenure` is the epochs it has been a member of the active set (None when
+    unknown): a validator just admitted cannot have sealed since it joined, so
+    it is not judged for its first base window. `is_new` (bonded inside the
+    base window) is the same grace for a brand-new bond."""
+    if is_new:
         return False
-    if bonded_epoch is not None:
-        return True
-    for eid in range(last_epoch - INACTIVE_WINDOW, 1, -1):
-        row = idx.get(eid)
-        if isinstance(row, dict) and row.get("finalized_by") == addr:
-            return True
-    return False
+    if tenure is not None and tenure < INACTIVE_MIN_TENURE:
+        return False
+    return since >= span
 
 
 def rpc(method, params=None, url=None, timeout=3.0):
@@ -1295,8 +1312,20 @@ PERF_WINDOW = int(os.environ.get("OCTRA_DASH_PERF_WINDOW", "2000"))
 EVIDENCE_SEALS = float(os.environ.get("OCTRA_DASH_EVIDENCE_SEALS", "32"))
 EVIDENCE_MAX_WINDOW = int(os.environ.get("OCTRA_DASH_EVIDENCE_MAX", "24000"))
 # The span the inactive test looks back over: the widest window the evidence
-# extension can use. A validator with no seal in it is inactive, not bad.
+# extension can use, and the longest look-back the epoch index can answer for.
+# It is the ceiling of a per-validator window, not the window itself: see
+# inactive_span().
 INACTIVE_WINDOW = max(EVIDENCE_MAX_WINDOW, PERF_WINDOW)
+# Inactive = in the set and sealed nothing for this many expected intervals.
+# e^-10 is one chance in 22026, so a working validator of any weight is not
+# called inactive by luck; the look-back that holds 10 expected seals is
+# ~6,600 epochs (6 h) for a 10k validator and ~2,000 (the floor, 1.9 h) for a
+# 550k one. Set 0 to disable the test.
+INACTIVE_EXPECTED_SEALS = float(os.environ.get("OCTRA_DASH_INACTIVE_SEALS", "10"))
+# Grace after entering the active set: a validator that has just been admitted
+# cannot have sealed since it joined, so it is not judged for its first base
+# window (about two hours).
+INACTIVE_MIN_TENURE = PERF_WINDOW
 # Allowed measured spans, in epochs back from head. The evidence cut snaps up
 # to the next rung, so a row's window is a stable span with a readable label
 # (2,000 / 4,000 / 8,000 ...) rather than a boundary that creeps by an epoch or
@@ -1491,6 +1520,112 @@ def bonded_epochs():
         return _BONDED["value"]
 
 
+SET_TENURE_FILE = Path(os.environ.get("OCTRA_DASH_SET_TENURE",
+    str(STATE_FILE.with_name("set-tenure.json"))))
+_TENURE = {"value": None, "lock": threading.Lock()}
+
+
+def _save_tenure(state):
+    try:
+        SET_TENURE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = SET_TENURE_FILE.with_suffix(SET_TENURE_FILE.suffix + ".tmp")
+        tmp.write_text(json.dumps(state, separators=(",", ":")))
+        tmp.replace(SET_TENURE_FILE)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def active_set_tenure(proof, head):
+    """address -> epoch it entered the active set (None = it was already a
+    member when this file started, so its age is unknown).
+
+    The chain replaces the active set on a schedule of its own (a new snapshot
+    activates every 16 epochs, about a minute, and the set has been growing
+    validator by validator), and it reports the *next* one in
+    `scheduled.activate_epoch`. Dating the entry from that is what keeps a
+    freshly admitted validator from being called inactive for the epochs it
+    spent outside the set: only epochs as a member count towards its tenure.
+    """
+    addrs = [str(v.get("address")) for v in (proof.get("validators") or [])
+             if isinstance(v, dict) and v.get("address")]
+    sched = proof.get("scheduled") if isinstance(proof.get("scheduled"), dict) else {}
+    sched_addrs = sorted(str(v.get("address")) for v in (sched.get("validators") or [])
+                         if isinstance(v, dict) and v.get("address"))
+    try:
+        sched_at = int(sched.get("activate_epoch"))
+    except (TypeError, ValueError):
+        sched_at = None
+    pending = ({"activate": sched_at, "addresses": sched_addrs}
+               if sched_at is not None and sched_addrs else None)
+    hash_ = proof.get("validator_set_hash")
+    with _TENURE["lock"]:
+        state = _TENURE["value"]
+        if not isinstance(state, dict):
+            try:
+                loaded = json.loads(SET_TENURE_FILE.read_text())
+                state = loaded if isinstance(loaded, dict) else {}
+            except Exception:  # noqa: BLE001
+                state = {}
+        members = state.get("members") if isinstance(state.get("members"), dict) else {}
+        if not members or state.get("hash") != hash_:
+            if not members:
+                # first run: everyone here predates the file, age unknown
+                current = {a: None for a in addrs}
+            else:
+                prev = state.get("scheduled") if isinstance(state.get("scheduled"), dict) else {}
+                when = None
+                if prev and set(prev.get("addresses") or []) == set(addrs):
+                    when = prev.get("activate")
+                if not isinstance(when, int) or when <= 0 or when > head + 64:
+                    when = head
+                current = {a: members.get(a, when) for a in addrs}
+            members = current
+            state = {"hash": hash_, "members": current, "head": head,
+                     "scheduled": pending, "updated": time.time()}
+            _TENURE["value"] = state
+            _save_tenure(state)
+        elif state.get("head") != head or state.get("scheduled") != pending:
+            state = dict(state, head=head, scheduled=pending, updated=time.time())
+            _TENURE["value"] = state
+            _save_tenure(state)
+        return dict(state.get("members") or members)
+
+
+_SET_SNAPSHOT = {"value": None, "at": 0.0, "lock": threading.Lock()}
+
+
+def validator_set_snapshot(fresh=False):
+    """head + the validator-set proof (weights, n, f, quorum, scheduled set),
+    fetched once per sampler cycle and shared by the performance and the
+    decentralisation builders.
+
+    They used to read the set independently every six seconds; the chain
+    activates a new set every 16 epochs (~a minute), so for a few seconds the
+    two pages listed different validators, different n and different quorum.
+    One read per cycle, both payloads."""
+    now = time.monotonic()
+    with _SET_SNAPSHOT["lock"]:
+        value = _SET_SNAPSHOT["value"]
+        if value is not None and not fresh and now - _SET_SNAPSHOT["at"] < 12.0:
+            return value
+    status, _ = try_rpc("node_status", timeout=1.5)
+    source_url = RPC_URL
+    if not isinstance(status, dict) and PUBLIC_RPC_FALLBACK:
+        status, _ = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=2.5)
+        if isinstance(status, dict):
+            source_url = PUBLIC_RPC_FALLBACK
+    status = status if isinstance(status, dict) else {}
+    head = status.get("head_epoch") or status.get("epoch") or 0
+    proof = try_rpc("octra_validatorSetProof", url=source_url, timeout=2.0)[0]
+    if not isinstance(proof, dict) or not head:
+        return None
+    value = {"head": head, "proof": proof, "status": status, "source_url": source_url}
+    with _SET_SNAPSHOT["lock"]:
+        _SET_SNAPSHOT["value"] = value
+        _SET_SNAPSHOT["at"] = time.monotonic()
+    return value
+
+
 WEIGHT_HISTORY_FILE = Path(os.environ.get("OCTRA_DASH_WEIGHT_HISTORY",
     str(STATE_FILE.with_name("weight-history.json"))))
 _WEIGHT_HISTORY = {"value": None, "at": 0.0, "lock": threading.Lock()}
@@ -1654,17 +1789,13 @@ def build_performance():
     better-measured validators rank above lucky small samples; rows whose
     confidence is below LOW_CONFIDENCE are flagged `low_confidence`.
     """
-    status, _ = try_rpc("node_status", timeout=1.5)
-    source_url = RPC_URL
-    if not isinstance(status, dict) and PUBLIC_RPC_FALLBACK:
-        status, _ = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=2.5)
-        if isinstance(status, dict):
-            source_url = PUBLIC_RPC_FALLBACK
-    status = status if isinstance(status, dict) else {}
-    head = status.get("head_epoch") or status.get("epoch") or 0
-    proof = try_rpc("octra_validatorSetProof", url=source_url, timeout=2.0)[0]
-    if not isinstance(proof, dict) or not head:
+    snap = validator_set_snapshot()
+    if snap is None:
         return None
+    status = snap["status"]
+    source_url = snap["source_url"]
+    head = snap["head"]
+    proof = snap["proof"]
     own_address = load_address()
     weights = {}
     pubkeys = {}
@@ -1945,13 +2076,21 @@ def build_performance():
     # kept as measured, so a validator with 0 seals in the window still scores
     # ~5 rather than being floated up to the median by the prior.
     # Both numbers are kept so the UI can show the raw measurement too.
-    # in the active set (bonded, holding weight) but not working: no seal in
-    # the widest measurement window. Such a row has no measurement, not a bad
-    # one, so it is kept out of the score distribution below.
-    wide_seals = wide_window_seals(rows, last_epoch, INACTIVE_WINDOW)
+    # in the active set (bonded, holding weight) but not working: no seal for
+    # longer than its weight allows (see inactive_verdict, the one rule both
+    # pages apply). Such a row is overdue, not slow, so it is kept out of the
+    # score distribution below.
+    _wide_seals, wide_last_seal = wide_window_seals(rows, last_epoch, INACTIVE_WINDOW)
+    tenure_map = active_set_tenure(proof, head)
     for r in out:
-        r["inactive"] = inactive_verdict(rows, last_epoch, wide_seals, r["address"],
-                                         r["bonded_epoch"], r["is_new"])
+        span = inactive_span(weights.get(r["address"], 0), total)
+        last_seal = wide_last_seal.get(r["address"])
+        since_index = (last_epoch - last_seal) if last_seal is not None else INACTIVE_WINDOW
+        admitted = tenure_map.get(r["address"])
+        tenure = max(0, last_epoch - admitted + 1) if isinstance(admitted, int) else None
+        r["inactive_window"] = span
+        r["tenure_epochs"] = tenure
+        r["inactive"] = inactive_verdict(since_index, span, tenure, r["is_new"])
     scored = [r for r in out if not r["inactive"]]
     field_median = _median([r["raw_score"] for r in scored]) or 0.0
     for r in out:
@@ -2047,8 +2186,12 @@ def build_performance():
             # measured, so the page can say the window is per-validator
             "evidence_min_seals": EVIDENCE_SEALS,
             "evidence_max_epochs": EVIDENCE_MAX_WINDOW,
-            # the span the inactive test looks back over (see inactive_verdict)
+            # the inactive test looks back over each validator's own span
+            # (row.inactive_window): never less than one base window, never
+            # more than this cap, and long enough for 10 expected seals
             "inactive_epochs": INACTIVE_WINDOW,
+            "inactive_min_epochs": INACTIVE_MIN_TENURE,
+            "inactive_expected_seals": INACTIVE_EXPECTED_SEALS,
             "extended_validators": sum(1 for r in out if r["window_extended"]),
             "longest_measured_epochs": max((r["measured_epochs"] for r in out), default=None),
             "median_measured_epochs": int(_median([r["measured_epochs"] for r in out])) if out else None,
@@ -2209,8 +2352,21 @@ def backfill_tx_counts(limit=None):
     return filled
 
 
-def performance_sampler():
+def rank_sampler():
+    """Build the performance and decentralisation payloads from ONE validator
+    set snapshot per cycle.
+
+    The chain activates a new validator set every 16 epochs (~a minute) and the
+    two builders used to read it on their own, so for a few seconds the two
+    pages disagreed: 51 validators on one, 50 on the other, different n and
+    quorum. One read, two payloads, then sleep to the next client poll (all
+    three pages poll at REFRESH_MS, 6 s, common.js) - a shorter loop would only
+    re-serve a payload the browser already rendered."""
     while True:
+        try:
+            validator_set_snapshot(fresh=True)
+        except Exception:  # noqa: BLE001
+            pass
         try:
             value = build_performance()
             if value is not None:
@@ -2219,9 +2375,14 @@ def performance_sampler():
                     _PERF["at"] = time.monotonic()
         except Exception:  # noqa: BLE001
             pass
-        # one build per client poll: all three pages poll at REFRESH_MS (6 s,
-        # common.js), so a shorter loop would only re-serve a payload the
-        # browser already rendered
+        try:
+            value = _with_history(build_decentralization())
+            if value is not None:
+                with _DEC["lock"]:
+                    _DEC["value"] = value
+                    _DEC["at"] = time.monotonic()
+        except Exception:  # noqa: BLE001
+            pass
         time.sleep(6.0)
 
 
@@ -2635,17 +2796,13 @@ def history_delta(rows, current, key, seconds):
 
 def build_decentralization():
     """Concentration / decentralization metrics for the active validator set."""
-    status, _ = try_rpc("node_status", timeout=1.5)
-    source_url = RPC_URL
-    if not isinstance(status, dict) and PUBLIC_RPC_FALLBACK:
-        status, _ = try_rpc("node_status", url=PUBLIC_RPC_FALLBACK, timeout=2.5)
-        if isinstance(status, dict):
-            source_url = PUBLIC_RPC_FALLBACK
-    status = status if isinstance(status, dict) else {}
-    head = status.get("head_epoch") or status.get("epoch") or 0
-    proof = try_rpc("octra_validatorSetProof", url=source_url, timeout=2.0)[0]
-    if not isinstance(proof, dict) or not head:
+    snap = validator_set_snapshot()
+    if snap is None:
         return None
+    status = snap["status"]
+    source_url = snap["source_url"]
+    head = snap["head"]
+    proof = snap["proof"]
     rows = []
     pubkeys = {}
     for v in (proof.get("validators") or []):
@@ -2724,7 +2881,8 @@ def build_decentralization():
         if fb in seals:
             seals[fb] += 1
     wide_last = window[-1]["epoch_id"] if window else head
-    wide_seals = wide_window_seals(idx, wide_last, INACTIVE_WINDOW)
+    _wide_seals, wide_last_seal = wide_window_seals(idx, wide_last, INACTIVE_WINDOW)
+    tenure_map = active_set_tenure(proof, head)
     sealed_total = sum(seals.values()) or 1
     seal_rows = sorted(((seals[r["address"]], r["address"]) for r in rows), reverse=True)
     seal_shares = [c / sealed_total for c, _ in seal_rows]
@@ -2746,10 +2904,14 @@ def build_decentralization():
         in_opening = owner_addr in opening and (
             not opening[owner_addr] or pubkeys.get(owner_addr) == opening[owner_addr])
         owner_seals = seals.get(r["address"], 0)
-        # the same rule build_performance applies: bonded before the base
-        # window and not one seal in the widest measurement window
+        # the same rule build_performance applies (see inactive_verdict)
         owner_new = bool(assigned and window and assigned > window[0]["epoch_id"])
-        owner_inactive = inactive_verdict(idx, wide_last, wide_seals, owner_addr, assigned, owner_new)
+        span = inactive_span(r["weight"], total)
+        last_seal = wide_last_seal.get(owner_addr)
+        since_index = (wide_last - last_seal) if last_seal is not None else INACTIVE_WINDOW
+        admitted = tenure_map.get(owner_addr)
+        tenure = max(0, wide_last - admitted + 1) if isinstance(admitted, int) else None
+        owner_inactive = inactive_verdict(since_index, span, tenure, owner_new)
         owners.append({
             "rank": i,
             "address": owner_addr,
@@ -2761,6 +2923,8 @@ def build_decentralization():
             "seals": owner_seals,
             "seal_share_pct": round(owner_seals / sealed_total * 100, 2),
             "inactive": owner_inactive,
+            "inactive_window": span,
+            "tenure_epochs": tenure,
             "label": LABELS.get(r["address"]) or (NODE_LABEL if r["address"] == own_address else ""),
         })
 
@@ -2883,8 +3047,12 @@ def build_decentralization():
             "share_pct": round(sum(o["share_pct"] for o in owners if o["inactive"]), 2),
             "seal_share_pct": round(sum(o["seal_share_pct"] for o in owners if o["inactive"]), 2),
             "addresses": [o["address"] for o in owners if o["inactive"]],
-            # the span the inactive test looked back over
+            # the inactive test looks back over each owner's own span
+            # (owner.inactive_window): at least one base window, at most this
+            # cap, and long enough for `expected_seals` expected seals
             "window_epochs": INACTIVE_WINDOW,
+            "min_epochs": INACTIVE_MIN_TENURE,
+            "expected_seals": INACTIVE_EXPECTED_SEALS,
         },
         "seals_window": {"epochs": len(window), "first": window[0]["epoch_id"] if window else None,
                           "last": window[-1]["epoch_id"] if window else None,
@@ -2930,23 +3098,6 @@ def _with_history(payload):
     payload["oldest"]["hours"] = round((point["t"] - int(oldest["t"])) / 3600.0, 1) if usable else None
     payload["oldest"]["usable"] = usable
     return payload
-
-
-def decentralization_sampler():
-    while True:
-        try:
-            value = _with_history(build_decentralization())
-            if value is not None:
-                with _DEC["lock"]:
-                    _DEC["value"] = value
-                    _DEC["at"] = time.monotonic()
-        except Exception:  # noqa: BLE001
-            pass
-        # matches the 6 s cadence all three pages poll at (and the performance
-        # sampler): one build per poll. The RPCs behind it are cached 1-5 s, so
-        # a shorter loop mostly re-read the cache and every other poll served a
-        # value the client had already rendered.
-        time.sleep(6.0)
 
 
 def cached_decentralization():
@@ -3959,8 +4110,7 @@ def main():
     threading.Thread(target=price_sampler, daemon=True).start()
     threading.Thread(target=epoch_sampler, daemon=True).start()
     threading.Thread(target=snapshot_sampler, daemon=True).start()
-    threading.Thread(target=performance_sampler, daemon=True).start()
-    threading.Thread(target=decentralization_sampler, daemon=True).start()
+    threading.Thread(target=rank_sampler, daemon=True).start()
     threading.Thread(target=econ_sampler, daemon=True).start()
     server = ThreadingHTTPServer((HOST_BIND, HOST_PORT), Handler)
     server.daemon_threads = True
