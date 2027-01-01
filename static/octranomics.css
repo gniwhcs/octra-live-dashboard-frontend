@@ -12,8 +12,10 @@
 .statbox .grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .statbox .cell{padding:22px 24px;min-height:132px;display:flex;flex-direction:column;
   border-left:1px dotted var(--blue);border-top:1px dotted var(--blue)}
-/* the first row sits directly under the panel title, which draws the rule */
-.statbox .grid:first-of-type .cell{border-top:0}
+/* the first row sits directly under the panel title, which draws the rule;
+   below 1050px a grid wraps to two columns, so only its first two cells lose
+   the top rule and every later row keeps its divider */
+@media(min-width:1051px){.statbox .grid:first-of-type .cell{border-top:0}}
 /* no left rule on the first cell of a row */
 .statbox .grid.c5 .cell:nth-child(5n+1){border-left:0}
 .statbox .grid.c4 .cell:nth-child(4n+1){border-left:0}
