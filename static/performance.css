@@ -63,7 +63,7 @@ td .rk em.down{color:var(--bad)}
    column lined the facts up under the headers but stacked three figures in the
    narrow sealed/exp column, so the strip ran five lines tall with most columns
    empty. */
-tr.detailrow td{background:var(--soft);border-bottom:1px dotted var(--blue);padding:10px clamp(8px,1.5vw,24px)}
+tr.detailrow td{background:var(--soft);border-bottom:1px dotted var(--blue);padding:3px clamp(8px,1.5vw,24px)}
 tr.detailrow dl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 18px;margin:0}
 tr.detailrow dl>div{min-width:0}
 tr.detailrow dt{font:9px "DM Mono",monospace;color:var(--blue);text-transform:lowercase}
@@ -77,8 +77,10 @@ tr.openrow td{background:var(--soft)}
 .panel-note[hidden]{display:none}
 @media(max-width:1050px){.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .cell:nth-child(3n+1){border-left:1px dotted var(--blue)}.statbox .cell:nth-child(2n+1){border-left:0}.statbox .cell:nth-child(-n+3){border-top:1px dotted var(--blue)}.statbox .cell:nth-child(-n+2){border-top:0}.statbox .cell:last-child:nth-child(2n+1){grid-column:1/-1}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{border-left:1px dotted currentColor}.statbox .strip dl>div:nth-child(1),.statbox .strip dl>div:nth-child(3){border-left:0}.statbox .strip dl>div:nth-child(n+3){border-top:1px dotted currentColor}}
 @media(max-width:680px){
-  /* the detail strip is one <td>: two columns here instead of five */
-  tr.detailrow td{display:block;padding:10px 16px}
+  /* the detail strip is one <td>: two columns here instead of five; it carries
+     no vertical padding of its own, only the 3px every other cell uses */
+  tr.detailrow{padding:0}
+  tr.detailrow td{display:block;padding:3px 16px}
   tr.detailrow dl{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
 }
 @media(max-width:680px){.statbox .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .grid .cell{min-height:120px;padding:18px 16px;border-left:0 !important;border-top:1px dotted var(--blue)}.statbox .grid .cell:nth-child(2n){border-left:1px dotted var(--blue) !important}.statbox .grid .cell:nth-child(-n+2){border-top:0}/* a two-line label on a half-width tile must not push its value below the neighbour's */.statbox .grid .cell .k{min-height:2.4em}.statbox .cell:last-child:nth-child(2n+1){grid-column:auto}.statbox .strip dl{grid-template-columns:repeat(2,minmax(0,1fr))}.statbox .strip dl>div{padding:14px 16px}.statbox .strip dl>div:nth-child(2n+1){border-left:0}.statbox .strip dl>div:nth-child(-n+2){border-top:0}.statbox .strip dl small{white-space:normal}.panel-note{padding:10px 16px 12px}}
