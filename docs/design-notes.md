@@ -420,3 +420,46 @@ keep them short and plain (they are escaped client-side, but they are the only
 externally-sourced strings on the site). Data comes from nakaflow.io, and
 Bitcoin's row from mempool.space `api/v1/mining/pools/1w`; both are cached 30
 minutes with a built-in fallback list so the panel still renders offline.
+
+### Layout conventions (spacing, type, tables, glossary)
+
+Spacing lives in `static/header.css`:
+
+| what | rule |
+| --- | --- |
+| page gutter | `--gutter: clamp(14px, 5.8vw, 60px)`; `.shell` is `min(1440px, 100% - 2*gutter)` |
+| space between blocks | `--gap-section: clamp(10px, 1.4vh, 20px)` as a flex `gap` |
+| panel header | `min-height: clamp(48px, 6.8vh, 86px)`, `17px` under 680 px |
+
+Type is one scale (also `header.css`); a role picks a step and nothing else sets
+a font size:
+
+| token | size | used for |
+| --- | --- | --- |
+| `--t-micro` | 10px | captions, table headers, footer |
+| `--t-body` | 11px | mono body: table cells, glossary |
+| `--t-value` | `clamp(15px, 2vw, 24px)` | number in a top strip |
+| `--t-metric` | `clamp(17px, 6.2vw, 27px)` | number in a panel cell |
+| `--t-head` | 15px | panel titles |
+
+Rules worth keeping in mind when editing:
+
+- **Tables fit; they do not scroll sideways.** Under 680 px both tables become
+  card lists.
+- **Long rankings show the top 20**, with one `.more-btn` bar that opens the
+  full set and carries the total; `common.js syncMore()` wires it.
+- **One line weight table for every chart.** `common.js STROKE_MAIN = 2`,
+  `STROKE_DASH = 1.6`, `STROKE_GUIDE = 1`; charts draw at their measured CSS
+  pixel box, so these are CSS pixels at every width.
+- **Glossary entries earn their place**: only terms whose value is on screen,
+  wording checked against the code, alphabetical, one row's height. Terms shared by
+  more than one page live once in `common.js SHARED_DEFS`.
+- **Validator categories**: the server sends a `categories` list (label, CSS
+  class, definition, count, share). `bootstrap` = the opening validator set from
+  the official node config; named operators come from `NAMED_VALIDATORS` in
+  `server.py`. A row carries at most one chip.
+- **The octrifier page is a dashboard page, not a widget**: it reuses the shared
+  topbar, hero, panel header and glossary; its own CSS only styles sliders,
+  selects and the preview stage.
+
+Details and measurements: [docs/design-notes.md](docs/design-notes.md).
